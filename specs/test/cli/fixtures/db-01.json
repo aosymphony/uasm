@@ -1,0 +1,65 @@
+{
+  "aliases": [],
+  "asset_provenance": [],
+  "capabilities": [],
+  "first_seen": "2026-11-01T08:00:00Z",
+  "id": [
+    4,
+    217,
+    82,
+    11,
+    205,
+    144,
+    212,
+    37,
+    104,
+    60,
+    40,
+    40,
+    246,
+    6,
+    29,
+    12,
+    131,
+    134,
+    237,
+    35,
+    211,
+    35,
+    10,
+    235,
+    47,
+    200,
+    250,
+    40,
+    32,
+    242,
+    247,
+    151
+  ],
+  "kind": {
+    "category": "compute",
+    "kind": "virtual_machine"
+  },
+  "last_seen": "2026-11-01T08:00:00Z",
+  "meta": {
+    "type": "compute"
+  },
+  "name": "db-01",
+  "primary_identity": {
+    "name": "db-01.example.com",
+    "type": "fqdn"
+  },
+  "provenance": [
+    {
+      "confidence": 0.8999999761581421,
+      "fabric": {
+        "type": "unknown"
+      },
+      "observed_at": "2026-11-01T08:00:00Z",
+      "observer_id": "disc-agent",
+      "source": "agent"
+    }
+  ],
+  "tags": []
+}

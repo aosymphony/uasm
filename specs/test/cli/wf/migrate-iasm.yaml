@@ -1,0 +1,73 @@
+# AO workflow — scenario: migrate-iasm
+#
+# iasm's store taken in. The old store is built with `aoex uasm ingest`
+# into a file of its own: the store layout is the one iasm writes (the
+# `iasp.*` column families), and an asset ingested without a class or
+# facets is what an iasm record looks like. The migration keeps every id,
+# sets the class and the facets the old kind implies, copies the
+# relationship, writes nothing the second time, and leaves the old file
+# the same byte for byte (the copy to compare is taken after the last
+# read of the old file: redb writes on open).
+name: migrate-iasm
+description: |-
+  Scenario: the iasm store migrated — ids kept, class and facets from the
+  old kind, the relationship, idempotence, the source untouched.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: journey
+tasks:
+- name: an-old-store
+  command: >-
+    aoex uasm ingest --store "${SCRATCH}"/iasm.redb --files "${FIXTURES}"/web-01.json "${FIXTURES}"/db-01.json
+    "${FIXTURES}"/rel-db-on-web.json > /dev/null
+    && aoex uasm list --store "${SCRATCH}"/iasm.redb > "${SCRATCH}"/old.json
+    && cp "${SCRATCH}"/iasm.redb "${SCRATCH}"/iasm.orig
+- name: dry-then-real
+  command: >-
+    aoex uasm migrate --from iasm --source "${SCRATCH}"/iasm.redb --store "${STORE}" > "${SCRATCH}"/dry.json
+    && aoex util assert --file "${SCRATCH}"/dry.json --path would_write --eq 2
+    && aoex util assert --file "${SCRATCH}"/dry.json --path relationships_would_write --eq 1
+    && test ! -e "${STORE}"
+    && aoex uasm migrate --from iasm --source "${SCRATCH}"/iasm.redb --real true --store "${STORE}"
+    > "${SCRATCH}"/real.json 2> "${SCRATCH}"/real.err
+    && grep -q "UASM1031S" "${SCRATCH}"/real.err
+    && aoex util assert --file "${SCRATCH}"/real.json --path written --eq 2
+- name: ids-classes-facets-and-the-relationship
+  command: >-
+    aoex uasm list --store "${STORE}" > "${SCRATCH}"/new.json
+    && python3 -c 'import json,sys; o=sorted(a["id"] for a in json.load(open(sys.argv[1]))); n=sorted(a["id"] for a in json.load(open(sys.argv[2]))); sys.exit(o != n)' "${SCRATCH}"/old.json "${SCRATCH}"/new.json
+    && aoex uasm list --class server --store "${STORE}" > "${SCRATCH}"/server.json
+    && aoex util assert --file "${SCRATCH}"/server.json --path 0.name --eq web-01
+    && aoex util assert --file "${SCRATCH}"/server.json --path 0.facets --len 3
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s.json
+    && aoex util assert --file "${SCRATCH}"/s.json --path relationships --eq 1
+    && aoex util assert --file "${SCRATCH}"/s.json --path by_class.vm --eq 1
+- name: a-second-run-writes-nothing-and-the-source-stays
+  command: >-
+    aoex uasm migrate --from iasm --source "${SCRATCH}"/iasm.redb --real true --store "${STORE}" > "${SCRATCH}"/again.json
+    && aoex util assert --file "${SCRATCH}"/again.json --path written --eq 0
+    && aoex util assert --file "${SCRATCH}"/again.json --path already_present --eq 2
+    && aoex util assert --file "${SCRATCH}"/again.json --path relationships_already_present --eq 1
+    && cmp "${SCRATCH}"/iasm.redb "${SCRATCH}"/iasm.orig
+- name: a-missing-source-is-refused
+  command: >-
+    rc=0; aoex uasm migrate --from iasm --source "${SCRATCH}"/none.redb --store "${STORE}"
+    > /dev/null 2> "${SCRATCH}"/none.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1110E" "${SCRATCH}"/none.err
+edges:
+- from: an-old-store
+  to: dry-then-real
+- from: dry-then-real
+  to: ids-classes-facets-and-the-relationship
+- from: ids-classes-facets-and-the-relationship
+  to: a-second-run-writes-nothing-and-the-source-stays
+- from: a-second-run-writes-nothing-and-the-source-stays
+  to: a-missing-source-is-refused

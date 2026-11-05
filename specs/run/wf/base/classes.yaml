@@ -1,0 +1,18 @@
+# AO workflow template — uasm/classes
+#
+# The built-in class catalogue: each class names the facets it expects.
+# A facet the class expects and the asset lacks is a gap.
+name: classes
+kind: atomic
+# It changes nothing: it reports what is known.
+group: survey
+description: |-
+  The class catalogue and the facets each class expects
+runner: shell
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: classes
+  command: aoex uasm classes --output "${OUTPUT}"

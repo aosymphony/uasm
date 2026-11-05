@@ -1,0 +1,29 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH stats 1  "stats " 
+.SH NAME
+stats \- What the store holds: assets, relationships, aliases, events, gaps
+.SH SYNOPSIS
+\fBstats\fR [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+What the store holds: assets, relationships, aliases, events, gaps
+.SH OPTIONS
+.TP
+\fB\-\-store\fR \fI<STORE>\fR
+The store — one redb file. Empty = `$AO_UASM_STORE`, else the family\*(Aqs store under the data root (`$AO_DATA/uasm/uasm.redb`)
+.TP
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: json]
+How the verb answers on stdout: `json` (default) or `text` (one readable line per row)
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+json
+.IP \(bu 2
+text
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help

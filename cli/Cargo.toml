@@ -1,0 +1,33 @@
+[package]
+name = "aoex-uasm"
+version      = "1.0.0"
+edition      = { workspace = true }
+description = "AO Platform — the uasm family CLI: the one asset register — ingest, show, list, facets, classes, merge by serial, migration of the pasm and iasm registers"
+authors      = { workspace = true }
+license      = { workspace = true }
+rust-version = { workspace = true }
+readme.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "aoex-uasm"
+path = "src/main.rs"
+
+[dependencies]
+uasm-lib-stor = { path = "../lib/stor" }
+fndn-asset-entity.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+clap_mangen.workspace = true
+command-spec = { workspace = true, features = ["rest"] }
+msgh-lib.workspace = true
+user-lib.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[build-dependencies]
+command-spec.workspace = true

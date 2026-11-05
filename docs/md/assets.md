@@ -1,0 +1,59 @@
+---
+kind: reference
+---
+
+# uasm assets — what the register holds
+
+## What the register holds, and what each command reads and writes
+
+*Consumers: operators, workflow authors, the family's engineers*
+
+**aomation GmbH**
+
+*Reference document*
+
+## 1. Overview
+
+| what | what it is | created by | changed by | removed by | read by |
+|---|---|---|---|---|---|
+| asset | anything of value: a pump, a vehicle, a scanner, a server, a VM, a subscription | `ingest`, `migrate` | `ingest`, `facet set`, `merge`, `migrate` | `merge` (the absorbed asset) | `show`, `list`, `stats` |
+| identity | a key that names an asset: code, serial, FQDN, MAC … | with the asset | `facet set` (a serial), `merge` | never — a merged key resolves to the kept asset | `show --code`, `show --serial` |
+| facet | what the asset is made of | `facet set`, `migrate`, `ingest` | `facet set`, `merge`, `ingest` | never | `show`, `list --facet` |
+| class | what the asset is called | `ingest`, `migrate` | `merge` (when the kept asset has none) | never | `show`, `list --class`, `classes` |
+| gap | a facet the class expects and the asset lacks | computed | — | — | `show`, `list --gaps`, `stats` |
+| relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
+| event | one fact in an asset's life | every changing verb | never | never | `show` |
+| CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (isvf) |
+| register record | the lifecycle of the asset | the first write of an asset | the register (iasf) | `merge` (the absorbed asset) | the register (iasf) |
+
+## 2. The asset
+
+| field | meaning |
+|---|---|
+| `id` | content-addressed from the primary identity key |
+| `primary_identity` | the key the asset was built around |
+| `aliases` | every other key known to name it |
+| `name` | what it is, in plain words |
+| `class` | what it is called; empty on an old record, which reads the class its kind stands for |
+| `facets` | what it is made of — only the facets there is evidence for |
+| `kind`, `meta` | the old exclusive kind and its metadata, kept readable |
+| `provenance` | every sighting, oldest first |
+
+## 3. The event
+
+| field | meaning |
+|---|---|
+| `seq` | 1, 2, 3 … per asset |
+| `at` | when it happened |
+| `family` | the family that wrote it |
+| `what` | `created`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `data` | the event's own fields; `by` names the account |
+
+## 4. Files
+
+| file | written by | read by |
+|---|---|---|
+| `$AO_DATA/uasm/uasm.redb` (or `$AO_UASM_STORE`, or `--store`) | the changing verbs | every verb |
+| pasm's `assets.json` | pasm | `migrate --from pasm` (only read) |
+| iasm's `iasm.redb` | iasm | `migrate --from iasm` (a copy is opened) |
+| `$AO_DATA/uasm/msgs/` | the message handler | the message views |

@@ -1,0 +1,65 @@
+{
+  "aliases": [],
+  "asset_provenance": [],
+  "capabilities": [],
+  "first_seen": "2026-11-01T08:00:00Z",
+  "id": [
+    117,
+    207,
+    176,
+    140,
+    30,
+    1,
+    105,
+    14,
+    226,
+    57,
+    31,
+    132,
+    136,
+    5,
+    31,
+    7,
+    35,
+    199,
+    68,
+    128,
+    47,
+    18,
+    250,
+    167,
+    199,
+    53,
+    130,
+    100,
+    122,
+    164,
+    222,
+    162
+  ],
+  "kind": {
+    "category": "compute",
+    "kind": "physical_host"
+  },
+  "last_seen": "2026-11-01T08:00:00Z",
+  "meta": {
+    "type": "compute"
+  },
+  "name": "web-01",
+  "primary_identity": {
+    "name": "web-01.example.com",
+    "type": "fqdn"
+  },
+  "provenance": [
+    {
+      "confidence": 0.8999999761581421,
+      "fabric": {
+        "type": "unknown"
+      },
+      "observed_at": "2026-11-01T08:00:00Z",
+      "observer_id": "disc-agent",
+      "source": "agent"
+    }
+  ],
+  "tags": []
+}

@@ -1,0 +1,68 @@
+# Standalone workspace for ao-uasm — universal asset management: the one
+# asset register of the estate (ISO 55000). An asset is anything of value;
+# there is no physical/ICT split in the register. What an asset is made of
+# is its facets (physical, compute, software, connectivity, data, autonomy);
+# what it is called is its class.
+#
+# uasm owns the register: assets, identities, facets, relationships and
+# the event log. pasm (the property activities) and iasm (the ICT
+# activities: discovery ingest, SAM, licences, DCIM) feed it.
+#
+# Cross-repo deps resolve via git tags; local co-dev overrides live in the
+# gitignored .cargo/config.toml [patch] blocks.
+[workspace]
+resolver = "2"
+members = [
+    "cli",
+    "lib/stor",
+]
+
+[workspace.package]
+version      = "1.0.0"
+edition      = "2021"
+rust-version = "1.95"
+license      = "Proprietary"
+authors      = ["AOmation GmbH <info@aomation.de>"]
+readme       = "README.md"
+
+[workspace.dependencies]
+command-spec           = { git = "https://github.com/bs2910/ao-clap.git", tag = "v1.0.73", features = ["clap-bridge"] }
+msgh-lib               = { git = "https://github.com/bs2910/ao-msgh.git", tag = "v1.0.73" }
+user-lib               = { git = "https://github.com/bs2910/ao-user.git", tag = "v1.0.73" }
+fndn-asset-entity      = { git = "https://github.com/bs2910/ao-fndn.git", tag = "v1.0.73" }
+fndn-kv-stor-prs       = { git = "https://github.com/bs2910/ao-fndn.git", tag = "v1.0.73" }
+fndn-kv-embedded       = { git = "https://github.com/bs2910/ao-fndn.git", tag = "v1.0.73" }
+iasf-lib-asset         = { git = "https://github.com/bs2910/ao-asif.git", tag = "v1.0.73" }
+iasf-lib-stor-prs      = { git = "https://github.com/bs2910/ao-asif.git", tag = "v1.0.73" }
+iasf-lib-graph-stor-prs = { git = "https://github.com/bs2910/ao-asif.git", tag = "v1.0.73" }
+isvf-lib-configuration = { git = "https://github.com/bs2910/ao-svif.git", tag = "v1.0.73" }
+isvf-lib-stor-prs      = { git = "https://github.com/bs2910/ao-svif.git", tag = "v1.0.73" }
+anyhow = "1"
+async-trait = "0.1"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+clap_mangen = "0.2"
+parking_lot = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync"] }
+
+# The account plane's password hashing (PBKDF2-SHA256, 600 000 rounds) is
+# monomorphised in user-lib: unoptimised, one login takes seconds in a test
+# build. Optimise the hash crates and user-lib in dev/test builds.
+[profile.dev.package.user-lib]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.password-hash]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.digest]
+opt-level = 3

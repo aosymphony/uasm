@@ -1,0 +1,117 @@
+# UASM message catalog — the single source for the family's numbered
+# messages (ao-msgh doctrine: the catalog IS the implementation; producers
+# emit by NUMBER, never by literal text, so the wording can change without
+# touching code and can be translated through ao-lang).
+#
+# Message id: UASM<NNNN><severity>, e.g. UASM1001S.
+#   severity: I info · W warning · E error · S success · T trace
+# Numbering blocks keep ids stable as the family grows:
+#   9001-9099  the store, the files, the account plane
+#   1000-1099  the register — what a verb did
+#   1100-1199  the register — what a verb refused, one per rule
+family: uasm
+
+messages:
+  # ── the store and the files ───────────────────────────────────────
+  9001:
+    severity: E
+    text: "the store {path} cannot be opened: {reason}"
+  9002:
+    severity: E
+    text: "the file {path} cannot be read: {reason}"
+  9003:
+    severity: E
+    text: "the store refused the change: {reason} — nothing was written"
+  # ── the account plane ─────────────────────────────────────────────
+  9010:
+    severity: E
+    text: "accounts are enrolled on this estate: {command} needs the caller's session — sign in and pass it as AO_SESSION"
+  9011:
+    severity: E
+    text: "the session is not valid (expired, or issued by another estate) — sign in again"
+  9012:
+    severity: E
+    text: "{user} may not {command} — it needs the permission {need} (the roles file says which roles grant it)"
+  9013:
+    severity: E
+    text: "signed in as {user}: --by {by} names another account"
+  # ── what a verb did ──────────────────────────────────────────────
+  1001:
+    severity: S
+    text: "{files} file(s) ingested: {assets} asset(s) and {relationships} relationship(s); the store holds {total} asset(s) and {total_relationships} relationship(s)"
+  1002:
+    severity: I
+    text: "{count} asset(s) listed"
+  1003:
+    severity: I
+    text: "asset {id} — {name}, class {class}, {events} event(s)"
+  1004:
+    severity: I
+    text: "{count} class(es) in the catalogue"
+  1005:
+    severity: I
+    text: "the store holds {assets} asset(s), {relationships} relationship(s), {aliases} identity alias(es) and {events} event(s); {gaps} asset(s) lack a facet their class expects"
+  1010:
+    severity: S
+    text: "facet {facet} set on asset {id} ({name}) by {family}"
+  1020:
+    severity: I
+    text: "merge dry run: {groups} serial(s) shared by {assets} asset(s) — they would be merged; nothing changed"
+  1021:
+    severity: S
+    text: "{groups} serial(s): {assets} asset(s) merged into the asset each was known by longest"
+  1022:
+    severity: W
+    text: "{serial}: {conflict}"
+  1023:
+    severity: I
+    text: "no assets share a serial — nothing to merge"
+  1030:
+    severity: I
+    text: "migration from {from} ({source}), dry run: read {read}, would write {would_write}, already present {already_present}, merged {merged}, conflicts {conflicts} — nothing changed"
+  1031:
+    severity: S
+    text: "migration from {from} ({source}): read {read}, written {written}, already present {already_present}, merged {merged}, conflicts {conflicts}"
+  1032:
+    severity: W
+    text: "migration conflict: {conflict}"
+  1033:
+    severity: I
+    text: "{asset} merged into {into} by {by}"
+  # ── what a verb refused, one per rule ────────────────────────────
+  1101:
+    severity: E
+    text: "no asset {key}"
+  1102:
+    severity: E
+    text: "the id prefix {prefix} names {count} assets — give more of it"
+  1103:
+    severity: E
+    text: "name the asset by exactly one of --id, --code ns:code, --serial manufacturer:serial"
+  1104:
+    severity: E
+    text: "{value} is not {form}"
+  1105:
+    severity: E
+    text: "{value} is not a facet — physical, compute, software, connectivity, data or autonomy"
+  1106:
+    severity: E
+    text: "--set {pair}: a value is key=value (a dotted key reaches inside: meters.hours=120)"
+  1107:
+    severity: E
+    text: "--json is not a JSON object: {reason}"
+  1108:
+    severity: E
+    text: "facet {facet} does not take these values: {reason} — nothing was written"
+  1109:
+    severity: E
+    text: "facet set needs values: --set key=value or --json with a JSON object"
+  1110:
+    severity: E
+    text: "the migration source {path} cannot be read: {reason} — nothing was written"
+  1111:
+    severity: E
+    text: "ingest refused — nothing of the call was written: {reason}"
+  1112:
+    severity: E
+    text: "{path} is not an asset, a relationship or a list of assets: {reason}"

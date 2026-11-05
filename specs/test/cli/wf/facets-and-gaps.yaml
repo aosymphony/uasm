@@ -1,0 +1,79 @@
+# AO workflow — scenario: facets-and-gaps
+#
+# What an asset is made of: a discovered CT console arrives with compute,
+# software, connectivity and a physical facet; its class expects data and
+# autonomy too, so it has gaps until they are written. A facet name or a
+# value that does not fit is refused and changes nothing.
+name: facets-and-gaps
+description: |-
+  Scenario: facets written by key=value and by JSON, merged with their
+  evidence; the gaps a class names; the refusals.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: the-class-catalogue
+  command: >-
+    aoex uasm classes > "${SCRATCH}"/classes.json 2> "${SCRATCH}"/classes.err
+    && grep -q "UASM1004I" "${SCRATCH}"/classes.err
+    && aoex uasm classes --output text | grep -E "^ct-scanner .*autonomy"
+- name: a-scanner-with-gaps
+  command: >-
+    aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/ct-console.json > /dev/null
+    && aoex uasm list --gaps true --store "${STORE}" > "${SCRATCH}"/gaps.json
+    && aoex util assert --file "${SCRATCH}"/gaps.json --len 1
+    && aoex util assert --file "${SCRATCH}"/gaps.json --path 0.gaps --len 2
+    && aoex util assert --file "${SCRATCH}"/gaps.json --path 0.gaps.0 --eq data
+    && aoex util assert --file "${SCRATCH}"/gaps.json --path 0.gaps.1 --eq autonomy
+- name: facets-close-the-gaps
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json)
+    && aoex uasm facet set --id "$id" --facet data --set classification=health
+    --set 'kinds=["images"]' --set retention_days=3650 --family dmsp --store "${STORE}"
+    > "${SCRATCH}"/data.json 2> "${SCRATCH}"/data.err
+    && grep -q "UASM1010S" "${SCRATCH}"/data.err
+    && aoex util assert --file "${SCRATCH}"/data.json --path asset.facets.data.retention_days --eq 3650
+    && aoex uasm facet set --id "$id" --facet autonomy
+    --json '{"level": "assisted", "oversight": "operator", "safety_functions": ["dose limit"]}'
+    --store "${STORE}" > /dev/null
+    && aoex uasm list --gaps true --store "${STORE}" > "${SCRATCH}"/nogaps.json
+    && aoex util assert --file "${SCRATCH}"/nogaps.json --len 0
+- name: a-facet-merges-and-keeps-its-evidence
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json)
+    && aoex uasm facet set --id "$id" --facet physical --set meters.scans=48210 --family plnt --store "${STORE}" > /dev/null
+    && aoex uasm show --serial siemens:CT-4711 --store "${STORE}" > "${SCRATCH}"/ct.json
+    && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.place --eq "room 2"
+    && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.meters.scans --eq 48210.0
+    && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.evidence.0.family --eq plnt
+    && aoex util assert --file "${SCRATCH}"/ct.json --path events.1.what --eq facet-set
+    && aoex util assert --file "${SCRATCH}"/ct.json --path events.1.family --eq dmsp
+    && aoex util assert --file "${SCRATCH}"/ct.json --path gaps --len 0
+- name: what-does-not-fit-is-refused
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json);
+    rc=0; aoex uasm facet set --id "$id" --facet wheels --set n=4 --store "${STORE}" > /dev/null 2> "${SCRATCH}"/f.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1105E" "${SCRATCH}"/f.err
+    && rc=0 && { aoex uasm facet set --id "$id" --facet physical --set mass_kg=heavy --store "${STORE}" > /dev/null 2> "${SCRATCH}"/v.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "UASM1108E" "${SCRATCH}"/v.err
+    && rc=0 && { aoex uasm facet set --id "$id" --facet physical --store "${STORE}" > /dev/null 2> "${SCRATCH}"/e.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "UASM1109E" "${SCRATCH}"/e.err
+    && aoex uasm show --id "$id" --store "${STORE}" > "${SCRATCH}"/after.json
+    && aoex util assert --file "${SCRATCH}"/after.json --path events --len 4
+edges:
+- from: the-class-catalogue
+  to: a-scanner-with-gaps
+- from: a-scanner-with-gaps
+  to: facets-close-the-gaps
+- from: facets-close-the-gaps
+  to: a-facet-merges-and-keeps-its-evidence
+- from: a-facet-merges-and-keeps-its-evidence
+  to: what-does-not-fit-is-refused

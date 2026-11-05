@@ -1,0 +1,81 @@
+# AO workflow — scenario: migrate-pasm
+#
+# pasm's register file taken in: a dry run reports and writes nothing, a
+# real run writes each asset under its pasm code with its serial, its
+# physical facet and its events, a second real run writes nothing, and the
+# source file is the same byte for byte afterwards. The register is a copy
+# of the suite's fixture.
+name: migrate-pasm
+description: |-
+  Scenario: the pasm register migrated — dry run, real run, a second run
+  that writes nothing, the source untouched.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: journey
+tasks:
+- name: copy-the-register
+  command: >-
+    cp "${FIXTURES}"/pasm-assets.json "${SCRATCH}"/assets.json
+    && cp "${FIXTURES}"/pasm-assets.json "${SCRATCH}"/assets.orig
+- name: a-dry-run-writes-nothing
+  command: >-
+    aoex uasm migrate --from pasm --source "${SCRATCH}"/assets.json --store "${STORE}"
+    > "${SCRATCH}"/dry.json 2> "${SCRATCH}"/dry.err
+    && grep -q "UASM1030I" "${SCRATCH}"/dry.err
+    && aoex util assert --file "${SCRATCH}"/dry.json --path real --eq false
+    && aoex util assert --file "${SCRATCH}"/dry.json --path read --eq 3
+    && aoex util assert --file "${SCRATCH}"/dry.json --path would_write --eq 3
+    && aoex util assert --file "${SCRATCH}"/dry.json --path written --eq 0
+    && test ! -e "${STORE}"
+- name: the-real-run-writes-every-asset
+  command: >-
+    aoex uasm migrate --from pasm --source "${SCRATCH}"/assets.json --real true --store "${STORE}"
+    > "${SCRATCH}"/real.json 2> "${SCRATCH}"/real.err
+    && grep -q "UASM1031S" "${SCRATCH}"/real.err
+    && aoex util assert --file "${SCRATCH}"/real.json --path written --eq 3
+    && aoex uasm show --code pasm:PMP-01 --store "${STORE}" > "${SCRATCH}"/pmp.json
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path class --eq pump
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path asset.facets.physical.serial --eq S-1
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path asset.facets.physical.place --eq "hall 1"
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path events --len 4
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path events.0.what --eq acquired
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path events.0.family --eq pasm
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path events.3.what --eq migrated
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path events.3.data.owner --eq CC-42
+    && aoex uasm show --serial ksb:S1 --store "${STORE}" --output text | grep -q "feed pump"
+- name: a-second-run-writes-nothing
+  command: >-
+    aoex uasm migrate --from pasm --source "${SCRATCH}"/assets.json --real true --store "${STORE}"
+    > "${SCRATCH}"/again.json
+    && aoex util assert --file "${SCRATCH}"/again.json --path written --eq 0
+    && aoex util assert --file "${SCRATCH}"/again.json --path already_present --eq 3
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s.json
+    && aoex util assert --file "${SCRATCH}"/s.json --path assets --eq 3
+    && aoex util assert --file "${SCRATCH}"/s.json --path events --eq 9
+- name: the-source-is-untouched
+  command: cmp "${SCRATCH}"/assets.json "${SCRATCH}"/assets.orig
+- name: a-source-that-is-no-register-is-refused
+  command: >-
+    printf '[1, 2]\n' > "${SCRATCH}"/bad.json;
+    rc=0; aoex uasm migrate --from pasm --source "${SCRATCH}"/bad.json --store "${STORE}"
+    > /dev/null 2> "${SCRATCH}"/bad.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1110E" "${SCRATCH}"/bad.err
+edges:
+- from: copy-the-register
+  to: a-dry-run-writes-nothing
+- from: a-dry-run-writes-nothing
+  to: the-real-run-writes-every-asset
+- from: the-real-run-writes-every-asset
+  to: a-second-run-writes-nothing
+- from: a-second-run-writes-nothing
+  to: the-source-is-untouched
+- from: the-source-is-untouched
+  to: a-source-that-is-no-register-is-refused

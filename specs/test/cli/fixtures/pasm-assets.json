@@ -1,0 +1,49 @@
+{
+  "assets": {
+    "CT-01": {
+      "code": "CT-01",
+      "name": "CT scanner",
+      "class": "ct-scanner",
+      "serial": "CT-4711",
+      "owner": "CC-RAD",
+      "place": "radiology",
+      "criticality": "A",
+      "state": "in-service",
+      "events": [
+        { "what": "acquired", "on": "2021-02-01", "cost": 120000000, "life_years": 8, "supplier": "Siemens Healthineers" },
+        { "what": "state-changed", "on": "2021-03-01", "from": "acquired", "to": "in-service", "why": "accepted" }
+      ],
+      "attrs": { "manufacturer": "Siemens", "model": "Somatom" }
+    },
+    "PMP-01": {
+      "code": "PMP-01",
+      "name": "feed pump",
+      "class": "pump",
+      "serial": "S-1",
+      "owner": "CC-42",
+      "place": "hall 1",
+      "criticality": "B",
+      "state": "in-service",
+      "events": [
+        { "what": "acquired", "on": "2019-03-01", "cost": 1400000, "life_years": 10, "supplier": "KSB" },
+        { "what": "state-changed", "on": "2019-04-01", "from": "acquired", "to": "in-service", "why": "commissioned" },
+        { "what": "moved", "on": "2020-01-01", "from": "store", "to": "hall 1" }
+      ],
+      "attrs": { "manufacturer": "KSB", "rating": "15kW" }
+    },
+    "VAN-01": {
+      "code": "VAN-01",
+      "name": "service van",
+      "class": "vehicle",
+      "serial": "",
+      "owner": "CC-77",
+      "place": "",
+      "criticality": "",
+      "state": "acquired",
+      "events": [
+        { "what": "acquired", "on": "2020-01-01", "cost": 3000000, "life_years": 6, "supplier": "" }
+      ],
+      "attrs": {}
+    }
+  }
+}

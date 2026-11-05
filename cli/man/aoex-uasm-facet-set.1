@@ -1,0 +1,47 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH set 1  "set " 
+.SH NAME
+set \- Set values of one facet of an asset — added when the asset lacks it, merged when it has it; every write is an event and names who wrote it
+.SH SYNOPSIS
+\fBset\fR <\fB\-\-id\fR> <\fB\-\-facet\fR> [\fB\-\-set\fR] [\fB\-\-json\fR] [\fB\-\-family\fR] [\fB\-\-confidence\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Set values of one facet of an asset — added when the asset lacks it, merged when it has it; every write is an event and names who wrote it
+.SH OPTIONS
+.TP
+\fB\-\-id\fR \fI<ID>\fR
+The asset\*(Aqs id, or the first hex digits of it
+.TP
+\fB\-\-facet\fR \fI<FACET>\fR
+The facet: physical, compute, software, connectivity, data, autonomy
+.TP
+\fB\-\-set\fR \fI<SET>\fR
+A value, `key=value`; repeat it; a dotted key reaches inside (`meters.hours=120`); a value that reads as JSON is taken as JSON
+.TP
+\fB\-\-json\fR \fI<JSON>\fR [default: ]
+The values as one JSON object in the facet\*(Aqs own shape
+.TP
+\fB\-\-family\fR \fI<FAMILY>\fR [default: uasm]
+The family the write is evidence from
+.TP
+\fB\-\-confidence\fR \fI<CONFIDENCE>\fR [default: 1]
+How sure the evidence is, 0.0–1.0
+.TP
+\fB\-\-store\fR \fI<STORE>\fR
+The store — one redb file. Empty = `$AO_UASM_STORE`, else the family\*(Aqs store under the data root (`$AO_DATA/uasm/uasm.redb`)
+.TP
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: json]
+How the verb answers on stdout: `json` (default) or `text` (one readable line per row)
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+json
+.IP \(bu 2
+text
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help

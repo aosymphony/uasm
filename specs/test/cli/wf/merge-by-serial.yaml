@@ -1,0 +1,63 @@
+# AO workflow — scenario: merge-by-serial
+#
+# The serial is the natural join: pasm's CT scanner (serial CT-4711 on the
+# nameplate) and the CT console discovery found (serial ct4711 over SNMP)
+# are one asset. The merge's dry run names the group and the conflicting
+# place, a real merge unites them under the register's id, and both keys
+# find the one asset afterwards.
+name: merge-by-serial
+description: |-
+  Scenario: a nameplate and a discovered device joined by their serial —
+  dry run, real merge, every key kept, the history of both.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: journey
+tasks:
+- name: the-register-then-discovery
+  command: >-
+    aoex uasm migrate --from pasm --source "${FIXTURES}"/pasm-assets.json --real true --store "${STORE}" > /dev/null
+    && aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/ct-console.json > /dev/null
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path assets --eq 4
+- name: the-dry-run-names-the-group
+  command: >-
+    aoex uasm merge --store "${STORE}" > "${SCRATCH}"/dry.json 2> "${SCRATCH}"/dry.err
+    && grep -q "UASM1020I" "${SCRATCH}"/dry.err
+    && grep -q "UASM1022W" "${SCRATCH}"/dry.err
+    && aoex util assert --file "${SCRATCH}"/dry.json --path groups --len 1
+    && aoex util assert --file "${SCRATCH}"/dry.json --path groups.0.primary_name --eq "CT scanner"
+    && aoex util assert --file "${SCRATCH}"/dry.json --path groups.0.conflicts.0 --contains physical.place
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s1.json
+    && aoex util assert --file "${SCRATCH}"/s1.json --path assets --eq 4
+- name: the-real-merge
+  command: >-
+    aoex uasm merge --dry-run false --store "${STORE}" > /dev/null 2> "${SCRATCH}"/real.err
+    && grep -q "UASM1021S" "${SCRATCH}"/real.err
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s2.json
+    && aoex util assert --file "${SCRATCH}"/s2.json --path assets --eq 3
+    && aoex uasm show --code pasm:CT-01 --store "${STORE}" > "${SCRATCH}"/ct.json
+    && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.place --eq radiology
+    && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.compute.memory_mb --eq 65536
+    && aoex util assert --file "${SCRATCH}"/ct.json --path gaps --len 2
+    && aoex uasm show --serial siemens:ct4711 --store "${STORE}" > "${SCRATCH}"/byserial.json
+    && aoex util assert --file "${SCRATCH}"/byserial.json --path name --eq "CT scanner"
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; sys.exit(not any(x.get("family")=="disc" and "asset" in x for x in e))' "${SCRATCH}"/ct.json
+- name: nothing-left-to-merge
+  command: >-
+    aoex uasm merge --dry-run false --store "${STORE}" > /dev/null 2> "${SCRATCH}"/again.err
+    && grep -q "UASM1023I" "${SCRATCH}"/again.err
+edges:
+- from: the-register-then-discovery
+  to: the-dry-run-names-the-group
+- from: the-dry-run-names-the-group
+  to: the-real-merge
+- from: the-real-merge
+  to: nothing-left-to-merge

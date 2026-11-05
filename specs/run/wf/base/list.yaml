@@ -1,0 +1,24 @@
+# AO workflow template — uasm/list
+#
+# The register, or the part of it with a facet, of a class, or with gaps
+# (assets that lack a facet their class expects).
+name: list
+kind: atomic
+# It changes nothing: it reports what is held.
+group: survey
+description: |-
+  The register, by facet, by class, or with gaps
+runner: shell
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  FACET: ''                   # only assets with this facet; empty = every asset
+  CLASS: ''                   # only assets of this class; empty = every class
+  GAPS: 'false'               # true = only assets that lack a facet their class expects
+  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: list
+  command: >-
+    aoex uasm list --facet "${FACET}" --class "${CLASS}" --gaps "${GAPS}"
+    --store "${STORE}" --output "${OUTPUT}"

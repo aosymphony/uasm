@@ -1,0 +1,22 @@
+# AO workflow template — uasm/merge
+#
+# The serial is the natural join: assets that share a serial become one.
+# The asset the register has known longest keeps its id; every key stays
+# as an alias. DRY_RUN true (the default) reports and changes nothing.
+name: merge
+kind: atomic
+# It changes the register (unless a dry run).
+group: record
+description: |-
+  Unite the assets that share a serial number
+runner: shell
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  DRY_RUN: 'true'             # true = report what would be merged, change nothing
+  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: merge
+  command: >-
+    aoex uasm merge --dry-run "${DRY_RUN}" --store "${STORE}" --output "${OUTPUT}"

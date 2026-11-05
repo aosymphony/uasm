@@ -1,0 +1,44 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh uasm example one-register
+
+name: one-register
+description: |-
+  One register for every asset: pasm's register taken in, a discovered CT
+  console ingested, the two joined by their serial, and the facets that
+  close the scanner's gaps written. Everything happens in a throwaway
+  store; the pasm register is the example's fixture, only read.
+runner: shell
+variables:
+  STORE: ''       # the store this example works on; the sandbox gives it one
+  FIXTURES: ''    # the example's fixture files (specs/example/fixtures)
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+tasks:
+- name: take-in-the-pasm-register
+  command: >-
+    aoex uasm migrate --from pasm --source "${FIXTURES}"/pasm-assets.json --store "${STORE}" --output text
+    && aoex uasm migrate --from pasm --source "${FIXTURES}"/pasm-assets.json --real true --store "${STORE}" --output text
+- name: ingest-what-discovery-found
+  command: >-
+    aoex uasm ingest --store "${STORE}" --output text --files "${FIXTURES}"/ct-console.json
+- name: join-them-by-serial
+  command: >-
+    aoex uasm merge --store "${STORE}" --output text
+    && aoex uasm merge --dry-run false --store "${STORE}" --output text
+- name: the-scanner-and-its-gaps
+  command: >-
+    aoex uasm show --code pasm:CT-01 --store "${STORE}" --output text
+    && aoex uasm list --gaps true --store "${STORE}" --output text
+- name: the-register
+  command: aoex uasm stats --store "${STORE}" --output text
+edges:
+- from: take-in-the-pasm-register
+  to: ingest-what-discovery-found
+- from: ingest-what-discovery-found
+  to: join-them-by-serial
+- from: join-them-by-serial
+  to: the-scanner-and-its-gaps
+- from: the-scanner-and-its-gaps
+  to: the-register

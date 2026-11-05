@@ -1,0 +1,117 @@
+{
+  "aliases": [
+    {
+      "manufacturer": "siemens",
+      "serial": "ct4711",
+      "type": "serial"
+    }
+  ],
+  "asset_provenance": [],
+  "capabilities": [],
+  "class": "ct-scanner",
+  "facets": {
+    "compute": {
+      "evidence": [],
+      "memory_mb": 65536,
+      "processors": {
+        "cpu": 2
+      },
+      "storage_gb": null
+    },
+    "connectivity": {
+      "evidence": [],
+      "exposure": "internal",
+      "interfaces": [
+        {
+          "addresses": [
+            "10.0.4.17"
+          ],
+          "name": "eth0",
+          "protocol": "dicom"
+        }
+      ]
+    },
+    "physical": {
+      "evidence": [],
+      "manufacturer": "",
+      "mass_kg": null,
+      "meters": {},
+      "model": "",
+      "place": "room 2",
+      "power_w": null,
+      "serial": "CT4711"
+    },
+    "software": {
+      "evidence": [],
+      "items": [
+        {
+          "licence": "",
+          "name": "syngo",
+          "role": "application",
+          "version": "VB20"
+        }
+      ],
+      "update_channel": ""
+    }
+  },
+  "first_seen": "2026-11-01T08:00:00Z",
+  "id": [
+    236,
+    223,
+    246,
+    89,
+    199,
+    192,
+    117,
+    111,
+    194,
+    244,
+    135,
+    82,
+    135,
+    5,
+    13,
+    36,
+    3,
+    239,
+    240,
+    171,
+    227,
+    221,
+    60,
+    92,
+    149,
+    87,
+    153,
+    46,
+    104,
+    204,
+    237,
+    113
+  ],
+  "kind": {
+    "category": "compute",
+    "kind": "physical_host"
+  },
+  "last_seen": "2026-11-01T08:00:00Z",
+  "meta": {
+    "type": "compute"
+  },
+  "name": "CT console",
+  "primary_identity": {
+    "name": "ct-console.example.com",
+    "type": "fqdn"
+  },
+  "provenance": [
+    {
+      "confidence": 0.8999999761581421,
+      "fabric": {
+        "type": "unknown"
+      },
+      "observed_at": "2026-11-01T08:00:00Z",
+      "observer_id": "disc-agent",
+      "source": "agent"
+    }
+  ],
+  "tags": []
+}

@@ -1,0 +1,60 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH migrate 1  "migrate " 
+.SH NAME
+migrate \- Take in the register of pasm or the store of iasm
+.SH SYNOPSIS
+\fBmigrate\fR <\fB\-\-from\fR> <\fB\-\-source\fR> [\fB\-\-real\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Take in the register of pasm or the store of iasm.
+.PP
+A dry run unless `\-\-real true`; idempotent (a second run writes nothing); the source is never changed. An asset arriving with the serial of one already held is merged with it; the one known longest keeps its id.
+.SH OPTIONS
+.TP
+\fB\-\-from\fR \fI<FROM>\fR
+Where from: `pasm` (its register file) or `iasm` (its store)
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+pasm
+.IP \(bu 2
+iasm
+.RE
+.TP
+\fB\-\-source\fR \fI<SOURCE>\fR
+The source: pasm\*(Aqs `assets.json`, or iasm\*(Aqs `iasm.redb`; it is only read
+.TP
+\fB\-\-real\fR [\fI<REAL>\fR] [default: false]
+`true` = write; `false` (default) = a dry run that reports and changes nothing
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-\-store\fR \fI<STORE>\fR
+The store — one redb file. Empty = `$AO_UASM_STORE`, else the family\*(Aqs store under the data root (`$AO_DATA/uasm/uasm.redb`)
+.TP
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: json]
+How the verb answers on stdout: `json` (default) or `text` (one readable line per row)
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+json
+.IP \(bu 2
+text
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)

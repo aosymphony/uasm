@@ -1,0 +1,90 @@
+# AO workflow — scenario: register-ingest
+#
+# Discovery output into the register: two hosts and the relationship
+# between them land in one call; a call with a relationship to an asset
+# nobody brought lands nothing; a file that is no asset document is named.
+# The estate has no accounts here (AO_USERS_FILE names no file).
+name: register-ingest
+description: |-
+  Scenario: discovery output ingested all or nothing, then read back by
+  id prefix, by facet and as statistics.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: a-read-creates-no-store
+  command: >-
+    aoex uasm stats --store "${STORE}" > "${SCRATCH}"/empty.json 2> "${SCRATCH}"/empty.err
+    && aoex util assert --file "${SCRATCH}"/empty.json --path assets --eq 0
+    && grep -q "UASM1005I" "${SCRATCH}"/empty.err
+    && test ! -e "${STORE}"
+- name: a-bad-relationship-lands-nothing
+  command: >-
+    rc=0; aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json "${FIXTURES}"/rel-ghost.json
+    > /dev/null 2> "${SCRATCH}"/ghost.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1111E" "${SCRATCH}"/ghost.err
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path assets --eq 0
+- name: a-file-that-is-no-asset-is-named
+  command: >-
+    printf '{"colour": "red"}\n' > "${SCRATCH}"/odd.json;
+    rc=0; aoex uasm ingest --store "${STORE}" --files "${SCRATCH}"/odd.json
+    > /dev/null 2> "${SCRATCH}"/odd.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1112E" "${SCRATCH}"/odd.err && grep -q "odd.json" "${SCRATCH}"/odd.err
+- name: hosts-and-their-relationship-land-whole
+  command: >-
+    aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json "${FIXTURES}"/db-01.json
+    "${FIXTURES}"/rel-db-on-web.json > "${SCRATCH}"/in.json 2> "${SCRATCH}"/in.err
+    && grep -q "UASM1001S" "${SCRATCH}"/in.err
+    && aoex util assert --file "${SCRATCH}"/in.json --path store.assets --eq 2
+    && aoex util assert --file "${SCRATCH}"/in.json --path store.relationships --eq 1
+- name: read-back-by-facet-and-id
+  command: >-
+    aoex uasm list --facet physical --store "${STORE}" > "${SCRATCH}"/phys.json
+    && aoex util assert --file "${SCRATCH}"/phys.json --path "" --len 1
+    && aoex util assert --file "${SCRATCH}"/phys.json --path 0.class --eq server
+    && id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:10])' "${SCRATCH}"/phys.json)
+    && aoex uasm show --id "$id" --store "${STORE}" > "${SCRATCH}"/web.json 2> "${SCRATCH}"/web.err
+    && aoex util assert --file "${SCRATCH}"/web.json --path name --eq web-01
+    && aoex util assert --file "${SCRATCH}"/web.json --path events.0.what --eq created
+    && aoex util assert --file "${SCRATCH}"/web.json --path events.0.family --eq disc
+    && grep -q "UASM1003I" "${SCRATCH}"/web.err
+    && aoex uasm list --class vm --store "${STORE}" --output text | grep -q db-01
+- name: an-unknown-asset-is-refused
+  command: >-
+    rc=0; aoex uasm show --code pasm:NONE --store "${STORE}" > /dev/null 2> "${SCRATCH}"/none.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1101E" "${SCRATCH}"/none.err
+- name: two-names-for-one-asset-are-refused
+  command: >-
+    rc=0; aoex uasm show --code pasm:NONE --id ab --store "${STORE}" > /dev/null 2> "${SCRATCH}"/two.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1103E" "${SCRATCH}"/two.err
+- name: the-statistics
+  command: >-
+    aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s.json
+    && aoex util assert --file "${SCRATCH}"/s.json --path assets --eq 2
+    && aoex util assert --file "${SCRATCH}"/s.json --path relationships --eq 1
+    && aoex util assert --file "${SCRATCH}"/s.json --path events --eq 2
+    && aoex util assert --file "${SCRATCH}"/s.json --path by_class.server --eq 1
+edges:
+- from: a-read-creates-no-store
+  to: a-bad-relationship-lands-nothing
+- from: a-bad-relationship-lands-nothing
+  to: a-file-that-is-no-asset-is-named
+- from: a-file-that-is-no-asset-is-named
+  to: hosts-and-their-relationship-land-whole
+- from: hosts-and-their-relationship-land-whole
+  to: read-back-by-facet-and-id
+- from: read-back-by-facet-and-id
+  to: an-unknown-asset-is-refused
+- from: an-unknown-asset-is-refused
+  to: two-names-for-one-asset-are-refused
+- from: two-names-for-one-asset-are-refused
+  to: the-statistics

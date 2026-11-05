@@ -1,0 +1,27 @@
+# AO workflow template — uasm/ingest
+#
+# Discovery output (fndn-asset-entity JSON: assets and relationships) goes
+# into the one asset register, with its CI record and its register record.
+# The whole call is one write transaction: all of it lands, or none of it.
+# STORE empty = the command's own default ($AO_UASM_STORE, else
+# $AO_DATA/uasm/uasm.redb), so the card and a bare call agree.
+name: ingest
+kind: atomic
+# It records assets in the register.
+group: record
+description: |-
+  Ingest discovery output into the asset register
+runner: shell
+parameters:
+  FILES: {required: true}
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  FILES: ''                   # the asset / relationship JSON files, blank-separated
+  FAMILY: 'disc'              # the family the creation events name — who produced the files
+  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: ingest
+  command: >-
+    aoex uasm ingest --family "${FAMILY}" --store "${STORE}" --output "${OUTPUT}" --files ${FILES}
