@@ -33,8 +33,9 @@
 //!
 //! Column-family groups in one file: `iasp.assets` (raw records),
 //! `iasp.identity` (identity index), `iasp.rels` (relationships),
-//! `cmdb.*` (CI records), `iasf.assets` (register records) and
-//! `uasm.events` (the event log).
+//! `cmdb.*` (CI records), `iasf.assets` (register records),
+//! `uasm.events` (the event log) and `uasm.records` (the records a
+//! feeding family keeps, see [`records`]).
 //! The `iasp.*` names are kept, so an iasm store reads as a uasm store.
 //!
 //! The trait is synchronous; an internal current-thread tokio runtime
@@ -62,8 +63,12 @@ pub mod events;
 pub mod facets;
 pub mod merge;
 pub mod migrate;
+pub mod records;
 pub mod staged;
 
+/// The asset model the store holds (fndn `fndn-asset-entity`), for the
+/// feeding families.
+pub use iasf_entity;
 pub use events::AssetEvent;
 pub use facets::{merge_json, AssetGap};
 pub use merge::MergeGroup;
@@ -145,6 +150,11 @@ pub struct UasmStore {
     /// Direct handle on the CMDB graph namespace (edge removal).
     graph: GraphStore,
     pub(crate) writer: Mutex<Writer>,
+    /// The per-discipline records: AssetId ‖ discipline ‖ 0 ‖ key → JSON.
+    pub(crate) records: ColumnFamily,
+    /// `true` for a staging view: a nested [`UasmStore::atomically`] runs
+    /// inside the transaction it is already in.
+    in_txn: bool,
     /// `Some` for the store's whole life; taken by `Drop` so the
     /// runtime can be disposed context-safely (see [`dispose_runtime`]).
     rt: Option<tokio::runtime::Runtime>,
@@ -179,6 +189,7 @@ impl UasmStore {
         let identity = kv.cf("iasp.identity").map_err(backend)?;
         let rels = kv.cf("iasp.rels").map_err(backend)?;
         let events = kv.cf("uasm.events").map_err(backend)?;
+        let records = kv.cf("uasm.records").map_err(backend)?;
         let cmdb = CmdbStore::new(kv.clone()).map_err(backend)?;
         let register = AssetRegisterStore::new(kv.clone()).map_err(backend)?;
         let graph = GraphStore::new(kv.clone(), "cmdb").map_err(backend)?;
@@ -196,6 +207,8 @@ impl UasmStore {
             register,
             graph,
             writer: Mutex::new(Writer { family: "uasm".into(), by: None }),
+            records,
+            in_txn: false,
             rt: Some(rt),
         })
     }
@@ -245,9 +258,14 @@ impl UasmStore {
         commit: bool,
         f: impl FnOnce(&UasmStore) -> UasmResult<T>,
     ) -> UasmResult<T> {
+        if self.in_txn {
+            // already a staging view: the outer call commits or drops
+            return f(self);
+        }
         let overlay = Arc::new(staged::StagedKv::new(self.kv.clone()));
         let out = {
-            let view = UasmStore::new(overlay.clone())?;
+            let mut view = UasmStore::new(overlay.clone())?;
+            view.in_txn = true;
             *view.writer.lock() = self.writer.lock().clone();
             f(&view)?
         };
@@ -255,6 +273,14 @@ impl UasmStore {
             self.wait(overlay.commit()).map_err(backend)?;
         }
         Ok(out)
+    }
+
+    /// Run `f` as ONE write transaction: everything it writes through the
+    /// store handed to it lands together, or nothing does. The facet,
+    /// class, record and event calls may be used inside it. A feeder
+    /// (pasm, iasm) writes a whole change of its own this way.
+    pub fn atomically<T>(&self, f: impl FnOnce(&UasmStore) -> UasmResult<T>) -> UasmResult<T> {
+        self.staged(true, f)
     }
 
     /// Ingest one call's assets and relationships ALL-OR-NOTHING: every
@@ -425,6 +451,8 @@ impl UasmStore {
         for alias in &sec.aliases {
             self.index_identity(alias, primary)?;
         }
+        // the secondary's per-discipline records move to the primary
+        conflicts.extend(self.move_records(secondary, primary)?);
         // remove the secondary entity (raw record and both records)
         self.wait(self.cmdb.remove_ci(secondary)).map_err(backend)?;
         self.wait(self.register.remove(secondary)).map_err(backend)?;

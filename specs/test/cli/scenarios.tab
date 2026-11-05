@@ -6,8 +6,9 @@
 # Columns:  NAME  TIER  SCRIPT-OR-WORKFLOW [KEY=VALUE…]
 # TIER ∈ single | journey | subcommand, + `-fake` when the scenario runs
 # against a stand-in rather than the real component.
-facets-and-gaps  single   wf/facets-and-gaps.yaml
-merge-by-serial  journey  wf/merge-by-serial.yaml
-migrate-iasm     journey  wf/migrate-iasm.yaml
-migrate-pasm     journey  wf/migrate-pasm.yaml
-register-ingest  single   wf/register-ingest.yaml
+facets-and-gaps     single   wf/facets-and-gaps.yaml
+merge-by-serial     journey  wf/merge-by-serial.yaml
+migrate-iasm        journey  wf/migrate-iasm.yaml
+migrate-pasm        journey  wf/migrate-pasm.yaml
+pasm-and-discovery  journey  wf/pasm-and-discovery.yaml
+register-ingest     single   wf/register-ingest.yaml

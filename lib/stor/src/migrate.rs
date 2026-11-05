@@ -11,6 +11,9 @@
 //! - never touches its source: the pasm register is only read, and the
 //!   iasm store is copied to a temporary file and the copy is opened;
 //! - is one write transaction: all of it lands, or none of it does;
+//! - writes pasm's property record (`pasm`/code: the asset without its
+//!   events) beside each pasm asset, and each pasm event with its `code`
+//!   and its place `n`, so pasm reads its register back from the store;
 //! - merges an asset that arrives with the serial (or another identity)
 //!   of an asset already in the store with that asset; the one the
 //!   register has known longest keeps its id, as in `merge_by_serial`.
@@ -198,6 +201,26 @@ pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
     asset
 }
 
+/// pasm's property record of an asset: the asset without its events.
+pub fn pasm_record(a: &PasmAsset) -> UasmResult<serde_json::Value> {
+    let mut v = serde_json::to_value(a).map_err(backend)?;
+    if let Some(o) = v.as_object_mut() {
+        o.remove("events");
+    }
+    Ok(v)
+}
+
+/// A pasm event as uasm event data: pasm's own fields (`what`, `on`, …),
+/// the asset's pasm `code`, and `n`, its place in the asset's history.
+pub fn pasm_event_data(code: &str, n: usize, e: &PasmEvent) -> UasmResult<serde_json::Value> {
+    let mut v = serde_json::to_value(e).map_err(backend)?;
+    if let Some(o) = v.as_object_mut() {
+        o.insert("code".into(), code.into());
+        o.insert("n".into(), n.into());
+    }
+    Ok(v)
+}
+
 fn identities(a: &Asset) -> Vec<IdentityKey> {
     std::iter::once(a.primary_identity.clone()).chain(a.aliases.iter().cloned()).collect()
 }
@@ -248,11 +271,12 @@ impl UasmStore {
             let holder = self.holder_of(&asset)?;
             let id = asset.id;
             self.write_asset(&asset)?;
-            for e in &a.events {
-                let data = serde_json::to_value(e).map_err(backend)?;
+            for (n, e) in a.events.iter().enumerate() {
+                let data = pasm_event_data(&a.code, n, e)?;
                 let what = data.get("what").and_then(|w| w.as_str()).unwrap_or("event").to_string();
                 self.append_event_as(&id, "pasm", &what, day(e.on()), data)?;
             }
+            self.put_record(&id, "pasm", &a.code, &pasm_record(a)?)?;
             let (cost, life_years, supplier) = a
                 .events
                 .iter()
@@ -467,6 +491,10 @@ mod tests {
         assert_eq!(ev[0].data["cost"], 1400000);
         assert_eq!(ev[3].data["owner"], "CC-42");
         assert_eq!(ev[3].data["cost_minor"], 1400000);
+        assert_eq!((ev[2].data["code"].as_str(), ev[2].data["n"].as_u64()), (Some("PMP-01"), Some(2)));
+        let rec = s.record(&pump.id, "pasm", "PMP-01").unwrap().unwrap();
+        assert_eq!((rec["owner"].as_str(), rec["state"].as_str()), (Some("CC-42"), Some("in-service")));
+        assert!(rec.get("events").is_none());
         // the van has no serial and no physical serial key
         let van = s.by_code("pasm", "VAN-01").unwrap().unwrap();
         assert!(van.aliases.is_empty());

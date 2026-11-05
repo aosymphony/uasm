@@ -77,6 +77,15 @@ kind: overview
 - Beside each asset the store keeps two per-discipline records.
 - The **CI record** (isvf CMDB): impact analysis runs on the stored relationships.
 - The **register record** (iasf): the lifecycle; it is adopted once and never reset by re-discovery.
+- A feeding family keeps its own **records** beside the asset: pasm's property record (owner, criticality, state, attributes) under `pasm`/code.
+- A merge moves the absorbed asset's records to the asset that stays.
+
+## The feeders
+
+- pasm writes its assets, events and records into this register; it keeps no store of its own.
+- iasm ingests discovery output into this register; its SAM and DCIM data stay in iasm's store.
+- disc streams into this register through `StreamingSink<UasmStore>`.
+- A feeder writes a whole change as one transaction (`UasmStore::atomically`).
 
 ## Migration
 

@@ -35,6 +35,7 @@ kind: specification
 | `iasp.identity` | canonical identity key | AssetId |
 | `iasp.rels` | from ‖ to ‖ kind | the relationship, JSON |
 | `uasm.events` | AssetId ‖ seq (u64, big-endian) | the event, JSON |
+| `uasm.records` | AssetId ‖ discipline ‖ 0 ‖ key | a feeding family's record, JSON (pasm: `pasm`/code) |
 | `cmdb.*` | — | the CI records and the CMDB graph (isvf) |
 | `iasf.assets`, `iasf.audit` | AssetId | the register records and their trail (iasf) |
 
@@ -48,6 +49,7 @@ kind: specification
 - `ingest`, `set_facet`, `set_class`, `merge_by_serial` and both migrations run over the overlay.
 - A failure anywhere drops the overlay: the store is as it was.
 - A dry run runs the same code over the overlay and drops it, so it reports exactly what a real run does.
+- `atomically(f)` gives a feeder the same: everything `f` writes lands together; a call inside it joins the outer transaction.
 
 ## 4. Writing an asset
 
@@ -75,6 +77,7 @@ kind: specification
 - Every field where both held a different value is returned as a conflict.
 - Relationships are re-pointed; the secondary's keys resolve to the primary.
 - The secondary's raw record, CI record and register record go; its events stay.
+- The secondary's feeder records move to the primary; a record the primary already holds under the same discipline and key stays, and the clash is a conflict.
 - The primary gets a `merged` event, the secondary a `merged-into` event.
 
 ## 7. Migration
@@ -90,6 +93,7 @@ kind: specification
 - The physical facet holds the manufacturer and model (from the attributes), the serial and the place; the meters are empty.
 - pasm's events are copied in order, family `pasm`, each at its own date.
 - A `migrated` event keeps the stewardship fields: owner, cost (minor units), life, supplier, state, criticality, attributes.
+- pasm's record (`pasm`/code: the asset without its events) is written beside the asset, and each pasm event carries `code` and `n`, so pasm reads the register back.
 - An asset whose code is already in the store is `already_present`.
 
 ### From iasm
