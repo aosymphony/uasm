@@ -1,5 +1,6 @@
 ---
 kind: reference
+topic: commands
 ---
 
 # uasm commands — the command reference
