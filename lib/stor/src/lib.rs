@@ -111,13 +111,22 @@ fn dispose_runtime(rt: tokio::runtime::Runtime) {
     }
 }
 
-/// The store a caller opens by default: `$AO_UASM_STORE`, else
+/// The family's settings file under `$AO_HOME`: where `aoex cfgs set
+/// uasm.store …` writes (the catalogue `specs/configs/settings.yaml`).
+pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
+
+/// The store a caller opens by default: `$AO_UASM_STORE` (the environment,
+/// else its line in `$AO_HOME/config/uasm/uasm.env`), else
 /// `$AO_DATA/uasm/uasm.redb` (an unset `$AO_DATA` reads as `/dat/ao`).
 /// Nothing in this library calls it on its own: a caller asks for it.
 pub fn default_path() -> PathBuf {
-    match std::env::var("AO_UASM_STORE") {
-        Ok(v) if !v.is_empty() => PathBuf::from(v),
-        _ => {
+    let named = std::env::var("AO_UASM_STORE").ok().filter(|v| !v.is_empty()).or_else(|| {
+        let home = std::env::var_os("AO_HOME").filter(|v| !v.is_empty())?;
+        env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), "AO_UASM_STORE")
+    });
+    match named {
+        Some(v) => PathBuf::from(v),
+        None => {
             let data = std::env::var("AO_DATA")
                 .ok()
                 .filter(|v| !v.is_empty())
@@ -125,6 +134,30 @@ pub fn default_path() -> PathBuf {
             PathBuf::from(data).join("uasm").join("uasm.redb")
         }
     }
+}
+
+/// A variable's value in an environment file (`NAME=…` or `export
+/// NAME=…`; the last active line wins, quotes stripped, comments skipped,
+/// empty = not set).
+pub fn env_file_value(file: &std::path::Path, name: &str) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    text.lines()
+        .map(str::trim_start)
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| l.strip_prefix("export ").map(str::trim_start).unwrap_or(l))
+        .filter_map(|l| l.split_once('='))
+        .filter(|(k, _)| k.trim() == name)
+        .map(|(_, v)| {
+            let v = v.trim();
+            let b = v.as_bytes();
+            if b.len() >= 2 && ((b[0] == b'"' && b[b.len() - 1] == b'"') || (b[0] == b'\'' && b[b.len() - 1] == b'\'')) {
+                v[1..v.len() - 1].to_string()
+            } else {
+                v.to_string()
+            }
+        })
+        .next_back()
+        .filter(|v| !v.is_empty())
 }
 
 /// Who writes: the family an event names, and the account behind it.
@@ -994,11 +1027,20 @@ mod tests {
     fn the_default_store_is_under_the_data_root() {
         // one test owns the env vars (tests run in parallel threads)
         std::env::remove_var("AO_UASM_STORE");
+        std::env::remove_var("AO_HOME");
         std::env::set_var("AO_DATA", "/srv/aodata");
         assert_eq!(default_path(), PathBuf::from("/srv/aodata/uasm/uasm.redb"));
         std::env::set_var("AO_UASM_STORE", "/x/u.redb");
         assert_eq!(default_path(), PathBuf::from("/x/u.redb"));
+        // the settings file under AO_HOME, below the environment
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join("config/uasm")).unwrap();
+        std::fs::write(home.path().join(SETTINGS_FILE), "# set by cfgs\nAO_UASM_STORE=\"/srv/reg.redb\"\n").unwrap();
+        std::env::set_var("AO_HOME", home.path());
+        assert_eq!(default_path(), PathBuf::from("/x/u.redb"), "the environment wins");
         std::env::remove_var("AO_UASM_STORE");
+        assert_eq!(default_path(), PathBuf::from("/srv/reg.redb"), "else the settings file");
+        std::env::remove_var("AO_HOME");
         std::env::remove_var("AO_DATA");
         assert_eq!(default_path(), PathBuf::from("/dat/ao/uasm/uasm.redb"));
     }
