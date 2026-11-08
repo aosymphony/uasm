@@ -21,8 +21,11 @@ variables:
   REAL: 'false'               # true = write; false = a dry run that reports and changes nothing
   STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
+  TIMEOUT: '1h'               # the longest the migrate may run (wlen ends it there); empty = no limit
 tasks:
 - name: migrate
   command: >-
     aoex uasm migrate --from "${FROM}" --source "${SOURCE}" --real "${REAL}"
     --store "${STORE}" --output "${OUTPUT}"
+  constraints:
+    time: '${TIMEOUT}'

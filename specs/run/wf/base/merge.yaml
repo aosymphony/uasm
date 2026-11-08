@@ -16,7 +16,10 @@ variables:
   DRY_RUN: 'true'             # true = report what would be merged, change nothing
   STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
+  TIMEOUT: '30m'              # the longest the merge may run (wlen ends it there); empty = no limit
 tasks:
 - name: merge
   command: >-
     aoex uasm merge --dry-run "${DRY_RUN}" --store "${STORE}" --output "${OUTPUT}"
+  constraints:
+    time: '${TIMEOUT}'

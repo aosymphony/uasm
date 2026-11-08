@@ -1,0 +1,30 @@
+# AO workflow template — uasm/relate
+#
+# Relate two assets: FROM_ID --KIND--> TO_ID, one of the register's
+# relationship kinds (hosted_on, depends_on, part_of …). An event `related`
+# on the from-asset names who related them; a relationship held already
+# gets a new sighting.
+name: relate
+kind: atomic
+# It changes the register: what is held afterwards is not what was held before.
+group: record
+description: |-
+  Relate two assets — one relationship of the register's kinds
+runner: shell
+parameters:
+  FROM_ID: {required: true}
+  KIND: {required: true}
+  TO_ID: {required: true}
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  FROM_ID: ''                 # the asset the relationship starts at: its id, or its first hex digits
+  KIND: ''                    # hosted_on | depends_on | part_of | connected_to | belongs_to | member_of …
+  TO_ID: ''                   # the asset it points to: its id, or its first hex digits
+  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: relate
+  command: >-
+    aoex uasm relate --from-id "${FROM_ID}" --kind "${KIND}" --to-id "${TO_ID}"
+    --store "${STORE}" --output "${OUTPUT}"

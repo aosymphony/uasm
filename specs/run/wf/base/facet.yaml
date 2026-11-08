@@ -3,6 +3,9 @@
 # One command, its subcommands: `set` writes values of one facet of an
 # asset — added when the asset lacks it, merged when it has it. Every write
 # is an event and names the family it is evidence from.
+#
+# The card carries ONE `--set` pair (SET); several values at once are one
+# JSON object (JSON) — the CLI's repeated `--set` has no card form.
 name: facet
 kind: atomic
 # It changes the register: what is held afterwards is not what was held before.
@@ -11,8 +14,8 @@ description: |-
   Write what an asset is made of — one facet at a time
 runner: shell
 parameters:
-  ID: {required: false}
-  FACET: {required: false}
+  ID: {required: true}
+  FACET: {required: true}
   SET: {required: false}
   JSON: {required: false}
   STORE: {required: false}
@@ -22,7 +25,7 @@ variables:
   WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
   ID: ''                      # the asset's id, or its first hex digits
   FACET: ''                   # physical | compute | software | connectivity | data | autonomy
-  SET: ''                     # one value, key=value; a dotted key reaches inside (meters.hours=120)
+  SET: ''                     # ONE value, key=value; a dotted key reaches inside (meters.hours=120) — several values: JSON
   JSON: ''                    # the values as one JSON object in the facet's own shape
   FAMILY: 'uasm'              # the family the write is evidence from
   CONFIDENCE: '1.0'           # how sure the evidence is, 0.0–1.0

@@ -24,7 +24,7 @@ use std::path::PathBuf;
 
 use clap::{CommandFactory, Parser, Subcommand};
 use iasf_entity::store::AssetStore;
-use iasf_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
+use iasf_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship, RelationshipKind};
 use serde_json::{json, Value};
 use uasm_stor::{facets::gaps_of, UasmError, UasmStore};
 
@@ -38,7 +38,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const UASM_VERBS: &[&str] = &["ingest", "show", "list", "facet", "classes", "merge", "migrate", "stats"];
+const UASM_VERBS: &[&str] = &["ingest", "show", "list", "facet", "classes", "merge", "migrate", "stats", "relate", "unrelate", "relations"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -174,6 +174,16 @@ enum Cmd {
     Migrate(MigrateArgs),
     /// What the store holds: assets, relationships, aliases, events, gaps.
     Stats(StatsArgs),
+    /// Relate two assets: `--from A --kind hosted_on --to B` (an event
+    /// `related` on the from-asset; a relationship held already gets a new
+    /// sighting).
+    Relate(RelateArgs),
+    /// Remove one relationship of two assets (an event `unrelated` on the
+    /// from-asset).
+    Unrelate(RelateArgs),
+    /// An asset's relationships: what it points to (out) and what points
+    /// to it (in).
+    Relations(RelationsArgs),
     #[command(hide = true)]
     GenMan(GenManArgs),
     #[command(hide = true)]
@@ -279,6 +289,31 @@ struct Pick {
 }
 
 #[derive(clap::Args)]
+struct RelateArgs {
+    /// The asset the relationship starts at: its id, or the first hex digits of it
+    #[arg(long, value_name = "FROM_ID")]
+    from_id: String,
+    /// What the relationship says (`hosted_on`, `depends_on`, `part_of`,
+    /// `connected_to`, `belongs_to`, `member_of` … — the register's kinds)
+    #[arg(long, value_name = "KIND")]
+    kind: String,
+    /// The asset it points to: its id, or the first hex digits of it
+    #[arg(long, value_name = "TO_ID")]
+    to_id: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct RelationsArgs {
+    /// The asset's id, or the first hex digits of it
+    #[arg(long, value_name = "ID")]
+    id: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
 struct ShowArgs {
     #[command(flatten)]
     pick: Pick,
@@ -298,6 +333,11 @@ struct ListArgs {
     #[arg(long, value_name = "GAPS", num_args = 0..=1, default_missing_value = "true",
           action = clap::ArgAction::Set, default_value_t = false)]
     gaps: bool,
+    /// Only assets discovery has not seen for this many days (their last
+    /// event from disc or iasm is older); 0 = no filter. An asset no
+    /// discovery ever saw (a pasm-only pump) is never stale.
+    #[arg(long, value_name = "STALE", default_value_t = 0)]
+    stale: u32,
     #[command(flatten)]
     common: Common,
 }
@@ -511,25 +551,58 @@ fn show(a: ShowArgs) {
             "gaps": gaps_of(&asset),
             "asset": asset,
             "events": events,
+            "relationships": relationships_of(&s, &asset.id),
         }),
         &text,
     );
+}
+
+/// The families whose events say discovery SAW an asset (`last_seen`).
+const SEEN_BY: &[&str] = &["disc", "iasm"];
+
+/// When discovery last saw an asset: its newest event (its own or an
+/// absorbed asset's) written by a family of [`SEEN_BY`].
+fn last_seen(history: &[(iasf_entity::AssetId, uasm_stor::AssetEvent)]) -> Option<chrono::DateTime<chrono::Utc>> {
+    history.iter().filter(|(_, e)| SEEN_BY.contains(&e.family.as_str())).map(|(_, e)| e.at).max()
+}
+
+/// Stale: seen, and not within `days` of `now`; `days` 0 = no filter.
+fn is_stale(seen: Option<chrono::DateTime<chrono::Utc>>, now: chrono::DateTime<chrono::Utc>, days: u32) -> bool {
+    days > 0 && seen.is_some_and(|t| now - t > chrono::Duration::days(i64::from(days)))
 }
 
 fn list(a: ListArgs) {
     let want = if a.facet.trim().is_empty() { None } else { Some(facet_kind(&a.facet)) };
     let s = a.common.open_read();
     let assets = s.all_assets().unwrap_or_else(|e| store_failed(e));
-    let rows: Vec<&Asset> = assets
+    let now = chrono::Utc::now();
+    let rows: Vec<(&Asset, Option<chrono::DateTime<chrono::Utc>>)> = assets
         .iter()
         .filter(|x| want.is_none_or(|f| x.has_facet(f)))
         .filter(|x| a.class.trim().is_empty() || x.class_code() == a.class.trim())
         .filter(|x| !a.gaps || gaps_of(x).is_some_and(|g| !g.is_empty()))
+        .map(|x| (x, last_seen(&s.history(&x.id).unwrap_or_else(|e| store_failed(e)))))
+        .filter(|(_, seen)| a.stale == 0 || is_stale(*seen, now, a.stale))
         .collect();
     msg(1002, &[("count", &rows.len().to_string())]);
     a.common.report(
-        &Value::Array(rows.iter().map(|x| row(x)).collect()),
-        &rows.iter().map(|x| text_row(x)).collect::<Vec<_>>().join("\n"),
+        &Value::Array(
+            rows.iter()
+                .map(|(x, seen)| {
+                    let mut v = row(x);
+                    v["last_seen"] = seen.map(|t| json!(t.to_rfc3339())).unwrap_or(Value::Null);
+                    v
+                })
+                .collect(),
+        ),
+        &rows
+            .iter()
+            .map(|(x, seen)| match seen {
+                Some(t) if a.stale > 0 => format!("{}  seen {}", text_row(x), t.format("%Y-%m-%d")),
+                _ => text_row(x),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
     );
 }
 
@@ -582,6 +655,89 @@ fn facet_set(a: FacetSetArgs) {
         .unwrap_or_else(|e| uasm_failed(e));
     msg(1010, &[("facet", kind.as_str()), ("id", &asset.id.to_hex()), ("name", &asset.name), ("family", &a.family)]);
     a.common.report(&json!({ "id": asset.id.to_hex(), "facet": kind, "asset": asset }), &text_row(&asset));
+}
+
+/// A relationship kind by its register name (`hosted_on`).
+fn rel_kind(name: &str) -> RelationshipKind {
+    serde_json::from_value(Value::String(name.trim().to_string()))
+        .unwrap_or_else(|_| fail(1113, &[("kind", name)]))
+}
+
+/// One relationship as a row: the kind, the other end's id and name.
+fn rel_row(s: &UasmStore, r: &Relationship, other: &iasf_entity::AssetId) -> Value {
+    let name = s.get_asset(other).ok().flatten().map(|a| a.name).unwrap_or_default();
+    json!({
+        "kind": r.kind,
+        "id": other.to_hex(),
+        "name": name,
+        "first_seen": r.first_seen.to_rfc3339(),
+        "last_seen": r.last_seen.to_rfc3339(),
+    })
+}
+
+/// An asset's relationships: `out` (from it) and `in` (to it).
+fn relationships_of(s: &UasmStore, id: &iasf_entity::AssetId) -> Value {
+    let out = s.relationships_from(id).unwrap_or_else(|e| store_failed(e));
+    let inn = s.relationships_to(id).unwrap_or_else(|e| store_failed(e));
+    json!({
+        "out": out.iter().map(|r| rel_row(s, r, &r.to)).collect::<Vec<_>>(),
+        "in": inn.iter().map(|r| rel_row(s, r, &r.from)).collect::<Vec<_>>(),
+    })
+}
+
+fn relate(a: RelateArgs, add: bool) {
+    let kind = rel_kind(&a.kind);
+    let s = a.common.open_for_write("uasm");
+    let from = by_id(&s, &a.from_id);
+    let to = by_id(&s, &a.to_id);
+    if from.id == to.id {
+        fail(1114, &[("id", &from.id.to_hex())]);
+    }
+    let k = serde_json::to_value(kind).unwrap_or_default();
+    let ks = k.as_str().unwrap_or_default().to_string();
+    if add {
+        let now = chrono::Utc::now();
+        let seen = iasf_entity::ProvenanceRecord::new(iasf_entity::DiscoverySource::Manual, iasf_entity::Fabric::Unknown, 1.0, "uasm");
+        let rel = Relationship { from: from.id, to: to.id, kind, provenance: vec![seen], first_seen: now, last_seen: now };
+        s.atomically(|st| {
+            st.put_relationship(rel)?;
+            st.append_event(&from.id, "related", json!({ "kind": ks, "to": to.id.to_hex() }))?;
+            Ok(())
+        })
+        .unwrap_or_else(|e| uasm_failed(e));
+        msg(1040, &[("from", &from.name), ("kind", &ks), ("to", &to.name)]);
+    } else {
+        if s.get_relationship(&from.id, &to.id, kind).unwrap_or_else(|e| store_failed(e)).is_none() {
+            fail(1115, &[("from", &from.name), ("kind", &ks), ("to", &to.name)]);
+        }
+        s.atomically(|st| {
+            st.delete_relationship(&from.id, &to.id, kind)?;
+            st.append_event(&from.id, "unrelated", json!({ "kind": ks, "to": to.id.to_hex() }))?;
+            Ok(())
+        })
+        .unwrap_or_else(|e| uasm_failed(e));
+        msg(1041, &[("from", &from.name), ("kind", &ks), ("to", &to.name)]);
+    }
+    a.common.report(
+        &json!({ "from": from.id.to_hex(), "kind": ks, "to": to.id.to_hex(), "related": add }),
+        &format!("{} {} {} {}", from.name, if add { "--" } else { "-/-" }, ks, to.name),
+    );
+}
+
+fn relations(a: RelationsArgs) {
+    let s = a.common.open_read();
+    let asset = by_id(&s, &a.id);
+    let rels = relationships_of(&s, &asset.id);
+    let n = rels["out"].as_array().map_or(0, Vec::len) + rels["in"].as_array().map_or(0, Vec::len);
+    msg(1042, &[("id", &asset.id.to_hex()), ("name", &asset.name), ("count", &n.to_string())]);
+    let mut text = Vec::new();
+    for r in rels["out"].as_array().into_iter().flatten() {
+        text.push(format!("out  {:<16} {}  {}", r["kind"].as_str().unwrap_or(""), &r["id"].as_str().unwrap_or("")[..12.min(r["id"].as_str().unwrap_or("").len())], r["name"].as_str().unwrap_or("")));
+    }
+    for r in rels["in"].as_array().into_iter().flatten() {
+        text.push(format!("in   {:<16} {}  {}", r["kind"].as_str().unwrap_or(""), &r["id"].as_str().unwrap_or("")[..12.min(r["id"].as_str().unwrap_or("").len())], r["name"].as_str().unwrap_or("")));
+    }
+    a.common.report(&json!({ "id": asset.id.to_hex(), "name": asset.name, "relationships": rels }), &text.join("\n"));
 }
 
 fn classes(a: ClassesArgs) {
@@ -779,6 +935,9 @@ fn main() -> anyhow::Result<()> {
         Cmd::Merge(a) => merge(a),
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
+        Cmd::Relate(a) => relate(a, true),
+        Cmd::Unrelate(a) => relate(a, false),
+        Cmd::Relations(a) => relations(a),
         Cmd::GenMan(a) => gen_man(a),
         Cmd::GenSpecsCli(a) => gen_specs_cli(a),
     }
@@ -824,6 +983,8 @@ mod tests {
         .expect("the facet card");
         assert!(card.contains("when: 'vars.SUBCOMMAND == \"set\"'") && card.contains("aoex uasm facet set "));
         assert!(card.contains("when: otherwise"), "the card has no otherwise arm");
+        // the CLI requires --id and --facet: the card says so before the run
+        assert!(card.contains("ID: {required: true}") && card.contains("FACET: {required: true}"));
     }
 
     /// The scenario fixtures are real fndn documents, and each asset's id
@@ -838,6 +999,18 @@ mod tests {
         for f in ["rel-db-on-web.json", "rel-ghost.json"] {
             let _: Relationship = serde_json::from_str(&std::fs::read_to_string(dir.join(f)).unwrap()).unwrap();
         }
+    }
+
+    #[test]
+    fn stale_means_seen_and_not_within_the_days() {
+        let now = chrono::Utc::now();
+        let old = Some(now - chrono::Duration::days(10));
+        let fresh = Some(now - chrono::Duration::hours(2));
+        assert!(is_stale(old, now, 7));
+        assert!(!is_stale(old, now, 30));
+        assert!(!is_stale(fresh, now, 1));
+        assert!(!is_stale(None, now, 1), "never seen by discovery is never stale");
+        assert!(!is_stale(old, now, 0), "0 = no filter");
     }
 
     #[test]

@@ -27,6 +27,9 @@ The man pages are `cli/man/aoex-uasm-<verb>.1`.
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
+| `relate` | record | yes | yes |
+| `unrelate` | record | yes | yes |
+| `relations` | survey | no | no |
 | `serve` | operate | through the activities it starts | per activity |
 
 ## ingest
@@ -55,13 +58,14 @@ aoex uasm show (--id HEX | --code NS:CODE | --serial MFR:SERIAL)
 ## list
 
 ```
-aoex uasm list [--facet FACET] [--class CLASS] [--gaps true]
+aoex uasm list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS]
 ```
 
 - `--facet` keeps the assets with the facet (stored, or implied by an old kind).
 - `--class` keeps the assets of the class.
 - `--gaps true` keeps the assets that lack a facet their class expects.
-- Answers one row per asset: id, name, class, facets, gaps.
+- `--stale DAYS` keeps the assets discovery has not seen for that many days: their newest event from disc or iasm (their own or an absorbed asset's) is older. An asset no discovery ever saw is never stale.
+- Answers one row per asset: id, name, class, facets, gaps, last_seen (the newest discovery event; null when none).
 
 ## facet set
 
@@ -117,6 +121,28 @@ aoex uasm stats
 ```
 
 - Answers the counts of assets, relationships, identity aliases, events and assets with gaps, and the counts by class and by facet.
+
+## relate, unrelate
+
+```
+aoex uasm relate --from-id ID --kind KIND --to-id ID
+aoex uasm unrelate --from-id ID --kind KIND --to-id ID
+```
+
+- The kind is one of the register's relationship kinds, snake_case: `hosted_on`, `depends_on`, `part_of`, `connected_to`, `belongs_to`, `member_of`, `contained_in` and the others of fndn-asset-entity; another word is refused (`UASM1113E`).
+- `relate` writes the relationship and an event `related` on the from-asset; a relationship held already gets a new sighting.
+- `unrelate` removes it and writes an event `unrelated` on the from-asset; a relationship that is not held is refused (`UASM1115E`).
+- An asset is not related to itself (`UASM1114E`).
+- Both go through the account gate, like `facet set`.
+
+## relations
+
+```
+aoex uasm relations --id ID
+```
+
+- An asset's relationships: `out` (what it points to) and `in` (what points to it), each with the kind, the other asset's id and name, first and last seen.
+- `show` returns the same block as `relationships`.
 
 ## serve — the REST API
 

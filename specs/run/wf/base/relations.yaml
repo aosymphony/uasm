@@ -1,0 +1,24 @@
+# AO workflow template — uasm/relations
+#
+# An asset's relationships: what it points to (out) and what points to it
+# (in), each with its kind, the other asset and when it was first and last
+# seen.
+name: relations
+kind: atomic
+# It changes nothing: it reports what is held.
+group: survey
+description: |-
+  An asset's relationships, out and in
+runner: shell
+parameters:
+  ID: {required: true}
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  ID: ''                      # the asset's id, or its first hex digits
+  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: relations
+  command: >-
+    aoex uasm relations --id "${ID}" --store "${STORE}" --output "${OUTPUT}"

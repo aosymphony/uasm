@@ -58,6 +58,13 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/web.json --path events.0.family --eq disc
     && grep -q "UASM1003I" "${SCRATCH}"/web.err
     && aoex uasm list --class vm --store "${STORE}" --output text | grep -q db-01
+- name: last-seen-and-stale
+  # the hosts were just discovered: each carries its last_seen, none is stale
+  command: >-
+    aoex uasm list --store "${STORE}" > "${SCRATCH}"/seen.json
+    && aoex util assert --file "${SCRATCH}"/seen.json --path 0.last_seen --exists
+    && aoex uasm list --stale 1 --store "${STORE}" > "${SCRATCH}"/stale.json
+    && aoex util assert --file "${SCRATCH}"/stale.json --path "" --len 0
 - name: an-unknown-asset-is-refused
   command: >-
     rc=0; aoex uasm show --code pasm:NONE --store "${STORE}" > /dev/null 2> "${SCRATCH}"/none.err || rc=$?;
@@ -83,6 +90,8 @@ edges:
 - from: hosts-and-their-relationship-land-whole
   to: read-back-by-facet-and-id
 - from: read-back-by-facet-and-id
+  to: last-seen-and-stale
+- from: last-seen-and-stale
   to: an-unknown-asset-is-refused
 - from: an-unknown-asset-is-refused
   to: two-names-for-one-asset-are-refused

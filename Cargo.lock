@@ -81,6 +81,7 @@ name = "aoex-uasm"
 version = "1.0.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "clap",
  "clap_mangen",
  "command-spec",

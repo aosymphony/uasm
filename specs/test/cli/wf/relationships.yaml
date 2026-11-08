@@ -1,0 +1,72 @@
+# AO workflow — scenario: relationships
+#
+# The register's relationships seen and changed by an operator: discovery
+# brings db-01 hosted_on web-01; `relations` and `show` read it from both
+# ends; `relate` adds depends_on, `unrelate` removes it again, each an event
+# on the from-asset; a kind the register does not know and a relationship
+# that is not held are refused by number. The estate has no accounts here
+# (AO_USERS_FILE names no file).
+name: relationships
+description: |-
+  Scenario: relationships read from both ends, related and unrelated by
+  an operator, each change an event; unknown kinds and absent
+  relationships refused.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/uasm.redb'
+    UASM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: discovery-brings-a-relationship
+  command: >-
+    aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json "${FIXTURES}"/db-01.json
+    "${FIXTURES}"/rel-db-on-web.json > /dev/null
+    && aoex uasm list --store "${STORE}" > "${SCRATCH}"/all.json
+    && python3 -c 'import json,sys; r={a["name"]:a["id"] for a in json.load(open(sys.argv[1]))}; open(sys.argv[2],"w").write(r["web-01"]); open(sys.argv[3],"w").write(r["db-01"])' "${SCRATCH}"/all.json "${SCRATCH}"/web.id "${SCRATCH}"/db.id
+- name: read-from-both-ends
+  command: >-
+    aoex uasm relations --id "$(cat "${SCRATCH}"/db.id)" --store "${STORE}" > "${SCRATCH}"/db.json 2> "${SCRATCH}"/db.err
+    && aoex util assert --file "${SCRATCH}"/db.json --path relationships.out.0.kind --eq hosted_on
+    && aoex util assert --file "${SCRATCH}"/db.json --path relationships.out.0.name --eq web-01
+    && grep -q "UASM1042I" "${SCRATCH}"/db.err
+    && aoex uasm show --id "$(cat "${SCRATCH}"/web.id)" --store "${STORE}" > "${SCRATCH}"/web.json
+    && aoex util assert --file "${SCRATCH}"/web.json --path relationships.in.0.name --eq db-01
+- name: relate-and-unrelate
+  command: >-
+    aoex uasm relate --from-id "$(cat "${SCRATCH}"/db.id)" --kind depends_on --to-id "$(cat "${SCRATCH}"/web.id)"
+    --store "${STORE}" > /dev/null 2> "${SCRATCH}"/rel.err
+    && grep -q "UASM1040S" "${SCRATCH}"/rel.err
+    && aoex uasm relations --id "$(cat "${SCRATCH}"/db.id)" --store "${STORE}" > "${SCRATCH}"/db2.json
+    && aoex util assert --file "${SCRATCH}"/db2.json --path relationships.out --len 2
+    && aoex uasm unrelate --from-id "$(cat "${SCRATCH}"/db.id)" --kind depends_on --to-id "$(cat "${SCRATCH}"/web.id)"
+    --store "${STORE}" > /dev/null 2> "${SCRATCH}"/unrel.err
+    && grep -q "UASM1041S" "${SCRATCH}"/unrel.err
+    && aoex uasm relations --id "$(cat "${SCRATCH}"/db.id)" --store "${STORE}" > "${SCRATCH}"/db3.json
+    && aoex util assert --file "${SCRATCH}"/db3.json --path relationships.out --len 1
+    && aoex uasm show --id "$(cat "${SCRATCH}"/db.id)" --store "${STORE}" --output text > "${SCRATCH}"/db.txt
+    && grep -q " related" "${SCRATCH}"/db.txt && grep -q " unrelated" "${SCRATCH}"/db.txt
+- name: an-unknown-kind-is-refused
+  command: >-
+    rc=0; aoex uasm relate --from-id "$(cat "${SCRATCH}"/db.id)" --kind runs_beside --to-id "$(cat "${SCRATCH}"/web.id)"
+    --store "${STORE}" > /dev/null 2> "${SCRATCH}"/kind.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1113E" "${SCRATCH}"/kind.err
+- name: an-absent-relationship-is-refused
+  command: >-
+    rc=0; aoex uasm unrelate --from-id "$(cat "${SCRATCH}"/db.id)" --kind depends_on --to-id "$(cat "${SCRATCH}"/web.id)"
+    --store "${STORE}" > /dev/null 2> "${SCRATCH}"/absent.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "UASM1115E" "${SCRATCH}"/absent.err
+edges:
+- from: discovery-brings-a-relationship
+  to: read-from-both-ends
+- from: read-from-both-ends
+  to: relate-and-unrelate
+- from: relate-and-unrelate
+  to: an-unknown-kind-is-refused
+- from: an-unknown-kind-is-refused
+  to: an-absent-relationship-is-refused

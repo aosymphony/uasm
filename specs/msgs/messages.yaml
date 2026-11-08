@@ -79,6 +79,15 @@ messages:
     severity: I
     text: "{asset} merged into {into} by {by}"
   # ── what a verb refused, one per rule ────────────────────────────
+  1040:
+    severity: S
+    text: "{from} {kind} {to} — related"
+  1041:
+    severity: S
+    text: "{from} {kind} {to} — relationship removed"
+  1042:
+    severity: I
+    text: "asset {id} — {name}: {count} relationship(s)"
   1101:
     severity: E
     text: "no asset {key}"
@@ -115,3 +124,12 @@ messages:
   1112:
     severity: E
     text: "{path} is not an asset, a relationship or a list of assets: {reason}"
+  1113:
+    severity: E
+    text: "{kind} is not a relationship kind — the register's kinds are snake_case: connected_to, hosted_on, depends_on, part_of, belongs_to, member_of, contained_in …"
+  1114:
+    severity: E
+    text: "an asset is not related to itself ({id})"
+  1115:
+    severity: E
+    text: "{from} has no relationship {kind} to {to} — nothing removed"

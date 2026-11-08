@@ -1,0 +1,46 @@
+# uasm — THE EXIT POINTS (ao-ao/docs/md/user-exits.md §4.1, the basic model).
+#
+# Every activity of uasm has the points uasm.<activity>.before | after |
+# failed without being declared (`aoex uasm exits points`); this file
+# documents the ones uasm names — the register's writers — their context
+# fields (the activity's own parameter names: AO_EXIT_STORE, AO_EXIT_FILES
+# …) and where an attached activity may veto. Gathered into
+# ao-prvd/specs/catalogs/exits.yaml; checked by
+# ao-ao/gate/check-exit-points.sh.
+family: uasm
+points:
+- id: uasm.ingest.before
+  fires: before discovery output (fndn asset and relationship documents) is written into the register — an attached activity that exits non-zero blocks it, nothing is written
+  context:
+    files: {help: 'the documents ingested'}
+    family: {help: 'the family the facts are evidence from'}
+    store: {help: 'the register written, when the call names one'}
+  veto: true
+- id: uasm.ingest.after
+  fires: after an ingest ended
+  context:
+    files: {help: 'the documents ingested'}
+    store: {help: 'the register written, when the call names one'}
+    code: {help: 'the ingest''s exit code'}
+- id: uasm.merge.before
+  fires: before assets sharing a serial are merged (with dry_run false the register changes; a merge is not undone) — an attached activity that exits non-zero blocks it
+  context:
+    dry-run: {help: 'true = only say what would merge'}
+    store: {help: 'the register, when the call names one'}
+  veto: true
+- id: uasm.migrate.before
+  fires: before a family's own asset store is migrated into the register — an attached activity that exits non-zero blocks it
+  context:
+    from: {help: 'the family migrated from: pasm | iasm'}
+    source: {help: 'its store'}
+    real: {help: 'true = write; false = a dry run'}
+    store: {help: 'the register, when the call names one'}
+  veto: true
+- id: uasm.facet.set.before
+  fires: before values of one facet of an asset are written — an attached activity that exits non-zero blocks it
+  context:
+    id: {help: 'the asset''s id, or its first hex digits'}
+    facet: {help: 'the facet written'}
+    family: {help: 'the family the write is evidence from'}
+    store: {help: 'the register, when the call names one'}
+  veto: true

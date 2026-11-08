@@ -21,7 +21,10 @@ variables:
   FAMILY: 'disc'              # the family the creation events name — who produced the files
   STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
+  TIMEOUT: '30m'              # the longest the ingest may run (wlen ends it there); empty = no limit
 tasks:
 - name: ingest
   command: >-
     aoex uasm ingest --family "${FAMILY}" --store "${STORE}" --output "${OUTPUT}" --files ${FILES}
+  constraints:
+    time: '${TIMEOUT}'
