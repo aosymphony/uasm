@@ -84,7 +84,7 @@ The ports the uasm family listens on, and what opens them in the host's firewall
 ### Opening the ports
 
 - `ao-gui` (7820-7899/tcp, 9980/tcp) ships with ao-fgui; its `firewall` install step installs it and adds it to the default zone: `ao-fgui/scripts/aoex.sh fgui install host firewall`.
-- `ao-api` (7920-7998/tcp) ships with ao-fgui; its `firewall` install step installs it and adds it to the default zone: `ao-fgui/scripts/aoex.sh fgui install host firewall`.
+- `ao-api` (7920-7998/tcp) ships with ao-fgui; its `firewall` install step installs it but adds it to the default zone only on an opt-in — `AO_FGUI_FIREWALL_API=1` in the install's environment or `aoex cfgs set fgui.firewall.api on` — and otherwise removes it from the zone: `ao-fgui/scripts/aoex.sh fgui install host firewall`.
 - By hand, once the service definition is in `/etc/firewalld/services`:
 
 ```
