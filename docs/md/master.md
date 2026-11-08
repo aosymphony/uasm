@@ -24,7 +24,7 @@ kind: overview
 | standard | ISO 55000 — an asset is an "item, thing or entity that has potential or actual value to an organization" |
 | feeders | `ao-pasm` (the property activities), `ao-iasm` (the ICT activities), `ao-disc` (discovery) |
 | crates | `uasm-lib-stor` (the store) · `aoex-uasm` (the family CLI) |
-| surfaces | `aoex uasm <verb>` (8 verbs, one card each) |
+| surfaces | CLI `aoex uasm <verb>` (8 verbs, one card each) · GUI: the Assets window · REST: `aoex uasm serve` (`/api/v1/uasm`) |
 | state | one redb file, `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb` |
 | messages | `UASM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
 

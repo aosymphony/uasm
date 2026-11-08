@@ -27,6 +27,7 @@ The man pages are `cli/man/aoex-uasm-<verb>.1`.
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
+| `serve` | operate | through the activities it starts | per activity |
 
 ## ingest
 
@@ -116,3 +117,15 @@ aoex uasm stats
 ```
 
 - Answers the counts of assets, relationships, identity aliases, events and assets with gaps, and the counts by class and by facet.
+
+## serve — the REST API
+
+```
+aoex uasm serve [--listen ADDR]
+```
+
+- THE REST API of uasm ([`ao-ao/docs/md/rest-api.md`](../../../ao-ao/docs/md/rest-api.md)): its activities over HTTP under `/api/v1/uasm`.
+- List and describe the activities, start one (`POST`, body `{param: value}`, `202` + `Location`), follow its runs, read the OpenAPI 3.1 document.
+- An ao-user Bearer session; the same permissions and the same account gate as the command line.
+- `--listen ADDR`: default `127.0.0.1:` the family's port of `$AO_DATA/ao/fgui-ports.map` + 100.
+- The shared router's verb: not in `cli.yaml`, no card.

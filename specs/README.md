@@ -7,7 +7,7 @@ points that act on these trees live in `scripts/`.
 | tree | holds |
 |---|---|
 | `run/` | the CLI surface spec, workflow templates, self-service cards |
-| `deploy/` | deployment content per category — Dockerfile, manifests, chart, units |
+| `deploy/` | deployment content per category — `host` only (the family installs on a host; no container form) |
 | `test/` | the CLI and GUI scenario suites |
 
 Driven by `scripts/aoex.sh`: its verbs `run`, `install`, `uninstall`, `verify` and `test`.

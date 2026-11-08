@@ -2,7 +2,7 @@
 
 The one asset register of the estate.
 
-> **product · asset management** · surfaces: **CLI** (`aoex uasm`)
+> **product · asset management** · surfaces: **CLI** (`aoex uasm`) · **GUI** (the Assets window) · **REST** (`aoex uasm serve`, `/api/v1/uasm`)
 
 ```bash
 aoex uasm migrate --from pasm --source "$AO_DATA/pasm/live/assets.json"          # dry run
