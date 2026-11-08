@@ -2,7 +2,7 @@
 
 One yaml per workflow, run by name:
 
-    scripts/run.sh <workflow>
+    scripts/aoex.sh run <workflow>
 
 Filed by what they are, not by who calls them:
 
