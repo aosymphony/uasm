@@ -14,8 +14,8 @@ area: common
 - **The event appended** over the record overwritten
 - **A gap shown** over a gap filled by guess
 
-*Tools come and go; we welcome them, and let them go.*  
-*The work is one meal, cooked slow and served once. When the endless crowds the table, the meal decides.*
+*Tools are guests: welcome, and free to leave.*  
+*The work is the house.*
 
 **Substance decides; appearance serves.**
 
