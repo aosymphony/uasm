@@ -14,8 +14,8 @@ area: common
 - **The event appended** over the record overwritten
 - **A gap shown** over a gap filled by guess
 
-*Tools are guests: welcome, and free to leave.*  
-*The work is the house.*
+*Tools come as guests and leave as friends.*  
+*The work remains: a promise kept.*
 
 **Substance decides; appearance serves.**
 
