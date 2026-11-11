@@ -9,13 +9,9 @@ topic: scripts
 
 ## The entry point
 
-- `scripts/aoex.sh` — the family's one shell entry point over every developer verb: `run`, `install`, `uninstall`, `verify`, `generate`, `list`, `example`, `test`.
-- It delegates to the fleet driver in `ao-ao/scripts`; every argument passes through.
+- `scripts/aoex.sh` delegates every verb to the fleet driver: [the entry point](../../../ao-ao/docs/md/scripts.md#the-entry-point).
 
 ```sh
-scripts/aoex.sh uasm install host             # install the family on this host
-scripts/aoex.sh uasm verify host              # every installed file as written
-scripts/aoex.sh uasm example --list           # the examples this family ships
 scripts/aoex.sh uasm example one-register     # run one
 ```
 
@@ -33,4 +29,4 @@ scripts/aoex.sh uasm example one-register     # run one
 
 ## No provisioning scripts
 
-- UASM has no `specs/provision/`: it provisions no provider ([`providers.md`](providers.md)).
+- Generators and provisioning scripts, the same in every family: [the fleet's rule](../../../ao-ao/docs/md/scripts.md#generators-and-provisioning-scripts-in-every-family).

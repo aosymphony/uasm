@@ -18,9 +18,8 @@ aoex uasm merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 ```
 
 - `--save-command NAME` stores the call with its values as a **stored command**, run by its name: `aoex uasm disc-nightly`.
-- `--schedule S` binds it to a schedule: a schedule object's name, or a calendar expression (`daily 02:00`, `mon-fri 18:30`, a cron).
+- Stored commands, `--schedule`, what a scheduled call must name, calendars and triggers: [scheduling a command of any family](../../../ao-ao/docs/md/schedules.md#scheduling-a-command-of-any-family).
 - Both flags are the shared router's; UASM's verbs go through it.
-- A scheduled call must name every parameter it needs, on the call or in its policy: nobody answers at the scheduled time.
 - The schedule-map form: `aoex wfen schedule map assign --family uasm --command stats --schedule nightly-0200`.
 
 ## Who runs a scheduled command
@@ -39,7 +38,4 @@ aoex uasm merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 
 ## In the GUI
 
-- Schedules → Time → Schedule list, Timeframes: the schedules a UASM command is bound to.
-- Schedules → Calendars: the days they may fire on.
-- Schedules → Events → Triggers: event starts.
-- Plans → Schedule map: which UASM command runs on which schedule.
+- The schedule windows, the same in every family: [in the GUI](../../../ao-ao/docs/md/schedules.md#in-the-gui).

@@ -9,13 +9,8 @@ topic: plans
 
 ## The plan
 
-```sh
-aoex wfen plan --hours 24                  # what runs in the next 24 hours, with its expected end
-aoex wfen plan --project <project>         # one project's runs, to its end
-```
-
 - Each planned run: the command (`uasm ingest`, `uasm merge`), its planned start, its expected end (from the runs before it), the resources it books.
-- GUI: Plans → Definitions (the Gantt), Plans → Schedule map, Plans → Projects, Plans → Work (manual steps waiting for a person).
+- `aoex wfen plan`, what a planned run shows and the Plans windows: [the plan](../../../ao-ao/docs/md/plans.md#the-plan).
 
 ## Projects
 
