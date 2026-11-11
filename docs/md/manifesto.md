@@ -14,11 +14,6 @@ area: common
 - **The event appended** over the record overwritten
 - **A gap shown** over a gap filled by guess
 
-*Tools come as guests, and leave as friends.*  
-*The work stays: our promise.*
-
-**Substance decides; appearance serves.**
-
 ## Propositions
 
 - **1** An asset is anything of value to the organization.
