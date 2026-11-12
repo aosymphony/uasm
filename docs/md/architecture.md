@@ -1,5 +1,5 @@
 ---
-kind: specification
+kind: architecture
 ---
 
 # uasm architecture — the store, the records, the event log, the migration
