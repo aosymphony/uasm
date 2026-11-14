@@ -13,7 +13,7 @@ cd "$(dirname "$0")"
 
 # Shared doc utilities — single source in ao-ao/docs (sibling checkout);
 # override with AO_DOCS_UTILS if the layout differs.
-UTILS="${AO_DOCS_UTILS:-$(pwd)/../../ao-ao/docs}"
+UTILS="${AO_DOCS_UTILS:-$(pwd)/../../ao/docs}"
 
 ORIG=docx/ao-docs.orig.docx
 
