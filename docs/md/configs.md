@@ -43,7 +43,7 @@ The register is one redb file, chosen in this order:
 | `UASM_COMPILED` | the shared router | run the compiled command, not its card |
 | `UASM_WF_DIR`, `AO_WF_DIR` | the shared router | where the cards are looked up first; then `./specs/run/wf` and the installed tree |
 
-- The roles file and the session key are the account plane's ([`ao-user/docs/md/configs.md`](../../../ao-user/docs/md/configs.md)).
+- The roles file and the session key are the account plane's ([`user/docs/md/configs.md`](../../../user/docs/md/configs.md)).
 
 ## The files it reads
 
@@ -67,7 +67,7 @@ The register is one redb file, chosen in this order:
 ## Firewall configuration
 
 The ports the uasm family listens on, and what opens them.
-The zone, the GUI and REST port blocks, the services `ao-gui` and `ao-api`, and opening or checking a port by hand are the same for every family: [the fleet's firewall](../../../ao-ao/docs/md/firewall.md).
+The zone, the GUI and REST port blocks, the services `ao-gui` and `ao-api`, and opening or checking a port by hand are the same for every family: [the fleet's firewall](../../../ao/docs/md/firewall.md).
 
 | port | proto | what | binds by default | opened by |
 |---|---|---|---|---|

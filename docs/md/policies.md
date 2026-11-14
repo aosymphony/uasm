@@ -5,7 +5,7 @@ topic: policies
 
 # UASM policies
 
-*The stored, named parameters of AO Universal Asset Management. UASM's parameter policies are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao-ao/docs/md/policies.md#parameter-policies-in-every-family). UASM has no entry policies and no governance file of its own.*
+*The stored, named parameters of AO Universal Asset Management. UASM's parameter policies are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao/docs/md/policies.md#parameter-policies-in-every-family). UASM has no entry policies and no governance file of its own.*
 
 ## Parameter policies
 
@@ -32,4 +32,4 @@ These are the register's own, not stored policies:
 | an empty value never overwrites a value | `facet set`, `ingest` |
 | in a merge, the asset known longest keeps its id | `merge`, `migrate` |
 | `merge` and `migrate` are dry runs unless told to write | `--dry-run false`, `--real true` |
-| a changing verb needs the `change` permission on an estate with accounts | the roles file of the account plane ([`ao-user/docs/md/policies.md`](../../../ao-user/docs/md/policies.md)) |
+| a changing verb needs the `change` permission on an estate with accounts | the roles file of the account plane ([`user/docs/md/policies.md`](../../../user/docs/md/policies.md)) |

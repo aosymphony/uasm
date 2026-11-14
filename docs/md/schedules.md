@@ -5,7 +5,7 @@ topic: schedules
 
 # UASM schedules
 
-*When AO Universal Asset Management's commands run. UASM ships no schedule of its own (no `specs/run/schedules/`, no card with `scheduled:`): a verb runs when you start it, schedule it or an event triggers it, with the workflow engine's schedules, calendars and triggers ([`ao-wfen/docs/md/schedules.md`](../../../ao-wfen/docs/md/schedules.md)).*
+*When AO Universal Asset Management's commands run. UASM ships no schedule of its own (no `specs/run/schedules/`, no card with `scheduled:`): a verb runs when you start it, schedule it or an event triggers it, with the workflow engine's schedules, calendars and triggers ([`wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md)).*
 
 ## Scheduling a UASM command
 
@@ -18,7 +18,7 @@ aoex uasm merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 ```
 
 - `--save-command NAME` stores the call with its values as a **stored command**, run by its name: `aoex uasm disc-nightly`.
-- Stored commands, `--schedule`, what a scheduled call must name, calendars and triggers: [scheduling a command of any family](../../../ao-ao/docs/md/schedules.md#scheduling-a-command-of-any-family).
+- Stored commands, `--schedule`, what a scheduled call must name, calendars and triggers: [scheduling a command of any family](../../../ao/docs/md/schedules.md#scheduling-a-command-of-any-family).
 - Both flags are the shared router's; UASM's verbs go through it.
 - The schedule-map form: `aoex wfen schedule map assign --family uasm --command stats --schedule nightly-0200`.
 
@@ -34,8 +34,8 @@ aoex uasm merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 
 ## Starting on an event
 
-- A discovery run ending, or a file landing, is a workflow-engine trigger (`condition`, `file`): it starts `uasm ingest` ([`ao-wfen/docs/md/schedules.md`](../../../ao-wfen/docs/md/schedules.md), Triggers).
+- A discovery run ending, or a file landing, is a workflow-engine trigger (`condition`, `file`): it starts `uasm ingest` ([`wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md), Triggers).
 
 ## In the GUI
 
-- The schedule windows, the same in every family: [in the GUI](../../../ao-ao/docs/md/schedules.md#in-the-gui).
+- The schedule windows, the same in every family: [in the GUI](../../../ao/docs/md/schedules.md#in-the-gui).

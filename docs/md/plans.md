@@ -5,18 +5,18 @@ topic: plans
 
 # UASM plans
 
-*What AO Universal Asset Management will run, and when — as the workflow engine plans it. UASM ships no plan of its own; its scheduled ingests and merges stand in the engine's plan with every other family's ([`ao-wfen/docs/md/plans.md`](../../../ao-wfen/docs/md/plans.md)).*
+*What AO Universal Asset Management will run, and when — as the workflow engine plans it. UASM ships no plan of its own; its scheduled ingests and merges stand in the engine's plan with every other family's ([`wfen/docs/md/plans.md`](../../../wfen/docs/md/plans.md)).*
 
 ## The plan
 
 - Each planned run: the command (`uasm ingest`, `uasm merge`), its planned start, its expected end (from the runs before it), the resources it books.
-- `aoex wfen plan`, what a planned run shows and the Plans windows: [the plan](../../../ao-ao/docs/md/plans.md#the-plan).
+- `aoex wfen plan`, what a planned run shows and the Plans windows: [the plan](../../../ao/docs/md/plans.md#the-plan).
 
 ## Projects
 
 - Bringing the registers of pasm and iasm into the one register is a **project**: its families (`uasm`, `pasm`, `iasm`), a start, an end and its milestones.
 - Its automated steps are UASM commands: `migrate --from pasm` and `migrate --from iasm` as dry runs, then with `--real true`, then `merge`, then `list --gaps true`.
-- Its manual steps — "read the dry run's report", "resolve the merge conflicts" — are `work:` steps planned in `ao-proj` and run on the workflow engine ([`ao-proj/docs/md/commands.md`](../../../ao-proj/docs/md/commands.md)).
+- Its manual steps — "read the dry run's report", "resolve the merge conflicts" — are `work:` steps planned in `ao-proj` and run on the workflow engine ([`proj/docs/md/commands.md`](../../../proj/docs/md/commands.md)).
 
 ## The gaps
 

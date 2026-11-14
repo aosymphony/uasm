@@ -124,7 +124,7 @@ aoex uasm stats
 aoex uasm serve [--listen ADDR]
 ```
 
-- THE REST API of uasm ([`ao-ao/docs/md/rest-api.md`](../../../ao-ao/docs/md/rest-api.md)): its activities over HTTP under `/api/v1/uasm`.
+- THE REST API of uasm ([`ao/docs/md/rest-api.md`](../../../ao/docs/md/rest-api.md)): its activities over HTTP under `/api/v1/uasm`.
 - List and describe the activities, start one (`POST`, body `{param: value}`, `202` + `Location`), follow its runs, read the OpenAPI 3.1 document.
 - An ao-user Bearer session; the same permissions and the same account gate as the command line.
 - `--listen ADDR`: default `127.0.0.1:` the family's port of `$AO_DATA/ao/fgui-ports.map` + 100.

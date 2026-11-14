@@ -9,7 +9,7 @@ topic: scripts
 
 ## The entry point
 
-- `scripts/aoex.sh` delegates every verb to the fleet driver: [the entry point](../../../ao-ao/docs/md/scripts.md#the-entry-point).
+- `scripts/aoex.sh` delegates every verb to the fleet driver: [the entry point](../../../ao/docs/md/scripts.md#the-entry-point).
 
 ```sh
 scripts/aoex.sh uasm example one-register     # run one
@@ -29,4 +29,4 @@ scripts/aoex.sh uasm example one-register     # run one
 
 ## No provisioning scripts
 
-- Generators and provisioning scripts, the same in every family: [the fleet's rule](../../../ao-ao/docs/md/scripts.md#generators-and-provisioning-scripts-in-every-family).
+- Generators and provisioning scripts, the same in every family: [the fleet's rule](../../../ao/docs/md/scripts.md#generators-and-provisioning-scripts-in-every-family).
