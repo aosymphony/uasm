@@ -11,9 +11,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# Shared doc utilities — single source in ao-ao/docs (sibling checkout);
-# override with AO_DOCS_UTILS if the layout differs.
+# Shared doc utilities — single source in ao-ao/docs (a sibling checkout from
+# op/<x>, else ../op/ao/docs from cl/<x> or in/<x>); override with
+# AO_DOCS_UTILS if the layout differs.
 UTILS="${AO_DOCS_UTILS:-$(pwd)/../../ao/docs}"
+[ -n "${AO_DOCS_UTILS:-}" ] || [ -d "$UTILS" ] || UTILS="$(pwd)/../../../op/ao/docs"
 
 ORIG=docx/ao-docs.orig.docx
 
