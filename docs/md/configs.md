@@ -15,7 +15,7 @@ The register is one redb file, chosen in this order:
 |---|---|
 | 1 | `--store <path>` on the verb (every verb takes it) |
 | 2 | `AO_UASM_STORE` in the environment |
-| 3 | `AO_UASM_STORE` in `$AO_HOME/config/uasm/uasm.env` (the setting `uasm.store`) |
+| 3 | `AO_UASM_STORE` in `$AO_HOME/config/uasm/uasm.env` (the setting `uasm.storage.register`) |
 | 4 | `$AO_DATA/uasm/uasm.redb` |
 
 - An empty `--store ""` means the default, so a card and a bare call agree.
@@ -25,7 +25,7 @@ The register is one redb file, chosen in this order:
 
 | Key | File | Variable | Effect |
 |---|---|---|---|
-| `uasm.store` | `$AO_HOME/config/uasm/uasm.env` | `AO_UASM_STORE` | the register every verb opens by default, and the default of iasm and pasm when they write into it |
+| `uasm.storage.register` | `$AO_HOME/config/uasm/uasm.env` | `AO_UASM_STORE` | the register every verb opens by default, and the default of iasm and pasm when they write into it |
 | `uasm.runs.wl-launch` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_WL_LAUNCH` | how a run of uasm reaches wlen: default · daemon · spawn |
 | `uasm.runs.wl-fast` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_WL_FAST` | whether wlen runs uasm's steps fast: default · yes · no |
 

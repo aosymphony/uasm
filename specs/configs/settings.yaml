@@ -4,13 +4,13 @@
 # <value>` changes a setting in the file it lives in; the fgui Configuration
 # window lists it with every family's.
 #
-# uasm.store lives in `$AO_HOME/config/uasm/uasm.env`, the runs keys in
+# uasm.storage.register lives in `$AO_HOME/config/uasm/uasm.env`, the runs keys in
 # `$AO_HOME/config/uasm/runs.env` (store env-file; a value in the process
 # environment wins).
 family: uasm
 settings:
-  - key: uasm.store
-    group: store
+  - key: uasm.storage.register
+    group: storage
     scope: estate
     store: env-file
     file: config/uasm/uasm.env

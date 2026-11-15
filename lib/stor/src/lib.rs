@@ -112,7 +112,7 @@ fn dispose_runtime(rt: tokio::runtime::Runtime) {
 }
 
 /// The family's settings file under `$AO_HOME`: where `aoex cfgs set
-/// uasm.store …` writes (the catalogue `specs/configs/settings.yaml`).
+/// uasm.storage.register …` writes (the catalogue `specs/configs/settings.yaml`).
 pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
 
 /// The store a caller opens by default: `$AO_UASM_STORE` (the environment,
