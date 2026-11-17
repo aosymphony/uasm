@@ -869,8 +869,10 @@ mod tests {
         for n in numbers {
             assert!(cat.messages.contains_key(&n), "message {n} is emitted but not in the catalog");
         }
-        // and every catalogued number is emitted somewhere
-        for n in cat.messages.keys() {
+        // and every catalogued number is emitted somewhere — but the dry-run
+        // block (8120–8129) every family carries, which the shared router of
+        // ao-clap (command_spec::dry_run) emits, not this file
+        for n in cat.messages.keys().filter(|n| !(8120..=8129).contains(*n)) {
             assert!(src.contains(&format!("{n}")), "message {n} is catalogued but never emitted");
         }
     }
