@@ -265,17 +265,20 @@ struct IngestArgs {
     common: Common,
 }
 
+/// THE MUST SET (a required ArgGroup — the spec's `required_one_of`): the
+/// asset, by one of its keys.
 #[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("key").args(["id", "code", "serial"]).required(true)))]
 struct Pick {
     /// The asset's id, or the first hex digits of it
-    #[arg(long, value_name = "ID", default_value = "")]
-    id: String,
+    #[arg(long, value_name = "ID")]
+    id: Option<String>,
     /// A register code: `namespace:code` (`pasm:PMP-01`)
-    #[arg(long, value_name = "CODE", default_value = "")]
-    code: String,
+    #[arg(long, value_name = "CODE")]
+    code: Option<String>,
     /// A serial: `manufacturer:serial` (`siemens:CT-4711`)
-    #[arg(long, value_name = "SERIAL", default_value = "")]
-    serial: String,
+    #[arg(long, value_name = "SERIAL")]
+    serial: Option<String>,
 }
 
 #[derive(clap::Args)]
@@ -406,19 +409,20 @@ fn by_id(s: &UasmStore, prefix: &str) -> Asset {
 }
 
 fn pick(s: &UasmStore, p: &Pick) -> Asset {
-    let given = [&p.id, &p.code, &p.serial].iter().filter(|v| !v.trim().is_empty()).count();
+    let (id, code, serial) = (p.id.clone().unwrap_or_default(), p.code.clone().unwrap_or_default(), p.serial.clone().unwrap_or_default());
+    let given = [&id, &code, &serial].iter().filter(|v| !v.trim().is_empty()).count();
     if given != 1 {
         fail(1103, &[]);
     }
-    if !p.id.trim().is_empty() {
-        return by_id(s, &p.id);
+    if !id.trim().is_empty() {
+        return by_id(s, &id);
     }
-    let (found, key) = if !p.code.trim().is_empty() {
-        let (ns, code) = pair(&p.code, "namespace:code");
-        (s.by_code(ns, code), p.code.clone())
+    let (found, key) = if !code.trim().is_empty() {
+        let (ns, c) = pair(&code, "namespace:code");
+        (s.by_code(ns, c), code.clone())
     } else {
-        let (mfr, serial) = pair(&p.serial, "manufacturer:serial");
-        (s.by_serial(mfr, serial), p.serial.clone())
+        let (mfr, sr) = pair(&serial, "manufacturer:serial");
+        (s.by_serial(mfr, sr), serial.clone())
     };
     found.unwrap_or_else(|e| store_failed(e)).unwrap_or_else(|| fail(1101, &[("key", &key)]))
 }

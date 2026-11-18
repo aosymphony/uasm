@@ -439,13 +439,11 @@ commands:
           A register code: `namespace:code` (`pasm:PMP-01`)
         type: string
         value: CODE
-        default: ''
       id:
         help: |-
           The asset's id, or the first hex digits of it
         type: string
         value: ID
-        default: ''
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -462,7 +460,6 @@ commands:
           A serial: `manufacturer:serial` (`siemens:CT-4711`)
         type: string
         value: SERIAL
-        default: ''
       store:
         help: |-
           The store — one redb file. Empty = `$AO_UASM_STORE`,
@@ -471,6 +468,10 @@ commands:
         type: path
         value: STORE
         global: true
+    required_one_of:
+    - - id
+      - code
+      - serial
   stats:
     about: |-
       What the store holds: assets, relationships, aliases, events,
