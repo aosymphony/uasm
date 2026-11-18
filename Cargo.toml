@@ -5,7 +5,7 @@
 # what it is called is its class.
 #
 # uasm owns the register: assets, identities, facets, relationships and
-# the event log. pasm (the property activities) and iasm (the ICT
+# the event log. pasm (the property activities) and icas (the ICT
 # activities: discovery ingest, SAM, licences, DCIM) feed it.
 #
 # Cross-repo deps resolve via git tags; local co-dev overrides live in the
@@ -32,11 +32,11 @@ user-lib               = { git = "https://github.com/aosymphony/user.git", tag =
 fndn-asset-entity      = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.74" }
 fndn-kv-stor-prs       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.74" }
 fndn-kv-embedded       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.74" }
-iasf-lib-asset         = { git = "https://github.com/aosymphony/iasf.git", tag = "v1.0.74" }
-iasf-lib-stor-prs      = { git = "https://github.com/aosymphony/iasf.git", tag = "v1.0.74" }
-iasf-lib-graph-stor-prs = { git = "https://github.com/aosymphony/iasf.git", tag = "v1.0.74" }
-isvf-lib-configuration = { git = "https://github.com/bs2910/isvf.git", tag = "v1.0.74" }
-isvf-lib-stor-prs      = { git = "https://github.com/bs2910/isvf.git", tag = "v1.0.74" }
+ifas-lib-asset         = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.74" }
+ifas-lib-stor-prs      = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.74" }
+ifas-lib-graph-stor-prs = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.74" }
+ifsv-lib-configuration = { git = "https://github.com/bs2910/ifsv.git", tag = "v1.0.74" }
+ifsv-lib-stor-prs      = { git = "https://github.com/bs2910/ifsv.git", tag = "v1.0.74" }
 anyhow = "1"
 async-trait = "0.1"
 bytes = "1"

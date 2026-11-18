@@ -2,17 +2,17 @@
 .el .ds Aq '
 .TH migrate 1  "migrate " 
 .SH NAME
-migrate \- Take in the register of pasm or the store of iasm
+migrate \- Take in the register of pasm or the store of icas
 .SH SYNOPSIS
 \fBmigrate\fR <\fB\-\-from\fR> <\fB\-\-source\fR> [\fB\-\-real\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
-Take in the register of pasm or the store of iasm.
+Take in the register of pasm or the store of icas.
 .PP
 A dry run unless `\-\-real true`; idempotent (a second run writes nothing); the source is never changed. An asset arriving with the serial of one already held is merged with it; the one known longest keeps its id.
 .SH OPTIONS
 .TP
 \fB\-\-from\fR \fI<FROM>\fR
-Where from: `pasm` (its register file) or `iasm` (its store)
+Where from: `pasm` (its register file) or `icas` (its store)
 .br
 
 .br
@@ -21,11 +21,11 @@ Where from: `pasm` (its register file) or `iasm` (its store)
 .IP \(bu 2
 pasm
 .IP \(bu 2
-iasm
+icas
 .RE
 .TP
 \fB\-\-source\fR \fI<SOURCE>\fR
-The source: pasm\*(Aqs `assets.json`, or iasm\*(Aqs `iasm.redb`; it is only read
+The source: pasm\*(Aqs `assets.json`, or icas\*(Aqs `icas.redb`; it is only read
 .TP
 \fB\-\-real\fR [\fI<REAL>\fR] [default: false]
 `true` = write; `false` (default) = a dry run that reports and changes nothing

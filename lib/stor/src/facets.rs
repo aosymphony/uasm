@@ -1,12 +1,12 @@
 //! Facets and classes on the stored asset.
 //!
 //! A facet says what an asset is made of; a class names the facets it is
-//! expected to have (the model is fndn's `iasf_entity::facet`).
+//! expected to have (the model is fndn's `ifas_entity::facet`).
 //! Writing a facet merges the new values into the facet the asset has, or
 //! adds the facet, and appends a `facet-set` event.
 //! A facet the class expects and the asset lacks is a gap.
 
-use iasf_entity::{builtin_classes, Asset, AssetClass, AssetId, FacetEvidence, FacetKind, Facets, IdentityKey};
+use ifas_entity::{builtin_classes, Asset, AssetClass, AssetId, FacetEvidence, FacetKind, Facets, IdentityKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -83,7 +83,7 @@ pub fn merge_json(base: &Value, patch: &Value, path: &str, conflicts: &mut Vec<S
 
 /// `patch`'s facets merged over `base`'s (see [`merge_json`]); returns the
 /// conflicts too.
-pub(crate) fn merge_facets(base: &Facets, patch: &Facets) -> iasf_entity::AssetResult<(Facets, Vec<String>)> {
+pub(crate) fn merge_facets(base: &Facets, patch: &Facets) -> ifas_entity::AssetResult<(Facets, Vec<String>)> {
     let b = serde_json::to_value(base).map_err(backend)?;
     let p = serde_json::to_value(patch).map_err(backend)?;
     let mut conflicts = Vec::new();
@@ -178,7 +178,7 @@ impl UasmStore {
     /// facets the asset lacks — the register's completeness (ISO 55000).
     /// An asset of a class outside the catalogue has no expectations.
     pub fn gaps(&self) -> UasmResult<Vec<AssetGap>> {
-        use iasf_entity::store::AssetStore;
+        use ifas_entity::store::AssetStore;
         let mut out = Vec::new();
         for a in self.all_assets()? {
             if let Some(missing) = gaps_of(&a) {
@@ -195,7 +195,7 @@ impl UasmStore {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use iasf_entity::store::AssetStore;
+    use ifas_entity::store::AssetStore;
     use serde_json::json;
 
     #[test]

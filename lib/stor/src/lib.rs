@@ -1,6 +1,6 @@
 //! # uasm-lib-stor — the one asset register
 //!
-//! The store started as a copy of `iasm-lib-stor-prs` (iasm's OneStore)
+//! The store started as a copy of `icas-lib-stor-prs` (icas's OneStore)
 //! and keeps its behaviour and its tests.
 //! It is the production [`AssetStore`] backend: full fndn `Asset`s and
 //! `Relationship`s persisted over the KvStore surface (embedded redb or
@@ -9,9 +9,9 @@
 //! On every write of an asset two per-discipline **records** are kept
 //! beside it:
 //!
-//! - the **CI record** (isvf): `Ci::from_asset` upserted into the CMDB
+//! - the **CI record** (ifsv): `Ci::from_asset` upserted into the CMDB
 //!   graph (`cmdb.*` column families), so impact analysis works at once;
-//! - the **register record** (iasf): `ManagedAsset::for_asset` adopted
+//! - the **register record** (ifas): `ManagedAsset::for_asset` adopted
 //!   into the register only if absent, so re-discovery never resets a
 //!   lifecycle.
 //!
@@ -29,14 +29,14 @@
 //!   ([`UasmStore::by_code`], [`UasmStore::by_serial`]);
 //! - [`UasmStore::merge_by_serial`] ([`merge`]): assets that share a
 //!   serial become one;
-//! - the migration of the pasm register and the iasm store ([`migrate`]).
+//! - the migration of the pasm register and the icas store ([`migrate`]).
 //!
 //! Column-family groups in one file: `iasp.assets` (raw records),
 //! `iasp.identity` (identity index), `iasp.rels` (relationships),
 //! `cmdb.*` (CI records), `iasf.assets` (register records),
 //! `uasm.events` (the event log) and `uasm.records` (the records a
 //! feeding family keeps, see [`records`]).
-//! The `iasp.*` names are kept, so an iasm store reads as a uasm store.
+//! The `iasp.*` names are kept, so an icas store reads as a uasm store.
 //!
 //! The trait is synchronous; an internal current-thread tokio runtime
 //! bridges to the async kv and graph layers.
@@ -44,16 +44,16 @@
 #![forbid(unsafe_code)]
 
 use fndn_kv_stor_prs::{ColumnFamily, KvStore, ScanRange};
-use iasf_asset::ManagedAsset;
-use iasf_entity::store::AssetStore;
-use iasf_entity::{
+use ifas_asset::ManagedAsset;
+use ifas_entity::store::AssetStore;
+use ifas_entity::{
     Asset, AssetError, AssetId, AssetQuery, AssetResult, IdentityKey, IoDirection, Relationship,
     RelationshipKind, StoreStats, TraversalQuery,
 };
-use iasf_graph_stor_prs::GraphStore;
-use iasf_stor_prs::AssetRegisterStore;
-use isvf_configuration::Ci;
-use isvf_stor_prs::CmdbStore;
+use ifas_graph_stor_prs::GraphStore;
+use ifas_stor_prs::AssetRegisterStore;
+use ifsv_configuration::Ci;
+use ifsv_stor_prs::CmdbStore;
 use parking_lot::Mutex;
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -68,7 +68,7 @@ pub mod staged;
 
 /// The asset model the store holds (fndn `fndn-asset-entity`), for the
 /// feeding families.
-pub use iasf_entity;
+pub use ifas_entity;
 pub use events::AssetEvent;
 pub use facets::{merge_json, AssetGap};
 pub use merge::MergeGroup;
@@ -270,7 +270,7 @@ impl UasmStore {
     }
 
     /// The family the events of the following writes name (`disc`,
-    /// `pasm`, `iasm`, …). Default `uasm`.
+    /// `pasm`, `icas`, …). Default `uasm`.
     pub fn set_family(&self, family: impl Into<String>) {
         self.writer.lock().family = family.into();
     }
@@ -311,7 +311,7 @@ impl UasmStore {
     /// Run `f` as ONE write transaction: everything it writes through the
     /// store handed to it lands together, or nothing does. The facet,
     /// class, record and event calls may be used inside it. A feeder
-    /// (pasm, iasm) writes a whole change of its own this way.
+    /// (pasm, icas) writes a whole change of its own this way.
     pub fn atomically<T>(&self, f: impl FnOnce(&UasmStore) -> UasmResult<T>) -> UasmResult<T> {
         self.staged(true, f)
     }
@@ -781,7 +781,7 @@ impl AssetStore for UasmStore {
 #[cfg(test)]
 pub(crate) mod testutil {
     use super::*;
-    use iasf_entity::{AssetKind, AssetMeta, ComputeKind, ComputeMeta, DiscoverySource, Fabric, ProvenanceRecord};
+    use ifas_entity::{AssetKind, AssetMeta, ComputeKind, ComputeMeta, DiscoverySource, Fabric, ProvenanceRecord};
 
     pub fn sighting() -> ProvenanceRecord {
         ProvenanceRecord::new(DiscoverySource::Agent, Fabric::Unknown, 0.9, "test")
@@ -817,7 +817,7 @@ pub(crate) mod testutil {
 mod tests {
     use super::testutil::*;
     use super::*;
-    use iasf_asset::Lifecycle;
+    use ifas_asset::Lifecycle;
 
     #[test]
     fn ingest_writes_both_records_and_merges_idempotently() {
@@ -971,13 +971,13 @@ mod tests {
         let id = a.id;
         s.put_asset(a).unwrap();
         let mut ci = s.wait(s.cmdb.get_ci(&id)).unwrap().unwrap();
-        assert_eq!(ci.status, isvf_configuration::CiStatus::Operational, "a new CI starts Operational");
-        ci.status = isvf_configuration::CiStatus::Degraded;
+        assert_eq!(ci.status, ifsv_configuration::CiStatus::Operational, "a new CI starts Operational");
+        ci.status = ifsv_configuration::CiStatus::Degraded;
         s.wait(s.cmdb.upsert_ci(&ci)).unwrap();
         s.ingest(vec![host("web-01.example.com", "web-01")], vec![]).unwrap();
         assert_eq!(
             s.wait(s.cmdb.get_ci(&id)).unwrap().unwrap().status,
-            isvf_configuration::CiStatus::Degraded,
+            ifsv_configuration::CiStatus::Degraded,
             "re-discovery never resets the service-side status"
         );
     }

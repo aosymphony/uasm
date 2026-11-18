@@ -21,7 +21,7 @@ settings:
     help: >-
       The register — one redb file — every uasm verb opens when it names
       none (`--store`), and the default of every family that writes into the
-      one register (iasm ingest, pasm). Empty: $AO_DATA/uasm/uasm.redb. Read
+      one register (icas ingest, pasm). Empty: $AO_DATA/uasm/uasm.redb. Read
       from the environment (AO_UASM_STORE), else
       $AO_HOME/config/uasm/uasm.env.
     examples:

@@ -31,7 +31,7 @@ area: common
   - **4.1** Every change is an event, appended.
   - **4.2** The present is what the events say; the history is the events themselves.
 - **5** uasm owns the register and nothing else.
-  - **5.1** The property activities are pasm's, the ICT activities iasm's, discovery disc's.
+  - **5.1** The property activities are pasm's, the ICT activities icas's, discovery disc's.
   - **5.2** A product that needs an asset names it by its id or its code and keeps no copy.
 - **6** Every way into the register is an activity on the AO execution engines: migrate, ingest, set, merge.
 

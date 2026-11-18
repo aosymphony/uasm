@@ -7,7 +7,7 @@ about_long: |-
   (physical, compute, software, connectivity, data, autonomy), and
   what it is called is its class. Every change of an asset is an
   event, and nothing in the log is edited or deleted. pasm and
-  iasm feed the register; discovery streams into it.
+  icas feed the register; discovery streams into it.
 commands:
   classes:
     about: |-
@@ -232,9 +232,9 @@ commands:
         value: STORE
         global: true
   migrate:
-    about: Take in the register of pasm or the store of iasm
+    about: Take in the register of pasm or the store of icas
     about_long: |-
-      Take in the register of pasm or the store of iasm.
+      Take in the register of pasm or the store of icas.
 
       A dry run unless `--real true`; idempotent (a second run writes
       nothing); the source is never changed. An asset arriving with
@@ -243,14 +243,14 @@ commands:
     parameters:
       from:
         help: |-
-          Where from: `pasm` (its register file) or `iasm` (its
+          Where from: `pasm` (its register file) or `icas` (its
           store)
         type: enum
         value: FROM
         required: true
         possible_values:
         - pasm
-        - iasm
+        - icas
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -274,7 +274,7 @@ commands:
         - 'false'
       source:
         help: |-
-          The source: pasm's `assets.json`, or iasm's `iasm.redb`;
+          The source: pasm's `assets.json`, or icas's `icas.redb`;
           it is only read
         type: path
         value: SOURCE
@@ -406,7 +406,7 @@ commands:
             - output
             - store
           migrate:
-            about: Take in the register of pasm or the store of iasm
+            about: Take in the register of pasm or the store of icas
             parameters:
             - from
             - output

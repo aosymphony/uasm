@@ -37,7 +37,7 @@ aoex uasm list --gaps true
 
 - uasm owns the register: assets, identities, facets, relationships and the event log.
 - pasm keeps the property activities (acquire, move, transfer, value, book, dispose) on any asset.
-- iasm keeps the ICT activities (discovery ingest, software asset management, licences, DCIM) on any asset that has the facets.
+- icas keeps the ICT activities (discovery ingest, software asset management, licences, DCIM) on any asset that has the facets.
 - disc streams discovery into the register.
 - plnt names an asset by its uasm id or its code and keeps no copy.
 

@@ -23,8 +23,8 @@ kind: reference
 | gap | a facet the class expects and the asset lacks | computed | — | — | `show`, `list --gaps`, `stats` |
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
 | event | one fact in an asset's life | every changing verb | never | never | `show` |
-| CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (isvf) |
-| register record | the lifecycle of the asset | the first write of an asset | the register (iasf) | `merge` (the absorbed asset) | the register (iasf) |
+| CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (ifsv) |
+| register record | the lifecycle of the asset | the first write of an asset | the register (ifas) | `merge` (the absorbed asset) | the register (ifas) |
 
 ## 2. The asset
 
@@ -55,5 +55,5 @@ kind: reference
 |---|---|---|
 | `$AO_DATA/uasm/uasm.redb` (or `$AO_UASM_STORE`, or `--store`) | the changing verbs | every verb |
 | pasm's `assets.json` | pasm | `migrate --from pasm` (only read) |
-| iasm's `iasm.redb` | iasm | `migrate --from iasm` (a copy is opened) |
+| icas's `icas.redb` | icas | `migrate --from icas` (a copy is opened) |
 | `$AO_DATA/uasm/msgs/` | the message handler | the message views |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # migrate.sh — standalone shell form of ../../../specs/run/wf/base/migrate.yaml.
-# Take in the register of pasm or the store of iasm
+# Take in the register of pasm or the store of icas
 # 1 step(s).
 # Required (export as environment variables): FROM, SOURCE
 # Optional (--flag, or environment variable): --workflow, --workload,

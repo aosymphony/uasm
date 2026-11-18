@@ -99,11 +99,11 @@ aoex uasm merge [--dry-run true|false]
 ## migrate
 
 ```
-aoex uasm migrate --from pasm|iasm --source PATH [--real true|false]
+aoex uasm migrate --from pasm|icas --source PATH [--real true|false]
 ```
 
 - `--from pasm`: `--source` is pasm's `assets.json`.
-- `--from iasm`: `--source` is iasm's `iasm.redb`.
+- `--from icas`: `--source` is icas's `icas.redb`.
 - `--real false` (the default) is a dry run (`UASM1030I`); `--real true` writes (`UASM1031S`).
 - A second real run writes nothing: what is there counts as `already_present`.
 - The source is never changed.

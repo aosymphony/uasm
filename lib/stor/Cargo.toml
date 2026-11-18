@@ -2,7 +2,7 @@
 name         = "uasm-lib-stor"
 version      = { workspace = true }
 edition      = { workspace = true }
-description  = "AO UASM — the one asset register: the production fndn AssetStore over redb kv and the graph store, the facets and classes of every asset, an append-only event log per asset, merge by serial, and the migration of the pasm and iasm registers"
+description  = "AO UASM — the one asset register: the production fndn AssetStore over redb kv and the graph store, the facets and classes of every asset, an append-only event log per asset, merge by serial, and the migration of the pasm and icas registers"
 authors      = { workspace = true }
 license      = { workspace = true }
 rust-version = { workspace = true }
@@ -15,11 +15,11 @@ path = "src/lib.rs"
 fndn-asset-entity.workspace = true
 fndn-kv-stor-prs.workspace = true
 fndn-kv-embedded.workspace = true
-iasf-lib-graph-stor-prs.workspace = true
-iasf-lib-asset.workspace = true
-iasf-lib-stor-prs.workspace = true
-isvf-lib-configuration.workspace = true
-isvf-lib-stor-prs.workspace = true
+ifas-lib-graph-stor-prs.workspace = true
+ifas-lib-asset.workspace = true
+ifas-lib-stor-prs.workspace = true
+ifsv-lib-configuration.workspace = true
+ifsv-lib-stor-prs.workspace = true
 async-trait.workspace = true
 bytes.workspace = true
 chrono.workspace = true

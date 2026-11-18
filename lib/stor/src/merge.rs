@@ -12,8 +12,8 @@
 
 use std::collections::BTreeMap;
 
-use iasf_entity::store::AssetStore;
-use iasf_entity::{Asset, AssetId, IdentityKey};
+use ifas_entity::store::AssetStore;
+use ifas_entity::{Asset, AssetId, IdentityKey};
 use serde::{Deserialize, Serialize};
 
 use crate::{UasmResult, UasmStore};
@@ -150,8 +150,8 @@ impl UasmStore {
 #[cfg(test)]
 mod tests {
     use crate::testutil::*;
-    use iasf_entity::store::AssetStore;
-    use iasf_entity::{FacetEvidence, FacetKind, IdentityKey};
+    use ifas_entity::store::AssetStore;
+    use ifas_entity::{FacetEvidence, FacetKind, IdentityKey};
     use serde_json::json;
 
     #[test]

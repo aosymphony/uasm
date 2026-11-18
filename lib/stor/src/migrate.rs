@@ -1,5 +1,5 @@
 //! Migration of the two registers that came before: pasm's register file
-//! and iasm's store.
+//! and icas's store.
 //!
 //! Every migration:
 //!
@@ -9,7 +9,7 @@
 //!   `already_present` and not written again, so a second real run writes
 //!   nothing;
 //! - never touches its source: the pasm register is only read, and the
-//!   iasm store is copied to a temporary file and the copy is opened;
+//!   icas store is copied to a temporary file and the copy is opened;
 //! - is one write transaction: all of it lands, or none of it does;
 //! - writes pasm's property record (`pasm`/code: the asset without its
 //!   events) beside each pasm asset, and each pasm event with its `code`
@@ -26,8 +26,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use chrono::{DateTime, NaiveDate, Utc};
-use iasf_entity::store::AssetStore;
-use iasf_entity::{
+use ifas_entity::store::AssetStore;
+use ifas_entity::{
     class_for_kind, Asset, AssetId, AssetKind, AssetMeta, DiscoverySource, Fabric, FacetEvidence, Facets,
     IdentityKey, Physical, ProvenanceRecord,
 };
@@ -39,7 +39,7 @@ use crate::{backend, UasmError, UasmResult, UasmStore};
 /// merged, and could not reconcile.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MigrationReport {
-    /// `pasm` or `iasm`.
+    /// `pasm` or `icas`.
     pub from: String,
     pub source: String,
     /// `false` = a dry run: nothing was written.
@@ -65,7 +65,7 @@ pub struct MigrationReport {
 /// One asset of the source united with one already in the store.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MergeNote {
-    /// The source asset (`pasm:PMP-01`, or an iasm identity label).
+    /// The source asset (`pasm:PMP-01`, or an icas identity label).
     pub asset: String,
     /// The asset it is now part of.
     pub into: String,
@@ -314,29 +314,29 @@ impl UasmStore {
         Ok(r)
     }
 
-    /// Copy the assets and relationships of the old iasm store at `path`
+    /// Copy the assets and relationships of the old icas store at `path`
     /// into this store (see the module doc). Assets keep their `AssetId`;
     /// the class and the facets their old kind implies are set only where
     /// the asset has none. The CI record (with its status) and the
     /// register record (with its lifecycle and its trail) come along.
-    pub fn migrate_from_iasm(&self, path: &Path, real: bool) -> UasmResult<MigrationReport> {
+    pub fn migrate_from_icas(&self, path: &Path, real: bool) -> UasmResult<MigrationReport> {
         let src = |reason: String| UasmError::Source { path: path.display().to_string(), reason };
         if !path.is_file() {
             return Err(src("no such store file".into()));
         }
         // never the source itself: redb may write on open
         let tmp = tempfile::tempdir().map_err(|e| src(e.to_string()))?;
-        let copy = tmp.path().join("iasm.redb");
+        let copy = tmp.path().join("icas.redb");
         std::fs::copy(path, &copy).map_err(|e| src(e.to_string()))?;
-        let old = UasmStore::open(&copy).map_err(|e| src(format!("not an iasm store: {e}")))?;
-        let mut report = self.staged(real, |v| v.iasm_in(&old, &path.display().to_string()))?;
+        let old = UasmStore::open(&copy).map_err(|e| src(format!("not an icas store: {e}")))?;
+        let mut report = self.staged(real, |v| v.icas_in(&old, &path.display().to_string()))?;
         report.real = real;
         report.written = if real { report.would_write } else { 0 };
         Ok(report)
     }
 
-    fn iasm_in(&self, old: &UasmStore, source: &str) -> UasmResult<MigrationReport> {
-        let mut r = MigrationReport { from: "iasm".into(), source: source.into(), ..Default::default() };
+    fn icas_in(&self, old: &UasmStore, source: &str) -> UasmResult<MigrationReport> {
+        let mut r = MigrationReport { from: "icas".into(), source: source.into(), ..Default::default() };
         // where each old id lives now (itself, or the asset it merged into)
         let mut now_at: BTreeMap<AssetId, AssetId> = BTreeMap::new();
         for mut a in old.all_assets()? {
@@ -358,7 +358,7 @@ impl UasmStore {
             let mut implied = Vec::new();
             if a.facets.is_empty() {
                 implied = Facets::implied_by_kind(&a.kind);
-                let ev = serde_json::to_value(FacetEvidence::new("iasm", 0.5)).map_err(backend)?;
+                let ev = serde_json::to_value(FacetEvidence::new("icas", 0.5)).map_err(backend)?;
                 let mut fj = serde_json::Map::new();
                 for f in &implied {
                     fj.insert(f.as_str().into(), serde_json::json!({ "evidence": [ev.clone()] }));
@@ -383,7 +383,7 @@ impl UasmStore {
                 "migrated",
                 Utc::now(),
                 serde_json::json!({
-                    "from": "iasm",
+                    "from": "icas",
                     "source": source,
                     "class": a.class,
                     "implied_facets": implied,
@@ -437,7 +437,7 @@ impl UasmStore {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use iasf_entity::{FacetKind, Relationship, RelationshipKind};
+    use ifas_entity::{FacetKind, Relationship, RelationshipKind};
 
     const PASM: &str = r#"{
       "assets": {
@@ -541,12 +541,12 @@ mod tests {
     }
 
     #[test]
-    fn the_iasm_store_migrates_with_its_ids_records_and_relationships() {
+    fn the_icas_store_migrates_with_its_ids_records_and_relationships() {
         let dir = tempfile::tempdir().unwrap();
-        let old_path = dir.path().join("iasm.redb");
+        let old_path = dir.path().join("icas.redb");
         let (hid, did, nid);
         {
-            // an iasm store as iasm wrote it: no classes, no facets
+            // an icas store as icas wrote it: no classes, no facets
             let old = UasmStore::open(&old_path).unwrap();
             let h = host("host.example.com", "host");
             let d = host("db.example.com", "db");
@@ -555,31 +555,31 @@ mod tests {
             did = d.id;
             nid = n.id;
             old.ingest(vec![h, d, n], vec![Relationship::new(did, hid, RelationshipKind::HostedOn, sighting())]).unwrap();
-            old.wait(old.register.transition(&hid, iasf_asset::Lifecycle::Ordered)).unwrap();
+            old.wait(old.register.transition(&hid, ifas_asset::Lifecycle::Ordered)).unwrap();
             let mut ci = old.wait(old.cmdb.get_ci(&hid)).unwrap().unwrap();
-            ci.status = isvf_configuration::CiStatus::Degraded;
+            ci.status = ifsv_configuration::CiStatus::Degraded;
             old.wait(old.cmdb.upsert_ci(&ci)).unwrap();
         }
         let before = sha(&old_path);
         let s = UasmStore::open(dir.path().join("u.redb")).unwrap();
 
-        let dry = s.migrate_from_iasm(&old_path, false).unwrap();
+        let dry = s.migrate_from_icas(&old_path, false).unwrap();
         assert_eq!((dry.read, dry.would_write, dry.relationships_would_write), (3, 3, 1));
         assert_eq!(s.stats().unwrap().asset_count, 0);
 
-        let real = s.migrate_from_iasm(&old_path, true).unwrap();
+        let real = s.migrate_from_icas(&old_path, true).unwrap();
         assert_eq!((real.read, real.written, real.relationships_would_write), (3, 3, 1));
         let h = s.get_asset(&hid).unwrap().unwrap();
         assert_eq!(h.class, "server", "the class the old kind stands for");
         assert_eq!(h.facets.present(), [FacetKind::Physical, FacetKind::Compute, FacetKind::Software]);
-        assert_eq!(h.facets.physical.as_ref().unwrap().evidence[0].family, "iasm");
+        assert_eq!(h.facets.physical.as_ref().unwrap().evidence[0].family, "icas");
         assert!(s.get_asset(&nid).unwrap().unwrap().facets.is_empty(), "an Other kind implies no facet");
         assert_eq!(s.relationships_from(&did).unwrap().len(), 1);
-        assert_eq!(s.wait(s.register.get(&hid)).unwrap().unwrap().lifecycle, iasf_asset::Lifecycle::Ordered, "the register record comes along");
-        assert_eq!(s.wait(s.cmdb.get_ci(&hid)).unwrap().unwrap().status, isvf_configuration::CiStatus::Degraded, "the CI record comes along");
+        assert_eq!(s.wait(s.register.get(&hid)).unwrap().unwrap().lifecycle, ifas_asset::Lifecycle::Ordered, "the register record comes along");
+        assert_eq!(s.wait(s.cmdb.get_ci(&hid)).unwrap().unwrap().status, ifsv_configuration::CiStatus::Degraded, "the CI record comes along");
         assert_eq!(s.events(&hid).unwrap().last().unwrap().what, "migrated");
 
-        let again = s.migrate_from_iasm(&old_path, true).unwrap();
+        let again = s.migrate_from_icas(&old_path, true).unwrap();
         assert_eq!((again.would_write, again.already_present, again.relationships_would_write, again.relationships_already_present), (0, 3, 0, 1));
         assert_eq!(sha(&old_path), before, "the source is unchanged");
     }
@@ -587,7 +587,7 @@ mod tests {
     #[test]
     fn a_class_and_facets_already_set_are_kept() {
         let dir = tempfile::tempdir().unwrap();
-        let old_path = dir.path().join("iasm.redb");
+        let old_path = dir.path().join("icas.redb");
         let vid;
         {
             let old = UasmStore::open(&old_path).unwrap();
@@ -597,10 +597,10 @@ mod tests {
             old.ingest(vec![v], vec![]).unwrap();
         }
         let s = store();
-        s.migrate_from_iasm(&old_path, true).unwrap();
+        s.migrate_from_icas(&old_path, true).unwrap();
         let v = s.get_asset(&vid).unwrap().unwrap();
         assert_eq!(v.class, "vm");
         assert_eq!(v.facets.present(), [FacetKind::Compute]);
-        assert!(matches!(s.migrate_from_iasm(&dir.path().join("none.redb"), false), Err(UasmError::Source { .. })));
+        assert!(matches!(s.migrate_from_icas(&dir.path().join("none.redb"), false), Err(UasmError::Source { .. })));
     }
 }

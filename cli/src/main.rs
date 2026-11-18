@@ -5,7 +5,7 @@
 //! There is no physical/ICT split in it: what an asset is made of is its
 //! facets (physical, compute, software, connectivity, data, autonomy), and
 //! what it is called is its class.
-//! pasm (the property activities) and iasm (the ICT activities) feed it.
+//! pasm (the property activities) and icas (the ICT activities) feed it.
 //!
 //! Every verb carries a card under `specs/run/wf/base/<verb>.yaml`; the
 //! shared family router (`command_spec::router`) runs a card through the
@@ -23,8 +23,8 @@
 use std::path::PathBuf;
 
 use clap::{CommandFactory, Parser, Subcommand};
-use iasf_entity::store::AssetStore;
-use iasf_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
+use ifas_entity::store::AssetStore;
+use ifas_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
 use serde_json::{json, Value};
 use uasm_stor::{facets::gaps_of, UasmError, UasmStore};
 
@@ -134,7 +134,7 @@ fn uasm_failed(e: UasmError) -> ! {
                   anything of value; what it is made of is its facets (physical, compute, \
                   software, connectivity, data, autonomy), and what it is called is its class. \
                   Every change of an asset is an event, and nothing in the log is edited or \
-                  deleted. pasm and iasm feed the register; discovery streams into it."
+                  deleted. pasm and icas feed the register; discovery streams into it."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -166,7 +166,7 @@ enum Cmd {
     /// id; every key stays as an alias. `--dry-run true` (the default)
     /// reports what would be merged and changes nothing.
     Merge(MergeArgs),
-    /// Take in the register of pasm or the store of iasm.
+    /// Take in the register of pasm or the store of icas.
     ///
     /// A dry run unless `--real true`; idempotent (a second run writes
     /// nothing); the source is never changed. An asset arriving with the
@@ -348,10 +348,10 @@ struct MergeArgs {
 
 #[derive(clap::Args)]
 struct MigrateArgs {
-    /// Where from: `pasm` (its register file) or `iasm` (its store)
-    #[arg(long, value_name = "FROM", value_parser = ["pasm", "iasm"])]
+    /// Where from: `pasm` (its register file) or `icas` (its store)
+    #[arg(long, value_name = "FROM", value_parser = ["pasm", "icas"])]
     from: String,
-    /// The source: pasm's `assets.json`, or iasm's `iasm.redb`; it is
+    /// The source: pasm's `assets.json`, or icas's `icas.redb`; it is
     /// only read
     #[arg(long, value_name = "SOURCE", value_parser = path_or_empty)]
     source: PathBuf,
@@ -628,7 +628,7 @@ fn migrate(a: MigrateArgs) {
     let s = if a.real { a.common.open_for_write("uasm") } else { a.common.open_read() };
     let r = match a.from.as_str() {
         "pasm" => s.migrate_from_pasm(&a.source, a.real),
-        _ => s.migrate_from_iasm(&a.source, a.real),
+        _ => s.migrate_from_icas(&a.source, a.real),
     }
     .unwrap_or_else(|e| uasm_failed(e));
     for m in &r.merged {
@@ -837,7 +837,7 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/test/cli/fixtures");
         for f in ["web-01.json", "db-01.json", "ct-console.json"] {
             let a: Asset = serde_json::from_str(&std::fs::read_to_string(dir.join(f)).unwrap()).unwrap();
-            assert_eq!(a.id, iasf_entity::AssetId::from_identity(&a.primary_identity), "{f}");
+            assert_eq!(a.id, ifas_entity::AssetId::from_identity(&a.primary_identity), "{f}");
         }
         for f in ["rel-db-on-web.json", "rel-ghost.json"] {
             let _: Relationship = serde_json::from_str(&std::fs::read_to_string(dir.join(f)).unwrap()).unwrap();

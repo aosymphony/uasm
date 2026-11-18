@@ -12,7 +12,7 @@
 //! the current state.
 
 use fndn_kv_stor_prs::ScanRange;
-use iasf_entity::{AssetId, AssetResult};
+use ifas_entity::{AssetId, AssetResult};
 use serde_json::Value;
 
 use crate::{backend, UasmStore};
@@ -101,8 +101,8 @@ impl UasmStore {
 #[cfg(test)]
 mod tests {
     use crate::testutil::*;
-    use iasf_entity::store::AssetStore;
-    use iasf_entity::IdentityKey;
+    use ifas_entity::store::AssetStore;
+    use ifas_entity::IdentityKey;
     use serde_json::json;
 
     #[test]

@@ -11,7 +11,7 @@
 
 use chrono::{DateTime, Utc};
 use fndn_kv_stor_prs::ScanRange;
-use iasf_entity::{AssetId, AssetResult};
+use ifas_entity::{AssetId, AssetResult};
 use serde::{Deserialize, Serialize};
 
 use crate::{backend, UasmStore};
@@ -23,7 +23,7 @@ pub struct AssetEvent {
     pub seq: u64,
     /// When it happened.
     pub at: DateTime<Utc>,
-    /// The family that wrote it (`pasm`, `disc`, `iasm`, `uasm` …).
+    /// The family that wrote it (`pasm`, `disc`, `icas`, `uasm` …).
     pub family: String,
     /// What happened (`created`, `facet-set`, `merged`, `acquired` …).
     pub what: String,
@@ -128,7 +128,7 @@ pub fn parse_hex_id(hex: &str) -> Option<AssetId> {
 #[cfg(test)]
 mod tests {
     use crate::testutil::*;
-    use iasf_entity::store::AssetStore;
+    use ifas_entity::store::AssetStore;
 
     #[test]
     fn events_append_in_order_and_are_never_rewritten() {

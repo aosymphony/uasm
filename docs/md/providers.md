@@ -13,7 +13,7 @@ topic: providers
 |---|---|---|
 | `disc` — discovery | streams its findings into the register through `StreamingSink<UasmStore>`; its JSON output is ingested | `aoex uasm ingest --files …` (`--family disc`, the default) |
 | `pasm` — the physical assets | writes its assets, events and records into the register; its old register file is taken in once | `aoex uasm migrate --from pasm --source <assets.json>` |
-| `iasm` — the ICT assets | ingests discovery output into the register; its old store is taken in once | `aoex uasm migrate --from iasm --source <iasm.redb>` |
+| `icas` — the ICT assets | ingests discovery output into the register; its old store is taken in once | `aoex uasm migrate --from icas --source <icas.redb>` |
 
 - A feeder writes a whole change as one transaction (`UasmStore::atomically`).
 - The outside systems the assets are found on — hosts, networks, storage arrays, vendor consoles — are discovery's providers, not UASM's ([`disc/docs/md/commands.md`](../../../disc/docs/md/commands.md)).

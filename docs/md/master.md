@@ -22,7 +22,7 @@ kind: overview
 |---|---|
 | classification | **product · asset management** |
 | standard | ISO 55000 — an asset is an "item, thing or entity that has potential or actual value to an organization" |
-| feeders | `ao-pasm` (the property activities), `ao-iasm` (the ICT activities), `ao-disc` (discovery) |
+| feeders | `ao-pasm` (the property activities), `ao-icas` (the ICT activities), `ao-disc` (discovery) |
 | crates | `uasm-lib-stor` (the store) · `aoex-uasm` (the family CLI) |
 | surfaces | CLI `aoex uasm <verb>` (8 verbs, one card each) · GUI: the Assets window · REST: `aoex uasm serve` (`/api/v1/uasm`) |
 | state | one redb file, `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb` |
@@ -75,22 +75,22 @@ kind: overview
 ## Records
 
 - Beside each asset the store keeps two per-discipline records.
-- The **CI record** (isvf CMDB): impact analysis runs on the stored relationships.
-- The **register record** (iasf): the lifecycle; it is adopted once and never reset by re-discovery.
+- The **CI record** (ifsv CMDB): impact analysis runs on the stored relationships.
+- The **register record** (ifas): the lifecycle; it is adopted once and never reset by re-discovery.
 - A feeding family keeps its own **records** beside the asset: pasm's property record (owner, criticality, state, attributes) under `pasm`/code.
 - A merge moves the absorbed asset's records to the asset that stays.
 
 ## The feeders
 
 - pasm writes its assets, events and records into this register; it keeps no store of its own.
-- iasm ingests discovery output into this register; its SAM and DCIM data stay in iasm's store.
+- icas ingests discovery output into this register; its SAM and DCIM data stay in icas's store.
 - disc streams into this register through `StreamingSink<UasmStore>`.
 - A feeder writes a whole change as one transaction (`UasmStore::atomically`).
 
 ## Migration
 
 - `migrate --from pasm` takes in pasm's register file.
-- `migrate --from iasm` takes in iasm's store.
+- `migrate --from icas` takes in icas's store.
 - A migration is a dry run unless `--real true`.
 - A migration is idempotent: a second real run writes nothing.
 - A migration never changes its source.
@@ -101,4 +101,4 @@ kind: overview
 - The class catalogue is the built-in one; an estate's own classes are not stored yet.
 - `merge` joins by serial only; a join by register code across two registers is not offered.
 - The identity index holds one asset per key: before a merge, a serial two assets carry answers with the one written last.
-- The SAM and DCIM data of an iasm store stay with iasm; `migrate --from iasm` takes the assets, relationships and their records.
+- The SAM and DCIM data of an icas store stay with icas; `migrate --from icas` takes the assets, relationships and their records.

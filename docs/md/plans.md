@@ -14,8 +14,8 @@ topic: plans
 
 ## Projects
 
-- Bringing the registers of pasm and iasm into the one register is a **project**: its families (`uasm`, `pasm`, `iasm`), a start, an end and its milestones.
-- Its automated steps are UASM commands: `migrate --from pasm` and `migrate --from iasm` as dry runs, then with `--real true`, then `merge`, then `list --gaps true`.
+- Bringing the registers of pasm and icas into the one register is a **project**: its families (`uasm`, `pasm`, `icas`), a start, an end and its milestones.
+- Its automated steps are UASM commands: `migrate --from pasm` and `migrate --from icas` as dry runs, then with `--real true`, then `merge`, then `list --gaps true`.
 - Its manual steps — "read the dry run's report", "resolve the merge conflicts" — are `work:` steps planned in `ao-proj` and run on the workflow engine ([`proj/docs/md/commands.md`](../../../proj/docs/md/commands.md)).
 
 ## The gaps

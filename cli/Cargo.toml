@@ -2,7 +2,7 @@
 name = "aoex-uasm"
 version      = "1.0.0"
 edition      = { workspace = true }
-description = "AO Platform — the uasm family CLI: the one asset register — ingest, show, list, facets, classes, merge by serial, migration of the pasm and iasm registers"
+description = "AO Platform — the uasm family CLI: the one asset register — ingest, show, list, facets, classes, merge by serial, migration of the pasm and icas registers"
 authors      = { workspace = true }
 license      = { workspace = true }
 rust-version = { workspace = true }
