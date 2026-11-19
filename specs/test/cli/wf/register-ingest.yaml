@@ -65,7 +65,7 @@ tasks:
 - name: two-names-for-one-asset-are-refused
   command: >-
     rc=0; aoex uasm show --code pasm:NONE --id ab --store "${STORE}" > /dev/null 2> "${SCRATCH}"/two.err || rc=$?;
-    test "$rc" -ne 0 && grep -q "UASM1103E" "${SCRATCH}"/two.err
+    test "$rc" = 2 && grep -q "cannot be used with" "${SCRATCH}"/two.err
 - name: the-statistics
   command: >-
     aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s.json
