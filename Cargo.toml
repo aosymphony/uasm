@@ -66,3 +66,14 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.digest]
 opt-level = 3
+
+# cargo machete finds a dependency by its package name; these are imported
+# by their [lib] name
+[workspace.metadata.cargo-machete.renamed]
+fndn-asset-entity = "ifas_entity"
+ifas-lib-asset = "ifas_asset"
+ifas-lib-graph-stor-prs = "ifas_graph_stor_prs"
+ifas-lib-stor-prs = "ifas_stor_prs"
+ifsv-lib-configuration = "ifsv_configuration"
+ifsv-lib-stor-prs = "ifsv_stor_prs"
+uasm-lib-stor = "uasm_stor"
