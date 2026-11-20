@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# facet.sh — standalone shell form of ../../../specs/run/wf/base/facet.yaml.
+# set facet.sh — standalone shell form of ../../../specs/run/wf/base/set.facet.yaml.
 # Write what an asset is made of — one facet at a time
 # 1 step(s).
-# Optional (--flag, or environment variable): --subcommand,
-# --workflow, --workload, --id, --facet, --set, --json, --family,
-# --confidence, --store, --output
+# Optional (--flag, or environment variable): --workflow, --workload,
+# --id, --facet, --set, --json, --family, --confidence, --store,
+# --output
 # Generated from the wfen workflow by ao/gen-wf-scripts.py — edit the yaml.
 
 set -euo pipefail
 
-SUBCOMMAND="${SUBCOMMAND:-set}"
 WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
 ID="${ID:-}"
@@ -23,7 +22,6 @@ OUTPUT="${OUTPUT:-json}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --subcommand) SUBCOMMAND="$2"; shift 2 ;;
     --workflow) WORKFLOW="$2"; shift 2 ;;
     --workload) WORKLOAD="$2"; shift 2 ;;
     --id) ID="$2"; shift 2 ;;
@@ -42,7 +40,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: facet"
-echo "step facet has guarded alternatives — run this card with the workflow engine (aoex wfen run)" >&2
-exit 2
+aoex uasm set facet --id "${ID}" --facet "${FACET}" --set "${SET}" --json "${JSON}" --family "${FAMILY}" --confidence "${CONFIDENCE}" --store "${STORE}" --output "${OUTPUT}"
 
-log "facet complete."
+log "set facet complete."

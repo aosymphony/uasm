@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# policy get.sh — standalone shell form of ../../../specs/run/wf/atomic/policy.get.yaml.
+# get policy.sh — standalone shell form of ../../../specs/run/wf/atomic/get.policy.yaml.
 # Show the stored policies, or one of them by name
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
@@ -32,7 +32,7 @@ done
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
-log "Step 1/1: get"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex uasm policy get --command "${COMMAND}" --json "${JSON}" --name "${NAME}"
+log "Step 1/1: policy"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex uasm get policy --command "${COMMAND}" --json "${JSON}" --name "${NAME}"
 
-log "policy get complete."
+log "get policy complete."

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# policy set.sh — standalone shell form of ../../../specs/run/wf/atomic/policy.set.yaml.
+# set policy.sh — standalone shell form of ../../../specs/run/wf/atomic/set.policy.yaml.
 # Set a parameter policy as its next version
 # 1 step(s).
 # Required (export as environment variables): COMMAND, NAME
@@ -34,7 +34,7 @@ done
 
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
-log "Step 1/1: set"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex uasm policy set --command "${COMMAND}" --description "${DESCRIPTION}" --dry-run "${DRY_RUN}" --name "${NAME}"
+log "Step 1/1: policy"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex uasm set policy --command "${COMMAND}" --description "${DESCRIPTION}" --dry-run "${DRY_RUN}" --name "${NAME}"
 
-log "policy set complete."
+log "set policy complete."

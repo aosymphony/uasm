@@ -2,9 +2,9 @@
 # — do not edit; regenerate. An ATOMIC command's card (user-ruled 2026-10-01):
 # one step, the compiled command itself, so it runs under a workflow engine
 # (and a workload engine's resource control) like every other command.
-name: policy get
+name: get policy
 kind: atomic
-group: govern
+group: execute
 description: |-
   Show the stored policies, or one of them by name
 runner: shell
@@ -17,7 +17,7 @@ variables:
   TIME_LIMIT: ''  # the step's time limit (90s, 30m, 2h); empty = none — wlen ends the step at it
   MEMORY_LIMIT: ''  # the step's memory limit (512MiB, 8GiB); empty = none
 tasks:
-- name: get
+- name: policy
   command: >-
-    aoex uasm policy get --command "${COMMAND}" --json "${JSON}" --name "${NAME}"
+    aoex uasm get policy --command "${COMMAND}" --json "${JSON}" --name "${NAME}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}
