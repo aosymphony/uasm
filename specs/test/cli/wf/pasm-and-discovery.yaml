@@ -26,10 +26,10 @@ tier: journey
 tasks:
 - name: pasm-acquires-the-scanner
   command: >-
-    aoex pasm lifecycle acquire --code CT-01 --name "CT scanner" --class ct-scanner
+    aoex pasm acquire asset --code CT-01 --name "CT scanner" --class ct-scanner
     --date 2021-02-01 --cost 1200000 --life-years 8 --serial CT-4711
     --attributes manufacturer=Siemens --place radiology --owner CC-RAD --store "${STORE}" > /dev/null
-    && aoex pasm lifecycle state --code CT-01 --state in-service --date 2021-03-01
+    && aoex pasm state asset --code CT-01 --state in-service --date 2021-03-01
     --reason accepted --store "${STORE}" > /dev/null
 - name: discovery-finds-its-console
   command: >-
