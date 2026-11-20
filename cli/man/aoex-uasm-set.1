@@ -1,20 +1,23 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH facet 1  "facet " 
+.TH set 1  "set " 
 .SH NAME
-facet \- Write what an asset is made of
+set \- Set: facet (write what an asset is made of)
 .SH SYNOPSIS
-\fBfacet\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
+\fBset\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Write what an asset is made of
+Set: facet (write what an asset is made of)
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
 .SH SUBCOMMANDS
 .TP
-facet\-set(1)
+set\-facet(1)
 Set values of one facet of an asset — added when the asset lacks it, merged when it has it; every write is an event and names who wrote it
 .TP
-facet\-help(1)
+set\-policy(1)
+Set a parameter policy as its next version
+.TP
+set\-help(1)
 Print this message or the help of the given subcommand(s)

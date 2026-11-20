@@ -12,7 +12,7 @@ topic: results
 | Command | Result | Where |
 |---|---|---|
 | `ingest` | **the assets and relationships**, each with its CI record and its register record | the store |
-| `facet set` | **the facet** of one asset, merged | the store |
+| `set facet` | **the facet** of one asset, merged | the store |
 | `merge --dry-run false` | **the united assets**: the one known longest keeps its id, every key stays as an alias | the store |
 | `migrate --real true` | **pasm's register or icas's store, taken in** | the store |
 | `merge`, `migrate` (dry run, the default) | **the report**: read, would write, already present, merged, conflicts | stdout |
@@ -20,7 +20,7 @@ topic: results
 
 - The store: `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb`, or `--store` ([`configs.md`](configs.md)).
 - Every write is one transaction: all of it lands, or none of it.
-- `aoex uasm results list` lists what the family's runs recorded; a run of a UASM card records no result unless a step registers one.
+- `aoex uasm list results` lists what the family's runs recorded; a run of a UASM card records no result unless a step registers one.
 
 ## Statuses
 

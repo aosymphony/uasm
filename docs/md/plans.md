@@ -21,4 +21,4 @@ topic: plans
 ## The gaps
 
 - `aoex uasm list --gaps true` lists every asset that lacks a facet its class expects: the register's own to-do list.
-- `aoex uasm facet set` closes a gap; who does it, and by when, is a project's manual work, not a UASM object.
+- `aoex uasm set facet` closes a gap; who does it, and by when, is a project's manual work, not a UASM object.

@@ -8,7 +8,7 @@ The one asset register of the estate.
 aoex uasm migrate --from pasm --source "$AO_DATA/pasm/live/assets.json"          # dry run
 aoex uasm migrate --from pasm --source "$AO_DATA/pasm/live/assets.json" --real true
 aoex uasm ingest --files host-01.json rels.json                                    # discovery output
-aoex uasm facet set --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology
+aoex uasm set facet --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology
 aoex uasm merge                                                                   # dry run: who shares a serial
 aoex uasm show --code pasm:PMP-01
 aoex uasm list --gaps true

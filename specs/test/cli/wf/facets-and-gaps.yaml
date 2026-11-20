@@ -36,12 +36,12 @@ tasks:
 - name: facets-close-the-gaps
   command: >-
     id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json)
-    && aoex uasm facet set --id "$id" --facet data --set classification=health
+    && aoex uasm set facet --id "$id" --facet data --set classification=health
     --set 'kinds=["images"]' --set retention_days=3650 --family dmsp --store "${STORE}"
     > "${SCRATCH}"/data.json 2> "${SCRATCH}"/data.err
     && grep -q "UASM1010S" "${SCRATCH}"/data.err
     && aoex util assert --file "${SCRATCH}"/data.json --path asset.facets.data.retention_days --eq 3650
-    && aoex uasm facet set --id "$id" --facet autonomy
+    && aoex uasm set facet --id "$id" --facet autonomy
     --json '{"level": "assisted", "oversight": "operator", "safety_functions": ["dose limit"]}'
     --store "${STORE}" > /dev/null
     && aoex uasm list --gaps true --store "${STORE}" > "${SCRATCH}"/nogaps.json
@@ -49,7 +49,7 @@ tasks:
 - name: a-facet-merges-and-keeps-its-evidence
   command: >-
     id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json)
-    && aoex uasm facet set --id "$id" --facet physical --set meters.scans=48210 --family plnt --store "${STORE}" > /dev/null
+    && aoex uasm set facet --id "$id" --facet physical --set meters.scans=48210 --family plnt --store "${STORE}" > /dev/null
     && aoex uasm show --serial siemens:CT-4711 --store "${STORE}" > "${SCRATCH}"/ct.json
     && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.place --eq "room 2"
     && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.meters.scans --eq 48210.0
@@ -60,11 +60,11 @@ tasks:
 - name: what-does-not-fit-is-refused
   command: >-
     id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json);
-    rc=0; aoex uasm facet set --id "$id" --facet wheels --set n=4 --store "${STORE}" > /dev/null 2> "${SCRATCH}"/f.err || rc=$?;
+    rc=0; aoex uasm set facet --id "$id" --facet wheels --set n=4 --store "${STORE}" > /dev/null 2> "${SCRATCH}"/f.err || rc=$?;
     test "$rc" -ne 0 && grep -q "UASM1105E" "${SCRATCH}"/f.err
-    && rc=0 && { aoex uasm facet set --id "$id" --facet physical --set mass_kg=heavy --store "${STORE}" > /dev/null 2> "${SCRATCH}"/v.err || rc=$?; }
+    && rc=0 && { aoex uasm set facet --id "$id" --facet physical --set mass_kg=heavy --store "${STORE}" > /dev/null 2> "${SCRATCH}"/v.err || rc=$?; }
     && test "$rc" -ne 0 && grep -q "UASM1108E" "${SCRATCH}"/v.err
-    && rc=0 && { aoex uasm facet set --id "$id" --facet physical --store "${STORE}" > /dev/null 2> "${SCRATCH}"/e.err || rc=$?; }
+    && rc=0 && { aoex uasm set facet --id "$id" --facet physical --store "${STORE}" > /dev/null 2> "${SCRATCH}"/e.err || rc=$?; }
     && test "$rc" -ne 0 && grep -q "UASM1109E" "${SCRATCH}"/e.err
     && aoex uasm show --id "$id" --store "${STORE}" > "${SCRATCH}"/after.json
     && aoex util assert --file "${SCRATCH}"/after.json --path events --len 4

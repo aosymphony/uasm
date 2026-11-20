@@ -16,7 +16,7 @@
 //! `uasm-lib-stor`; this file is the surface: clap flags in, catalogued
 //! messages and one JSON (or text) report out.
 //!
-//! A changing verb (`ingest`, `facet set`, a real `merge`, a real
+//! A changing verb (`ingest`, `set facet`, a real `merge`, a real
 //! `migrate`) asks the account plane for its caller first (`accounts`),
 //! and the events it writes name that account.
 
@@ -38,7 +38,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const UASM_VERBS: &[&str] = &["ingest", "show", "list", "facet", "classes", "merge", "migrate", "stats"];
+const UASM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -66,8 +66,8 @@ fn router() -> command_spec::router::Family {
 const MSG_CATALOG: &str = include_str!("../../specs/msgs/messages.yaml");
 static MSG: std::sync::Mutex<Option<msgh_lib::Handler>> = std::sync::Mutex::new(None);
 
-/// The command a message names: the verb, with its subcommand under
-/// `facet` (`facet set`).
+/// The command a message names: the verb, with its object under `set`
+/// (`set facet`).
 fn command_words() -> String {
     std::env::args().skip(1).take_while(|a| !a.starts_with('-')).take(2).collect::<Vec<_>>().join(" ")
 }
@@ -154,9 +154,9 @@ enum Cmd {
     Show(ShowArgs),
     /// The register, or the part of it with a facet, of a class, or with gaps.
     List(ListArgs),
-    /// Write what an asset is made of.
+    /// Set: facet (write what an asset is made of).
     #[command(subcommand)]
-    Facet(FacetCmd),
+    Set(SetCmd),
     /// The built-in class catalogue: each class and the facets it expects.
     Classes(ClassesArgs),
     /// Unite the assets that share a serial number.
@@ -181,11 +181,11 @@ enum Cmd {
 }
 
 #[derive(Subcommand)]
-enum FacetCmd {
+enum SetCmd {
     /// Set values of one facet of an asset — added when the asset lacks
     /// it, merged when it has it; every write is an event and names who
     /// wrote it.
-    Set(FacetSetArgs),
+    Facet(FacetSetArgs),
 }
 
 #[derive(clap::Args, Clone)]
@@ -752,7 +752,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
         eprintln!("aoex-uasm: gen-specs-cli: {e}");
         std::process::exit(1)
     });
-    // `facet` has subcommands: stamped `compiled: true` (the structural
+    // `set` has subcommands: stamped `compiled: true` (the structural
     // default) so the surface codegen knows its kind
     let yaml = command_spec::stamp_kind_markers(&yaml, &[], &[]);
     if let Some(d) = a.out.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -778,7 +778,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Ingest(a) => ingest(a),
         Cmd::Show(a) => show(a),
         Cmd::List(a) => list(a),
-        Cmd::Facet(FacetCmd::Set(a)) => facet_set(a),
+        Cmd::Set(SetCmd::Facet(a)) => facet_set(a),
         Cmd::Classes(a) => classes(a),
         Cmd::Merge(a) => merge(a),
         Cmd::Migrate(a) => migrate(a),
@@ -814,20 +814,21 @@ mod tests {
     #[test]
     fn every_verb_carries_a_card() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf/base");
+        // a verb's card, or the cards of its objects (`set.facet.yaml`)
         for v in UASM_VERBS {
-            let p = dir.join(format!("{v}.yaml"));
-            assert!(p.is_file(), "verb {v} has no card at {}", p.display());
+            let own = dir.join(format!("{v}.yaml")).is_file();
+            let objects = std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(&format!("{v}.")));
+            assert!(own || objects, "verb {v} has no card in {}", dir.display());
         }
     }
 
     #[test]
-    fn the_facet_card_dispatches_set() {
+    fn the_set_facet_card_runs_the_compiled_command() {
         let card = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf/base/facet.yaml"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf/base/set.facet.yaml"),
         )
-        .expect("the facet card");
-        assert!(card.contains("when: 'vars.SUBCOMMAND == \"set\"'") && card.contains("aoex uasm facet set "));
-        assert!(card.contains("when: otherwise"), "the card has no otherwise arm");
+        .expect("the set facet card");
+        assert!(card.contains("name: set facet") && card.contains("aoex uasm set facet "), "{card}");
     }
 
     /// The scenario fixtures are real fndn documents, and each asset's id

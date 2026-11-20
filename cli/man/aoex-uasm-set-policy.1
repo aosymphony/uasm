@@ -1,10 +1,10 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH set 1  "set " 
+.TH policy 1  "policy " 
 .SH NAME
-set \- Set a parameter policy as its next version
+policy \- Set a parameter policy as its next version
 .SH SYNOPSIS
-\fBset\fR <\fB\-\-command\fR> <\fB\-\-name\fR> [\fB\-\-dry\-run\fR] [\fB\-\-description\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fI\-\-<param> <VALUE>\fR] 
+\fBpolicy\fR <\fB\-\-command\fR> <\fB\-\-name\fR> [\fB\-\-dry\-run\fR] [\fB\-\-description\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fI\-\-<param> <VALUE>\fR] 
 .SH DESCRIPTION
 Set a parameter policy as its next version.
 .PP
@@ -25,7 +25,7 @@ show
 .IP \(bu 2
 list
 .IP \(bu 2
-facet
+set facet
 .IP \(bu 2
 classes
 .IP \(bu 2
@@ -53,7 +53,7 @@ false
 .RE
 .TP
 \fB\-\-description\fR \fI<DESCRIPTION>\fR
-What the policy is for — kept with it, shown by `policy get`
+What the policy is for — kept with it, shown by `get policy`
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)

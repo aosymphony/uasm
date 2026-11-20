@@ -20,7 +20,7 @@ scripts/aoex.sh uasm example one-register     # run one
 ## No shell forms of the cards
 
 - `scripts/aoex.sh` is the only script: UASM has no `scripts/wf/`.
-- Its eight cards (`specs/run/wf/base/`: `ingest`, `show`, `list`, `facet`, `classes`, `merge`, `migrate`, `stats`) run on the workflow engine, or as the compiled command (`UASM_COMPILED=1`); there is no standalone shell form of them for a host without the engine.
+- Its eight cards (`specs/run/wf/base/`: `ingest`, `show`, `list`, `set facet`, `classes`, `merge`, `migrate`, `stats`) run on the workflow engine, or as the compiled command (`UASM_COMPILED=1`); there is no standalone shell form of them for a host without the engine.
 
 ## The example
 

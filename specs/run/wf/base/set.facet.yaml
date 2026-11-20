@@ -1,9 +1,9 @@
-# AO workflow template — uasm/facet
+# AO workflow template — uasm/set facet
 #
-# One command, its subcommands: `set` writes values of one facet of an
-# asset — added when the asset lacks it, merged when it has it. Every write
-# is an event and names the family it is evidence from.
-name: facet
+# `set facet` writes values of one facet of an asset — added when the asset
+# lacks it, merged when it has it. Every write is an event and names the
+# family it is evidence from.
+name: set facet
 kind: atomic
 # It changes the register: what is held afterwards is not what was held before.
 group: record
@@ -17,7 +17,6 @@ parameters:
   JSON: {required: false}
   STORE: {required: false}
 variables:
-  SUBCOMMAND: 'set'           # set — the only subcommand
   WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
   ID: ''                      # the asset's id, or its first hex digits
@@ -30,14 +29,7 @@ variables:
   OUTPUT: 'json'              # json | text — how the command answers on stdout
 tasks:
 - name: facet
-  alternatives:
-  - name: set
-    when: 'vars.SUBCOMMAND == "set"'
-    command: >-
-      aoex uasm facet set --id "${ID}" --facet "${FACET}" --set "${SET}"
-      --json "${JSON}" --family "${FAMILY}" --confidence "${CONFIDENCE}"
-      --store "${STORE}" --output "${OUTPUT}"
-  - name: unknown
-    when: otherwise
-    command: >-
-      aoex uasm facet "${SUBCOMMAND}"
+  command: >-
+    aoex uasm set facet --id "${ID}" --facet "${FACET}" --set "${SET}"
+    --json "${JSON}" --family "${FAMILY}" --confidence "${CONFIDENCE}"
+    --store "${STORE}" --output "${OUTPUT}"

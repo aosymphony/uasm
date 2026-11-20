@@ -105,7 +105,7 @@ messages:
     text: "facet {facet} does not take these values: {reason} — nothing was written"
   1109:
     severity: E
-    text: "facet set needs values: --set key=value or --json with a JSON object"
+    text: "set facet needs values: --set key=value or --json with a JSON object"
   1110:
     severity: E
     text: "the migration source {path} cannot be read: {reason} — nothing was written"

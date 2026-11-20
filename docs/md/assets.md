@@ -16,9 +16,9 @@ kind: reference
 
 | what | what it is | created by | changed by | removed by | read by |
 |---|---|---|---|---|---|
-| asset | anything of value: a pump, a vehicle, a scanner, a server, a VM, a subscription | `ingest`, `migrate` | `ingest`, `facet set`, `merge`, `migrate` | `merge` (the absorbed asset) | `show`, `list`, `stats` |
-| identity | a key that names an asset: code, serial, FQDN, MAC … | with the asset | `facet set` (a serial), `merge` | never — a merged key resolves to the kept asset | `show --code`, `show --serial` |
-| facet | what the asset is made of | `facet set`, `migrate`, `ingest` | `facet set`, `merge`, `ingest` | never | `show`, `list --facet` |
+| asset | anything of value: a pump, a vehicle, a scanner, a server, a VM, a subscription | `ingest`, `migrate` | `ingest`, `set facet`, `merge`, `migrate` | `merge` (the absorbed asset) | `show`, `list`, `stats` |
+| identity | a key that names an asset: code, serial, FQDN, MAC … | with the asset | `set facet` (a serial), `merge` | never — a merged key resolves to the kept asset | `show --code`, `show --serial` |
+| facet | what the asset is made of | `set facet`, `migrate`, `ingest` | `set facet`, `merge`, `ingest` | never | `show`, `list --facet` |
 | class | what the asset is called | `ingest`, `migrate` | `merge` (when the kept asset has none) | never | `show`, `list --class`, `classes` |
 | gap | a facet the class expects and the asset lacks | computed | — | — | `show`, `list --gaps`, `stats` |
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |

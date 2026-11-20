@@ -22,7 +22,7 @@ The man pages are `cli/man/aoex-uasm-<verb>.1`.
 | `ingest` | record | yes | yes |
 | `show` | survey | no | no |
 | `list` | survey | no | no |
-| `facet set` | record | yes | yes |
+| `set facet` | record | yes | yes |
 | `classes` | survey | no | no |
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
@@ -63,10 +63,10 @@ aoex uasm list [--facet FACET] [--class CLASS] [--gaps true]
 - `--gaps true` keeps the assets that lack a facet their class expects.
 - Answers one row per asset: id, name, class, facets, gaps.
 
-## facet set
+## set facet
 
 ```
-aoex uasm facet set --id HEX --facet FACET [--set KEY=VALUE]… [--json OBJECT] [--family uasm] [--confidence 1.0]
+aoex uasm set facet --id HEX --facet FACET [--set KEY=VALUE]… [--json OBJECT] [--family uasm] [--confidence 1.0]
 ```
 
 - `--set` gives one value; repeat it; a dotted key reaches inside (`meters.hours=120`).

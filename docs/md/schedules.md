@@ -24,7 +24,7 @@ aoex uasm merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 
 ## Who runs a scheduled command
 
-- On an estate with accounts, a changing verb (`ingest`, `facet set`, `merge --dry-run false`, `migrate --real true`) needs the caller's session (`AO_SESSION`) and the `change` permission; without a session it is refused (`UASM9010E`).
+- On an estate with accounts, a changing verb (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) needs the caller's session (`AO_SESSION`) and the `change` permission; without a session it is refused (`UASM9010E`).
 - On an estate without accounts the caller is `AO_USER`, else `USER`.
 
 ## What is not scheduled
