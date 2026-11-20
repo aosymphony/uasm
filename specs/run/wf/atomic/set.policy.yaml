@@ -4,7 +4,7 @@
 # (and a workload engine's resource control) like every other command.
 name: set policy
 kind: atomic
-group: execute
+group: govern
 description: |-
   Set a parameter policy as its next version
 runner: shell

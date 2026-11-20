@@ -4,7 +4,7 @@
 # (and a workload engine's resource control) like every other command.
 name: get policy
 kind: atomic
-group: execute
+group: govern
 description: |-
   Show the stored policies, or one of them by name
 runner: shell
