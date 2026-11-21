@@ -26,17 +26,17 @@ authors      = ["AOmation GmbH <info@aomation.de>"]
 readme       = "README.md"
 
 [workspace.dependencies]
-command-spec           = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.83", features = ["clap-bridge"] }
-msgh-lib               = { git = "https://github.com/aosymphony/msgh.git", tag = "v1.0.83" }
-user-lib               = { git = "https://github.com/aosymphony/user.git", tag = "v1.0.83" }
-fndn-asset-entity      = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.83" }
-fndn-kv-stor-prs       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.83" }
-fndn-kv-embedded       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.83" }
-ifas-lib-asset         = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.83" }
-ifas-lib-stor-prs      = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.83" }
-ifas-lib-graph-stor-prs = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.83" }
-ifsv-lib-configuration = { git = "https://github.com/bs2910/ifsv.git", tag = "v1.0.83" }
-ifsv-lib-stor-prs      = { git = "https://github.com/bs2910/ifsv.git", tag = "v1.0.83" }
+command-spec           = { git = "https://github.com/aosymphony/clap.git", tag = "v1.0.84", features = ["clap-bridge"] }
+msgh-lib               = { git = "https://github.com/aosymphony/msgh.git", tag = "v1.0.84" }
+user-lib               = { git = "https://github.com/aosymphony/user.git", tag = "v1.0.84" }
+fndn-asset-entity      = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.84" }
+fndn-kv-stor-prs       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.84" }
+fndn-kv-embedded       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.0.84" }
+ifas-lib-asset         = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.84" }
+ifas-lib-stor-prs      = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.84" }
+ifas-lib-graph-stor-prs = { git = "https://github.com/aosymphony/ifas.git", tag = "v1.0.84" }
+ifsv-lib-configuration = { git = "https://github.com/bs2910/ifsv.git", tag = "v1.0.84" }
+ifsv-lib-stor-prs      = { git = "https://github.com/bs2910/ifsv.git", tag = "v1.0.84" }
 anyhow = "1"
 async-trait = "0.1"
 bytes = "1"
