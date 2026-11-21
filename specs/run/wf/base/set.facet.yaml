@@ -22,7 +22,7 @@ variables:
   ID: ''                      # the asset's id, or its first hex digits
   FACET: ''                   # physical | compute | software | connectivity | data | autonomy
   SET: ''                     # one value, key=value; a dotted key reaches inside (meters.hours=120)
-  JSON: ''                    # the values as one JSON object in the facet's own shape
+  JSON: ''                    # the values as one JSON object in the facet's own shape; empty = only --set's values
   FAMILY: 'uasm'              # the family the write is evidence from
   CONFIDENCE: '1.0'           # how sure the evidence is, 0.0–1.0
   STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
