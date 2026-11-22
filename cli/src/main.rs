@@ -766,6 +766,8 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 }
 
 fn main() -> anyhow::Result<()> {
+    // the release this binary was built from: `--version`, `info`, the GUI
+    command_spec::release_main!();
     // The bare workflow verbs go through the shared family router: a verb
     // with a card runs as its workflow (the engine, the GUI's command
     // window), `--yaml` prints the resolved workflow instead. `false` =
