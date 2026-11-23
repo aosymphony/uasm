@@ -1,0 +1,48 @@
+# AO example workflow — the example IS this file.
+# Run it with: scripts/aoex.sh uasm example classes
+#
+# `aoex uasm classes`: the built-in class catalogue — each class with the
+# facets it expects (a pump only `physical`; a CT scanner also compute,
+# software, connectivity, data and autonomy). JSON by default, one readable
+# line per class with `--output text`. Nothing is read but the catalogue the
+# binary carries; no store is opened.
+
+name: classes
+kind: atomic
+group: execute
+card: classes
+description: |-
+  The built-in class catalogue: 14 classes as JSON, the facets of a pump and a CT scanner, the same as text lines.
+runner: shell
+variables:
+  WORK: ''                # the run's scratch (bound by the sandbox)
+sandbox:
+  env:
+    WORK: $CASE_TMP/work
+    AO_HOME: $CASE_TMP/appl
+    AO_DATA: $CASE_TMP/data
+    HOME: $CASE_TMP/user
+    AO_SESSION_FILE: $CASE_TMP/no-session
+    AO_USERS_FILE: $CASE_TMP/no-accounts.toml
+    AO_ROLES_FILE: $CASE_TMP/no-roles.yaml
+tier: single
+tasks:
+- name: a-scratch-estate
+  # the run's own AO_HOME/AO_DATA; python3 reads the JSON answer (missing: SKIP)
+  command: >-
+    set -e; mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}";
+    command -v python3 >/dev/null || { echo "python3 not found — SKIP"; exit 77; }
+- name: the-catalogue
+  depends_on: [a-scratch-estate]
+  # every class with its code, title and the facets it expects
+  command: >-
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm classes > "${WORK}/classes.json";
+    python3 -c 'import json,sys; c={x["code"]: x["expects"] for x in json.load(open(sys.argv[1]))}; print(len(c), "classes:", " ".join(c));
+    assert len(c) >= 14, c; assert c["pump"]==["physical"], c["pump"];
+    assert {"compute","software","connectivity","data","autonomy"} <= set(c["ct-scanner"]), c["ct-scanner"]' "${WORK}/classes.json"
+- name: as-text
+  depends_on: [the-catalogue]
+  # one line per class: code, title, the facets
+  command: >-
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm classes --output text | tee "${WORK}/classes.txt";
+    grep -Eq '^pump +Pump +physical$' "${WORK}/classes.txt"; test "$(wc -l < "${WORK}/classes.txt")" -ge 14
