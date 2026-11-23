@@ -285,7 +285,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "cfgs-lib"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/cfgs.git?tag=v1.0.93#50ba82aa960456cb68dad23a8f71843ed2467b0d"
+source = "git+https://github.com/aosymphony/cfgs.git?tag=v1.0.94#ad5683f5e08ae1b024cc983426c05a91e500212d"
 dependencies = [
  "serde",
  "serde_json",
@@ -376,7 +376,7 @@ checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 [[package]]
 name = "command-spec"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.93#8848b2afb25c04aa0ea0fe3ecb2946f6dab23f03"
+source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.94#9a1448be4c83dfce02e69efb7c5eb40335cfa057"
 dependencies = [
  "anyhow",
  "axum",
@@ -538,7 +538,7 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 [[package]]
 name = "fndn-asset-entity"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/fndn.git?tag=v1.0.93#d4e32975490b95c191946bfb7707f2067919a3c3"
+source = "git+https://github.com/aosymphony/fndn.git?tag=v1.0.94#d4e32975490b95c191946bfb7707f2067919a3c3"
 dependencies = [
  "blake3",
  "chrono",
@@ -551,7 +551,7 @@ dependencies = [
 [[package]]
 name = "fndn-kv-embedded"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/fndn.git?tag=v1.0.93#d4e32975490b95c191946bfb7707f2067919a3c3"
+source = "git+https://github.com/aosymphony/fndn.git?tag=v1.0.94#d4e32975490b95c191946bfb7707f2067919a3c3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -564,7 +564,7 @@ dependencies = [
 [[package]]
 name = "fndn-kv-stor-prs"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/fndn.git?tag=v1.0.93#d4e32975490b95c191946bfb7707f2067919a3c3"
+source = "git+https://github.com/aosymphony/fndn.git?tag=v1.0.94#d4e32975490b95c191946bfb7707f2067919a3c3"
 dependencies = [
  "async-trait",
  "bytes",
@@ -937,7 +937,7 @@ dependencies = [
 [[package]]
 name = "ifas-lib-asset"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/ifas.git?tag=v1.0.93#866cf486634cff18a3dfb742c0c397fa6efb4c91"
+source = "git+https://github.com/aosymphony/ifas.git?tag=v1.0.94#11f1d130bae94f5723143a993d1c4cd4649b6010"
 dependencies = [
  "fndn-asset-entity",
  "serde",
@@ -946,7 +946,7 @@ dependencies = [
 [[package]]
 name = "ifas-lib-graph-stor-prs"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/ifas.git?tag=v1.0.93#866cf486634cff18a3dfb742c0c397fa6efb4c91"
+source = "git+https://github.com/aosymphony/ifas.git?tag=v1.0.94#11f1d130bae94f5723143a993d1c4cd4649b6010"
 dependencies = [
  "fndn-kv-stor-prs",
  "thiserror",
@@ -955,7 +955,7 @@ dependencies = [
 [[package]]
 name = "ifas-lib-stor-prs"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/ifas.git?tag=v1.0.93#866cf486634cff18a3dfb742c0c397fa6efb4c91"
+source = "git+https://github.com/aosymphony/ifas.git?tag=v1.0.94#11f1d130bae94f5723143a993d1c4cd4649b6010"
 dependencies = [
  "fndn-asset-entity",
  "fndn-kv-stor-prs",
@@ -968,7 +968,7 @@ dependencies = [
 [[package]]
 name = "ifsv-lib-configuration"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ifsv.git?tag=v1.0.93#01d6dae3d4dc49560ff0366576a167801a2a86c7"
+source = "git+https://github.com/bs2910/ifsv.git?tag=v1.0.94#696d76d0a6345b4bec8e40c90f42c5ea065a88c3"
 dependencies = [
  "fndn-asset-entity",
  "serde",
@@ -977,7 +977,7 @@ dependencies = [
 [[package]]
 name = "ifsv-lib-stor-prs"
 version = "1.0.0"
-source = "git+https://github.com/bs2910/ifsv.git?tag=v1.0.93#01d6dae3d4dc49560ff0366576a167801a2a86c7"
+source = "git+https://github.com/bs2910/ifsv.git?tag=v1.0.94#696d76d0a6345b4bec8e40c90f42c5ea065a88c3"
 dependencies = [
  "fndn-asset-entity",
  "fndn-kv-stor-prs",
@@ -1149,7 +1149,7 @@ dependencies = [
 [[package]]
 name = "msgh-lib"
 version = "0.1.0"
-source = "git+https://github.com/aosymphony/msgh.git?tag=v1.0.93#2ce4bc344af16403e217fd929edfa0feddbe60dc"
+source = "git+https://github.com/aosymphony/msgh.git?tag=v1.0.94#2ce4bc344af16403e217fd929edfa0feddbe60dc"
 dependencies = [
  "chrono",
  "serde",
@@ -1324,7 +1324,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 [[package]]
 name = "policy-lib"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.93#8848b2afb25c04aa0ea0fe3ecb2946f6dab23f03"
+source = "git+https://github.com/aosymphony/clap.git?tag=v1.0.94#9a1448be4c83dfce02e69efb7c5eb40335cfa057"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1372,7 +1372,7 @@ dependencies = [
 [[package]]
 name = "prvd-manifest"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/prvd.git?tag=v1.0.93#cd12068b6c2c4928634dd61b42a9f46a0b9a4a64"
+source = "git+https://github.com/aosymphony/prvd.git?tag=v1.0.94#a043e0abfc5e6631ee57bbba2245ac43fa8edafa"
 dependencies = [
  "serde",
  "serde_json",
@@ -2181,7 +2181,7 @@ dependencies = [
 [[package]]
 name = "user-lib"
 version = "0.1.0"
-source = "git+https://github.com/aosymphony/user.git?tag=v1.0.93#ec2ed143856e92ae499815e140b3f9222b240d81"
+source = "git+https://github.com/aosymphony/user.git?tag=v1.0.94#51a02755d675c1f8049d4426f275e89da09d7a26"
 dependencies = [
  "command-spec",
  "data-encoding",
@@ -2450,7 +2450,7 @@ dependencies = [
 [[package]]
 name = "workflow-spec"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/wfsp.git?tag=v1.0.93#1a28c44631f955bcd147c216a64426b100282933"
+source = "git+https://github.com/aosymphony/wfsp.git?tag=v1.0.94#03222fb333ffc9f92ab97ebe6e31665f41810f98"
 dependencies = [
  "indexmap",
  "regex",
@@ -2462,7 +2462,7 @@ dependencies = [
 [[package]]
 name = "workload-spec"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.93#034d8dc091ec7df6973d28425ff19966e5c40f67"
+source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.94#034d8dc091ec7df6973d28425ff19966e5c40f67"
 dependencies = [
  "serde",
 ]
@@ -2470,7 +2470,7 @@ dependencies = [
 [[package]]
 name = "workload-worklist"
 version = "1.0.0"
-source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.93#034d8dc091ec7df6973d28425ff19966e5c40f67"
+source = "git+https://github.com/aosymphony/wlsp.git?tag=v1.0.94#034d8dc091ec7df6973d28425ff19966e5c40f67"
 dependencies = [
  "serde",
  "serde_json",
