@@ -14,6 +14,14 @@ commands:
       The built-in class catalogue: each class and the facets it
       expects
     parameters:
+      store:
+        help: |-
+          The store — one redb file. Empty = `$AO_UASM_STORE`,
+          else the family's store under the data root
+          (`$AO_DATA/uasm/uasm.redb`)
+        type: path
+        value: STORE
+        global: true
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -24,14 +32,6 @@ commands:
         possible_values:
         - json
         - text
-        global: true
-      store:
-        help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
-        type: path
-        value: STORE
         global: true
   get:
     about: Show the stored parameter policies (`get policy`)
@@ -49,6 +49,14 @@ commands:
         compiled: true
         router: true
         parameters:
+          name:
+            help: |-
+              One policy: `name`, or `name@version` for a kept version
+              (none = every stored policy; without --command every
+              command's of that name — `--name default` shows every
+              command's default policy, each named like its command)
+            type: string
+            value: NAME
           command:
             help: |-
               One command's policies (a policy is keyed by command and
@@ -64,14 +72,6 @@ commands:
             possible_values:
             - 'true'
             - 'false'
-          name:
-            help: |-
-              One policy: `name`, or `name@version` for a kept version
-              (none = every stored policy; without --command every
-              command's of that name — `--name default` shows every
-              command's default policy, each named like its command)
-            type: string
-            value: NAME
   ingest:
     about: Ingest discovery output into the register
     about_long: |-
@@ -98,6 +98,14 @@ commands:
         value: FILES
         required: true
         repeatable: true
+      store:
+        help: |-
+          The store — one redb file. Empty = `$AO_UASM_STORE`,
+          else the family's store under the data root
+          (`$AO_DATA/uasm/uasm.redb`)
+        type: path
+        value: STORE
+        global: true
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -109,30 +117,22 @@ commands:
         - json
         - text
         global: true
-      store:
-        help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
-        type: path
-        value: STORE
-        global: true
   list:
     about: |-
       The register, or the part of it with a facet, of a class, or
       with gaps
     parameters:
-      class:
-        help: |-
-          Only assets of this class; empty = every class
-        type: string
-        value: CLASS
-        default: ''
       facet:
         help: |-
           Only assets with this facet; empty = every asset
         type: string
         value: FACET
+        default: ''
+      class:
+        help: |-
+          Only assets of this class; empty = every class
+        type: string
+        value: CLASS
         default: ''
       gaps:
         help: |-
@@ -144,6 +144,14 @@ commands:
         possible_values:
         - 'true'
         - 'false'
+      store:
+        help: |-
+          The store — one redb file. Empty = `$AO_UASM_STORE`,
+          else the family's store under the data root
+          (`$AO_DATA/uasm/uasm.redb`)
+        type: path
+        value: STORE
+        global: true
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -154,14 +162,6 @@ commands:
         possible_values:
         - json
         - text
-        global: true
-      store:
-        help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
-        type: path
-        value: STORE
         global: true
   merge:
     about: Unite the assets that share a serial number
@@ -183,6 +183,14 @@ commands:
         possible_values:
         - 'true'
         - 'false'
+      store:
+        help: |-
+          The store — one redb file. Empty = `$AO_UASM_STORE`,
+          else the family's store under the data root
+          (`$AO_DATA/uasm/uasm.redb`)
+        type: path
+        value: STORE
+        global: true
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -193,14 +201,6 @@ commands:
         possible_values:
         - json
         - text
-        global: true
-      store:
-        help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
-        type: path
-        value: STORE
         global: true
   migrate:
     about: Take in the register of pasm or the store of icas
@@ -222,6 +222,31 @@ commands:
         possible_values:
         - pasm
         - icas
+      source:
+        help: |-
+          The source: pasm's `assets.json`, or icas's `icas.redb`;
+          it is only read
+        type: path
+        value: SOURCE
+        required: true
+      real:
+        help: |-
+          `true` = write; `false` (default) = a dry run that
+          reports and changes nothing
+        type: enum
+        value: REAL
+        default: 'false'
+        possible_values:
+        - 'true'
+        - 'false'
+      store:
+        help: |-
+          The store — one redb file. Empty = `$AO_UASM_STORE`,
+          else the family's store under the data root
+          (`$AO_DATA/uasm/uasm.redb`)
+        type: path
+        value: STORE
+        global: true
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -233,31 +258,6 @@ commands:
         - json
         - text
         global: true
-      real:
-        help: |-
-          `true` = write; `false` (default) = a dry run that
-          reports and changes nothing
-        type: enum
-        value: REAL
-        default: 'false'
-        possible_values:
-        - 'true'
-        - 'false'
-      source:
-        help: |-
-          The source: pasm's `assets.json`, or icas's `icas.redb`;
-          it is only read
-        type: path
-        value: SOURCE
-        required: true
-      store:
-        help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
-        type: path
-        value: STORE
-        global: true
   set:
     about: 'Set: facet (write what an asset is made of)'
     compiled: true
@@ -268,12 +268,12 @@ commands:
           lacks it, merged when it has it; every write is an event and
           names who wrote it
         parameters:
-          confidence:
+          id:
             help: |-
-              How sure the evidence is, 0.0–1.0
-            type: float
-            value: CONFIDENCE
-            default: '1'
+              The asset's id, or the first hex digits of it
+            type: string
+            value: ID
+            required: true
           facet:
             help: |-
               The facet: physical, compute, software, connectivity,
@@ -281,24 +281,40 @@ commands:
             type: string
             value: FACET
             required: true
-          family:
+          set:
             help: |-
-              The family the write is evidence from
+              A value, `key=value`; repeat it; a dotted key reaches
+              inside (`meters.hours=120`); a value that reads as JSON
+              is taken as JSON
             type: string
-            value: FAMILY
-            default: uasm
-          id:
-            help: |-
-              The asset's id, or the first hex digits of it
-            type: string
-            value: ID
-            required: true
+            value: SET
+            repeatable: true
           json:
             help: |-
               The values as one JSON object in the facet's own shape
             type: string
             value: JSON
             default: ''
+          family:
+            help: |-
+              The family the write is evidence from
+            type: string
+            value: FAMILY
+            default: uasm
+          confidence:
+            help: |-
+              How sure the evidence is, 0.0–1.0
+            type: float
+            value: CONFIDENCE
+            default: '1'
+          store:
+            help: |-
+              The store — one redb file. Empty = `$AO_UASM_STORE`,
+              else the family's store under the data root
+              (`$AO_DATA/uasm/uasm.redb`)
+            type: path
+            value: STORE
+            global: true
           output:
             help: |-
               How the verb answers on stdout: `json` (default) or
@@ -309,22 +325,6 @@ commands:
             possible_values:
             - json
             - text
-            global: true
-          set:
-            help: |-
-              A value, `key=value`; repeat it; a dotted key reaches
-              inside (`meters.hours=120`); a value that reads as JSON
-              is taken as JSON
-            type: string
-            value: SET
-            repeatable: true
-          store:
-            help: |-
-              The store — one redb file. Empty = `$AO_UASM_STORE`,
-              else the family's store under the data root
-              (`$AO_DATA/uasm/uasm.redb`)
-            type: path
-            value: STORE
             global: true
       policy:
         about: Set a parameter policy as its next version
@@ -346,24 +346,6 @@ commands:
             type: string
             value: COMMAND
             required: true
-          description:
-            help: |-
-              What the policy is for — kept with it, shown by `get
-              policy`
-            type: string
-            value: DESCRIPTION
-          dry-run:
-            help: |-
-              true = a DRY RUN: the policy checked as a set checks it,
-              the version it would write and every parameter it would
-              change reported — nothing written (`--dry-run`,
-              `--dry-run true|false`)
-            type: enum
-            value: DRY_RUN
-            default: 'false'
-            possible_values:
-            - 'true'
-            - 'false'
           name:
             help: |-
               The policy's name (the next version is written; a set
@@ -376,100 +358,107 @@ commands:
             type: string
             value: NAME
             required: true
+          dry-run:
+            help: |-
+              true = a DRY RUN: the policy checked as a set checks it,
+              the version it would write and every parameter it would
+              change reported — nothing written (`--dry-run`,
+              `--dry-run true|false`)
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          description:
+            help: |-
+              What the policy is for — kept with it, shown by `get
+              policy`
+            type: string
+            value: DESCRIPTION
         by_command:
           classes:
             about: |-
               The built-in class catalogue: each class and the facets it
               expects
             parameters:
-            - output
             - store
+            - output
           ingest:
             about: Ingest discovery output into the register
             parameters:
             - family
             - files
-            - output
             - store
+            - output
           list:
             about: |-
               The register, or the part of it with a facet, of a class, or
               with gaps
             parameters:
-            - class
             - facet
+            - class
             - gaps
-            - output
             - store
+            - output
           merge:
             about: Unite the assets that share a serial number
             parameters:
-            - output
             - store
+            - output
           migrate:
             about: Take in the register of pasm or the store of icas
             parameters:
             - from
-            - output
             - real
             - store
+            - output
           set facet:
             about: |-
               Set values of one facet of an asset — added when the asset
               lacks it, merged when it has it; every write is an event and
               names who wrote it
             parameters:
-            - confidence
-            - facet
-            - family
             - id
-            - json
-            - output
+            - facet
             - set
+            - json
+            - family
+            - confidence
             - store
+            - output
           show:
             about: |-
               One asset, whole: its class, its facets, its gaps and its
               history
             parameters:
-            - code
             - id
-            - output
+            - code
             - serial
             - store
+            - output
           stats:
             about: |-
               What the store holds: assets, relationships, aliases, events,
               gaps
             parameters:
-            - output
             - store
+            - output
   show:
     about: |-
       One asset, whole: its class, its facets, its gaps and its
       history
     parameters:
-      code:
-        help: |-
-          A register code: `namespace:code` (`pasm:PMP-01`)
-        type: string
-        value: CODE
       id:
         help: |-
           The asset's id, or the first hex digits of it
         type: string
         value: ID
-      output:
+      code:
         help: |-
-          How the verb answers on stdout: `json` (default) or
-          `text` (one readable line per row)
-        type: enum
-        value: OUTPUT
-        default: json
-        possible_values:
-        - json
-        - text
-        global: true
+          A register code: `namespace:code` (`pasm:PMP-01`)
+        type: string
+        value: CODE
       serial:
         help: |-
           A serial: `manufacturer:serial` (`siemens:CT-4711`)
@@ -483,15 +472,6 @@ commands:
         type: path
         value: STORE
         global: true
-    required_one_of:
-    - - id
-      - code
-      - serial
-  stats:
-    about: |-
-      What the store holds: assets, relationships, aliases, events,
-      gaps
-    parameters:
       output:
         help: |-
           How the verb answers on stdout: `json` (default) or
@@ -503,6 +483,15 @@ commands:
         - json
         - text
         global: true
+    required_one_of:
+    - - id
+      - code
+      - serial
+  stats:
+    about: |-
+      What the store holds: assets, relationships, aliases, events,
+      gaps
+    parameters:
       store:
         help: |-
           The store — one redb file. Empty = `$AO_UASM_STORE`,
@@ -510,4 +499,15 @@ commands:
           (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
+        global: true
+      output:
+        help: |-
+          How the verb answers on stdout: `json` (default) or
+          `text` (one readable line per row)
+        type: enum
+        value: OUTPUT
+        default: json
+        possible_values:
+        - json
+        - text
         global: true
