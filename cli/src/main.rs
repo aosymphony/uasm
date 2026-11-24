@@ -855,6 +855,93 @@ mod tests {
         assert_eq!(v, json!({ "kinds": ["images"], "classification": "health" }));
     }
 
+    /// A store holding the three fixture assets and their relationship.
+    fn fixture_store() -> UasmStore {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/test/cli/fixtures");
+        let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
+        let assets: Vec<Asset> =
+            ["web-01.json", "db-01.json", "ct-console.json"].iter().map(|f| serde_json::from_str(&read(f)).unwrap()).collect();
+        let rel: Relationship = serde_json::from_str(&read("rel-db-on-web.json")).unwrap();
+        let s = UasmStore::in_memory().unwrap();
+        s.set_family("disc");
+        s.ingest(assets, vec![rel]).unwrap();
+        s
+    }
+
+    // tests: list
+    #[test]
+    fn list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps() {
+        let Cmd::List(a) = Cli::try_parse_from(["aoex-uasm", "list"]).unwrap().cmd else { panic!("not list") };
+        assert_eq!((a.facet.as_str(), a.class.as_str(), a.gaps, a.common.output.as_str()), ("", "", false, "json"));
+        let Cmd::List(a) =
+            Cli::try_parse_from(["aoex-uasm", "list", "--facet", "compute", "--gaps", "--output", "text"]).unwrap().cmd
+        else {
+            panic!("not list")
+        };
+        assert_eq!((a.facet.as_str(), a.gaps, a.common.output.as_str()), ("compute", true, "text"));
+        assert!(Cli::try_parse_from(["aoex-uasm", "list", "--output", "xml"]).is_err());
+        let s = fixture_store();
+        let assets = s.all_assets().unwrap();
+        assert_eq!(assets.len(), 3);
+        for x in &assets {
+            let r = row(x);
+            assert_eq!(r["id"], json!(x.id.to_hex()));
+            assert_eq!(r["class"], json!(x.class_code()));
+            assert!(r["facets"].is_array());
+            let t = text_row(x);
+            assert!(t.starts_with(&x.id.to_hex()[..12]) && t.contains(&x.name), "{t}");
+            // the text row says `gaps` exactly when the class expects a facet the asset lacks
+            assert_eq!(t.contains("  gaps "), gaps_of(x).is_some_and(|g| !g.is_empty()), "{t}");
+        }
+    }
+
+    // tests: show
+    #[test]
+    fn show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix() {
+        assert!(Cli::try_parse_from(["aoex-uasm", "show"]).is_err(), "a key is a must");
+        assert!(Cli::try_parse_from(["aoex-uasm", "show", "--id", "ab", "--code", "pasm:X"]).is_err(), "one key only");
+        let Cmd::Show(a) = Cli::try_parse_from(["aoex-uasm", "show", "--serial", "siemens:CT-4711"]).unwrap().cmd else {
+            panic!("not show")
+        };
+        assert_eq!(pair(a.pick.serial.as_deref().unwrap(), "manufacturer:serial"), ("siemens", "CT-4711"));
+        let s = fixture_store();
+        let first = s.all_assets().unwrap().remove(0);
+        let found = by_id(&s, &first.id.to_hex()[..12]);
+        assert_eq!(found.id, first.id);
+        // an ingested asset's history starts with the event of its creation
+        assert!(!s.history(&first.id).unwrap().is_empty());
+    }
+
+    // tests: classes
+    #[test]
+    fn classes_lists_the_builtin_catalogue_with_unique_codes() {
+        assert!(Cli::try_parse_from(["aoex-uasm", "classes", "--output", "text"]).is_ok());
+        let all = builtin_classes();
+        assert!(!all.is_empty());
+        let mut codes: Vec<&str> = all.iter().map(|c| c.code.as_str()).collect();
+        codes.sort_unstable();
+        let n = codes.len();
+        codes.dedup();
+        assert_eq!(codes.len(), n, "a class code is listed once");
+        for c in &all {
+            assert!(!c.title.trim().is_empty(), "{} has no title", c.code);
+            assert_eq!(uasm_stor::facets::class_of(&c.code).map(|k| k.code), Some(c.code.clone()));
+        }
+    }
+
+    // tests: stats
+    #[test]
+    fn stats_counts_what_the_store_holds() {
+        assert!(Cli::try_parse_from(["aoex-uasm", "stats", "--store", ""]).is_ok(), "an empty store names the default");
+        let empty = UasmStore::in_memory().unwrap();
+        assert_eq!((empty.stats().unwrap().asset_count, empty.event_count().unwrap()), (0, 0));
+        let s = fixture_store();
+        let st = s.stats().unwrap();
+        assert_eq!((st.asset_count, st.relationship_count), (3, 1));
+        assert!(s.event_count().unwrap() >= 3, "every ingested asset is an event");
+        assert!(s.gaps().unwrap().len() <= 3);
+    }
+
     #[test]
     fn the_message_catalog_parses_and_carries_every_number_the_code_emits() {
         let cat = msgh_lib::Catalog::from_yaml(MSG_CATALOG).expect("the catalog parses");
