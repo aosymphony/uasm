@@ -291,7 +291,9 @@ commands:
             repeatable: true
           json:
             help: |-
-              The values as one JSON object in the facet's own shape
+              The values as one JSON object in the facet's own shape,
+              merged with the `--set` values (a `--set` value wins);
+              empty = the `--set` values alone
             type: string
             value: JSON
             default: ''

@@ -317,7 +317,9 @@ struct FacetSetArgs {
     /// (`meters.hours=120`); a value that reads as JSON is taken as JSON
     #[arg(long = "set", value_name = "SET")]
     set: Vec<String>,
-    /// The values as one JSON object in the facet's own shape
+    /// The values as one JSON object in the facet's own shape, merged
+    /// with the `--set` values (a `--set` value wins); empty = the `--set`
+    /// values alone
     #[arg(long, value_name = "JSON", default_value = "")]
     json: String,
     /// The family the write is evidence from
@@ -856,6 +858,28 @@ mod tests {
         }
         for f in ["rel-db-on-web.json", "rel-ghost.json"] {
             let _: Relationship = serde_json::from_str(&std::fs::read_to_string(dir.join(f)).unwrap()).unwrap();
+        }
+    }
+
+    /// EVERY NON-MUST RUNS WITH ITS DEFAULT, AND THE HELP SAYS WHAT THE
+    /// DEFAULT DOES: `set facet --json` defaults to empty — its help says
+    /// what empty means (gate check-defaults reads the same words), and the
+    /// spec and the man page carry them.
+    #[test]
+    fn set_facet_json_says_what_empty_means() {
+        let cmd = Cli::command();
+        let facet = cmd.find_subcommand("set").and_then(|s| s.find_subcommand("facet")).expect("set facet");
+        let json = facet.get_arguments().find(|a| a.get_long() == Some("json")).expect("--json");
+        assert!(!json.is_required_set(), "--json is no must");
+        assert_eq!(json.get_default_values(), [""], "its default is empty");
+        let help = json.get_long_help().or(json.get_help()).expect("help").to_string();
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(help.contains("empty = the `--set` values alone"), "{help}");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        for rel in ["specs/run/cli/cli.yaml", "specs/run/wf/atomic/set.facet.yaml", "cli/man/aoex-uasm-set-facet.1"] {
+            let text = std::fs::read_to_string(root.join(rel)).unwrap().replace('\\', "");
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(text.contains("empty = the `--set`") || text.contains("empty = the --set"), "{rel} does not say what an empty --json does");
         }
     }
 
