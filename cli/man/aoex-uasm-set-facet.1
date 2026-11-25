@@ -19,7 +19,7 @@ The facet: physical, compute, software, connectivity, data, autonomy
 A value, `key=value`; repeat it; a dotted key reaches inside (`meters.hours=120`); a value that reads as JSON is taken as JSON
 .TP
 \fB\-\-json\fR \fI<JSON>\fR [default: ]
-The values as one JSON object in the facet\*(Aqs own shape
+The values as one JSON object in the facet\*(Aqs own shape, merged with the `\-\-set` values (a `\-\-set` value wins); empty = the `\-\-set` values alone
 .TP
 \fB\-\-family\fR \fI<FAMILY>\fR [default: uasm]
 The family the write is evidence from

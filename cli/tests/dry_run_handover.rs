@@ -22,8 +22,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 /// The stand-in `aoex`: `aoex uasm …` is the binary under test; `aoex wfen
-/// --file F workflow run` logs the hand-over (the latch it came with, its
-/// step) and runs the step as the engine's step.
+/// --file F workflow run` logs the hand-over (the latch it came with, the
+/// workflow's name, its step) and runs the step as the engine's step.
 const AOEX: &str = r#"#!/bin/sh
 fam=$1; shift
 case "$fam" in
@@ -36,7 +36,8 @@ case "$fam" in
     done
     cmd=$(sed -n 's/^  command: "\(.*\)"$/\1/p' "$f" | sed 's/\\"/"/g; s/\\\\/\\/g')
     if [ -z "$cmd" ]; then echo "stand-in engine: no step in $f" >&2; exit 98; fi
-    printf 'latch=%s step=%s\n' "${AO_DRY_RUN:-0}" "$cmd" >> "$HANDOVER_LOG"
+    name=$(sed -n 's/^name: //p' "$f")
+    printf 'latch=%s name=%s step=%s\n' "${AO_DRY_RUN:-0}" "$name" "$cmd" >> "$HANDOVER_LOG"
     AO_WF_STEP=1 sh -c "$cmd"
     ;;
   *) echo "stand-in aoex: no family $fam" >&2; exit 97 ;;
@@ -199,6 +200,8 @@ fn a_typed_dry_run_hands_the_engine_nothing_it_could_run() {
             // … latched, or as the command's own dry run
             let h = &handed[0];
             assert!(h.contains(&format!("aoex uasm {}", c.name)), "{what}: {h}");
+            // THE RUN IS NAMED AFTER THE COMMAND: `uasm-set-facet`, not `uasm-set`
+            assert!(h.contains(&format!(" name=uasm-{} step=", c.name.replace(' ', "-"))), "{what}: the hand-over's workflow is not named after the command — {h}");
             if c.own_dry_run {
                 assert!(h.contains("--dry-run true") && !h.contains("--dry-run false"), "{what}: the handed call is not its dry run — {h}");
             } else {
