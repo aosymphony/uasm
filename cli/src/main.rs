@@ -765,9 +765,16 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
     println!("wrote {}", a.out.display());
 }
 
+/// THE READS whose verb is no read (the dry-run registry's `class: read`
+/// records of uasm, ao-ao specs/catalogs/dry-run.yaml): under the dry
+/// run's latch they run — never reported as not run.
+const READS: &[&str] = &["classes"];
+
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
     command_spec::release_main!();
+    // the reads whose verb is no read run under the dry run's latch (READS)
+    command_spec::dry_run::declare_reads(READS);
     // The bare workflow verbs go through the shared family router: a verb
     // with a card runs as its workflow (the engine, the GUI's command
     // window), `--yaml` prints the resolved workflow instead. `false` =
