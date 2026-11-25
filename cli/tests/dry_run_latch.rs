@@ -1,7 +1,7 @@
 //! UNDER THE DRY RUN'S LATCH (`AO_DRY_RUN=1`, ao-clap `command_spec::dry_run`)
 //! `aoex uasm` runs its reads whose verb is no read (the binary's declared
 //! READS, the dry-run registry's `class: read` records of uasm) and never
-//! runs a change for real: `ingest` (no dry run of its own) is reported and not run — even told `--dry-run false`. The
+//! runs a change for real: `ingest` and `set facet` (no dry run of their own) are reported and not run — even told `--dry-run false`. The
 //! call as the engine's step runs it (`AO_WF_STEP`: the leaf parses it); a
 //! scratch AO_DATA, never the live estate.
 
@@ -16,6 +16,7 @@ const READS: &[(&[&str], &str)] = &[
 /// Changes, each with what its dry run says.
 const CHANGES: &[(&[&str], &str)] = &[
     (&["ingest", "--files", "/nonexistent"], "it was not run"),
+    (&["set", "facet", "--id", "abc", "--facet", "data", "--set", "classification=health"], "it was not run"),
 ];
 
 fn scratch() -> PathBuf {

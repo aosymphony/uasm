@@ -72,7 +72,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `migrate` | unit | `uasm-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
 | `migrate` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
-| `set facet` | unit | `aoex-uasm` `the_set_facet_card_runs_the_compiled_command` | test | the set facet card runs the compiled command |
+| `set facet` | unit | `aoex-uasm` `the_set_facet_card_is_the_generated_atomic_card` | test | the set facet card is the generated atomic card |
 | `set facet` | unit | `uasm-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
 | `set policy` | — | — | — | excluded by the test plan |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |

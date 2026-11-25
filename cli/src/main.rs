@@ -822,22 +822,27 @@ mod tests {
 
     #[test]
     fn every_verb_carries_a_card() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf/base");
-        // a verb's card, or the cards of its objects (`set.facet.yaml`)
+        let wf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf");
+        // a verb's card (base/), or the generated atomic cards of its objects (atomic/set.facet.yaml)
         for v in UASM_VERBS {
-            let own = dir.join(format!("{v}.yaml")).is_file();
-            let objects = std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(&format!("{v}.")));
-            assert!(own || objects, "verb {v} has no card in {}", dir.display());
+            let own = wf.join("base").join(format!("{v}.yaml")).is_file();
+            let objects = std::fs::read_dir(wf.join("atomic")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(&format!("{v}.")));
+            assert!(own || objects, "verb {v} has no card in {}", wf.display());
         }
     }
 
+    /// `set facet` is ONE compiled command: its card is the generated atomic
+    /// one. A card of its own in base/ made it a composed command whose one
+    /// step is the same call — the engine nested it without end (`aoex uasm
+    /// set facet` typed at a shell never returned).
     #[test]
-    fn the_set_facet_card_runs_the_compiled_command() {
-        let card = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf/base/set.facet.yaml"),
-        )
-        .expect("the set facet card");
-        assert!(card.contains("name: set facet") && card.contains("aoex uasm set facet "), "{card}");
+    fn the_set_facet_card_is_the_generated_atomic_card() {
+        let wf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf");
+        assert!(!wf.join("base/set.facet.yaml").exists(), "a set facet card in base/ makes the command call itself");
+        let card = std::fs::read_to_string(wf.join("atomic/set.facet.yaml")).expect("the set facet card");
+        assert!(card.contains("name: set facet") && card.contains("kind: atomic") && card.contains("aoex uasm set facet "), "{card}");
+        let facts = router().facts(&["set".to_string(), "facet".to_string()]);
+        assert!(facts.contains("kind: compiled") && facts.contains("composable: false"), "{facts}");
     }
 
     /// The scenario fixtures are real fndn documents, and each asset's id
