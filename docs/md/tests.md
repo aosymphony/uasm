@@ -17,13 +17,13 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 4 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 2 |
 | unit tests | `#[test]` in the crates' `src/` | 37 |
-| integration tests | `#[test]` in the crates' `tests/` | 2 |
+| integration tests | `#[test]` in the crates' `tests/` | 3 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-uasm` | 13 | 2 | 0 |
+| `aoex-uasm` | 13 | 3 | 0 |
 | `uasm-lib-stor` | 24 | 0 | 0 |
 
 ## 2. The commands and their tests
