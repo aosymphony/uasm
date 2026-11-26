@@ -71,7 +71,8 @@ kind: overview
 - The log is append-only: nothing in it is edited or deleted.
 - A changing verb names the account that ran it (`by` in the event data).
 - A merged or deleted asset keeps its events; `show` reads the events of the assets merged into an asset as part of its history.
-- A later sighting by discovery is provenance on the asset, not an event.
+- A later sighting by discovery is provenance on the asset; where it changes the asset's name, class, tags or meta, one `refreshed` event names the changes.
+- A sighting refreshes the tag keys it names (`key=value` replaces, `key=` removes, a plain tag is added) and the meta fields it says; every other tag and field stays.
 
 ## Records
 

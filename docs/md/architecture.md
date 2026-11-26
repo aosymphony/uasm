@@ -56,7 +56,15 @@ kind: architecture
 - `put_asset` validates every identity key.
 - A new asset is written and gets a `created` event.
 - A known asset merges: sightings, aliases, the name, the class, and the facets (the newer values win).
-- A sighting that names the stored asset's primary key as an alias and brings another primary key moves the asset to that key: the old key becomes an alias, the sighting's tags are taken over (a `key=value` tag replaces the stored value of that key), and a `rekeyed` event names both keys.
+- A sighting that is not older than the asset's last one refreshes the asset's tags and meta; an older sighting (a migrated history, a late import) is provenance only.
+- Tags, `key=value`: the sighting's values replace the stored values of that key.
+- Tags, `key=` (no value): the key is removed — the sighting says the asset has none of it.
+- Tags, plain (no `=`): added; a plain tag is never removed by a sighting.
+- Tags whose key the sighting does not name stay: what another source or a person said of the asset is theirs.
+- Meta of the same type: every field the sighting says (not null, not an empty text, list or map) overwrites the stored one; a field it does not say stays; a bag (`other`) is refreshed key by key.
+- Meta of another type changes nothing: what an asset is does not follow a later sighting.
+- A sighting that changes the name, the class, a tag or a meta field appends ONE `refreshed` event naming every change (`tags.added`, `tags.removed`, `meta.<field>.from|to`, `name`, `class`); a sighting that says what the asset says already appends none.
+- A sighting that names the stored asset's primary key as an alias and brings another primary key moves the asset to that key: the old key becomes an alias, a `rekeyed` event names both keys, and the sighting refreshes the tags and the meta as any sighting does.
 - A moved asset keeps its id, its events, its relationships, its CI record and its register record.
 - A key that already names another asset moves nothing; uniting two assets is `merge`.
 - Every write refreshes the identity index for the primary key and every alias.
