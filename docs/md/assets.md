@@ -36,7 +36,8 @@ kind: reference
 | `name` | what it is, in plain words |
 | `class` | what it is called; empty on an old record, which reads the class its kind stands for |
 | `facets` | what it is made of — only the facets there is evidence for |
-| `kind`, `meta` | the old exclusive kind and its metadata, kept readable |
+| `kind`, `meta` | the old exclusive kind and its metadata, kept readable; a later sighting of the same type overwrites the meta fields it says |
+| `tags` | `key=value` and plain tags; a later sighting replaces the keys it names, removes a key it names without a value, adds its plain tags |
 | `provenance` | every sighting, oldest first |
 
 ## 3. The event
@@ -46,7 +47,7 @@ kind: reference
 | `seq` | 1, 2, 3 … per asset |
 | `at` | when it happened |
 | `family` | the family that wrote it |
-| `what` | `created`, `rekeyed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
 | `data` | the event's own fields; `by` names the account |
 
 ## 4. Files

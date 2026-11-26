@@ -510,6 +510,74 @@ impl UasmStore {
     }
 }
 
+/// `key=` — a tag that names a key and no value: the sighting says the
+/// asset has none of it (a device in no zone, a port nobody is logged in on).
+fn says_none(tag: &str) -> bool {
+    tag.split_once('=').is_some_and(|(_, v)| v.is_empty())
+}
+
+/// WHAT A SIGHTING MAY CHANGE IN A RECORD'S TAGS. The record's tags are
+/// every source's and the people's; a sighting speaks for the keys it names
+/// and for no other:
+///
+/// - `key=value` REPLACES the record's values of that key (a sighting that
+///   brings several values of one key brings them all);
+/// - `key=` (no value) REMOVES the key;
+/// - a plain tag (no `=`) is ADDED, and none is ever removed;
+/// - a tag whose key the sighting does not name STAYS.
+///
+/// Returns what was added and what was removed, sorted.
+pub(crate) fn refresh_tags(record: &mut std::collections::HashSet<String>, sighting: &std::collections::HashSet<String>) -> (Vec<String>, Vec<String>) {
+    let named: std::collections::BTreeSet<&str> = sighting.iter().filter_map(|t| t.split_once('=').map(|(k, _)| k)).collect();
+    let mut next: std::collections::HashSet<String> = record
+        .iter()
+        .filter(|t| t.split_once('=').is_none_or(|(k, _)| !named.contains(k)))
+        .cloned()
+        .collect();
+    next.extend(sighting.iter().filter(|t| !says_none(t)).cloned());
+    let mut added: Vec<String> = next.difference(record).cloned().collect();
+    let mut removed: Vec<String> = record.difference(&next).cloned().collect();
+    added.sort();
+    removed.sort();
+    *record = next;
+    (added, removed)
+}
+
+/// WHAT A SIGHTING MAY CHANGE IN A RECORD'S META. The meta is typed by the
+/// asset's category; a sighting of the same type OVERWRITES the fields it
+/// says (a value that is neither null nor an empty text, list or map) and
+/// leaves every field it does not say as the record has it — a bag
+/// (`other`) key by key. A sighting of another type changes nothing: what
+/// an asset is does not follow a later sighting. Returns the new meta and,
+/// per changed field, `{from, to}` — `None` where nothing changes.
+pub(crate) fn refresh_meta(record: &ifas_entity::AssetMeta, sighting: &ifas_entity::AssetMeta) -> Option<(ifas_entity::AssetMeta, serde_json::Map<String, serde_json::Value>)> {
+    use serde_json::Value;
+    let (Value::Object(mut have), Value::Object(said)) = (serde_json::to_value(record).ok()?, serde_json::to_value(sighting).ok()?) else { return None };
+    if have.get("type") != said.get("type") {
+        return None;
+    }
+    let mut fields = serde_json::Map::new();
+    for (k, v) in said {
+        let unsaid = match &v {
+            Value::Null => true,
+            Value::String(s) => s.is_empty(),
+            Value::Array(a) => a.is_empty(),
+            Value::Object(o) => o.is_empty(),
+            _ => false,
+        };
+        if unsaid || have.get(&k) == Some(&v) {
+            continue;
+        }
+        let from = have.insert(k.clone(), v.clone()).unwrap_or(Value::Null);
+        fields.insert(k, serde_json::json!({ "from": from, "to": v }));
+    }
+    if fields.is_empty() {
+        return None;
+    }
+    // (a meta the merged fields do not make is not taken)
+    Some((serde_json::from_value(Value::Object(have)).ok()?, fields))
+}
+
 impl AssetStore for UasmStore {
     fn put_asset(&self, asset: Asset) -> AssetResult<()> {
         asset.primary_identity.validate()?;
@@ -517,8 +585,12 @@ impl AssetStore for UasmStore {
             alias.validate()?;
         }
         // Idempotent upsert: merge sightings/aliases into the existing
-        // record; the class and the facets of the newer sighting win.
+        // record; the name, the class and the facets of the newer sighting
+        // win, and a sighting that is not older than what the record knows
+        // REFRESHES its tags and its meta ([`refresh_tags`],
+        // [`refresh_meta`]).
         let mut rekeyed = None;
+        let mut refreshed = serde_json::Map::new();
         let (merged, created) = match self.read_asset(&asset.id)? {
             Some(mut existing) => {
                 // RE-KEY: a sighting that names the record's primary
@@ -538,17 +610,22 @@ impl AssetStore for UasmStore {
                     let key = existing.primary_identity.clone();
                     existing.aliases.retain(|k| *k != key);
                     existing.add_alias(from.clone());
-                    // what the sighting says of the device under its new
-                    // key: a `key=value` tag replaces the record's value of
-                    // that key, any other tag is added
-                    for tag in &asset.tags {
-                        if let Some((key, _)) = tag.split_once('=') {
-                            let prefix = format!("{key}=");
-                            existing.tags.retain(|t| !t.starts_with(&prefix));
-                        }
-                        existing.tags.insert(tag.clone());
-                    }
                     rekeyed = Some(from);
+                }
+                // REFRESH: what the sighting says of the asset NOW. A
+                // sighting older than the record's last one (a migration
+                // copying a register's history, a late import) is
+                // provenance only and overwrites nothing.
+                let current = asset.provenance.iter().map(|p| p.observed_at).max().is_none_or(|t| t >= existing.last_seen);
+                if current || rekeyed.is_some() {
+                    let (added, removed) = refresh_tags(&mut existing.tags, &asset.tags);
+                    if !added.is_empty() || !removed.is_empty() {
+                        refreshed.insert("tags".into(), serde_json::json!({ "added": added, "removed": removed }));
+                    }
+                    if let Some((meta, fields)) = refresh_meta(&existing.meta, &asset.meta) {
+                        existing.meta = meta;
+                        refreshed.insert("meta".into(), serde_json::Value::Object(fields));
+                    }
                 }
                 for record in asset.provenance {
                     existing.add_sighting(record);
@@ -556,10 +633,12 @@ impl AssetStore for UasmStore {
                 for alias in asset.aliases {
                     existing.add_alias(alias);
                 }
-                if !asset.name.is_empty() {
+                if !asset.name.is_empty() && asset.name != existing.name {
+                    refreshed.insert("name".into(), serde_json::json!({ "from": existing.name, "to": asset.name }));
                     existing.name = asset.name;
                 }
-                if !asset.class.is_empty() {
+                if !asset.class.is_empty() && asset.class != existing.class {
+                    refreshed.insert("class".into(), serde_json::json!({ "from": existing.class, "to": asset.class }));
                     existing.class = asset.class;
                 }
                 if !asset.facets.is_empty() {
@@ -567,11 +646,17 @@ impl AssetStore for UasmStore {
                 }
                 (existing, false)
             }
-            None => (asset, true),
+            None => {
+                // (`key=` — "none of this" — is said to a record that
+                // holds the key; a new record has nothing to drop)
+                let mut asset = asset;
+                asset.tags.retain(|t| !says_none(t));
+                (asset, true)
+            }
         };
         self.write_asset(&merged)?;
-        // the log keeps the creation; later sightings are the asset's
-        // provenance, not events
+        // the log keeps the creation; a later sighting is the asset's
+        // provenance, and an event only where it changes the record
         if created {
             self.append_event(
                 &merged.id,
@@ -585,6 +670,11 @@ impl AssetStore for UasmStore {
                 "rekeyed",
                 serde_json::json!({ "from": from.label(), "key": merged.primary_identity.label() }),
             )?;
+        }
+        // what a later sighting changed: one event naming every change
+        // (a sighting that says what the record says already is none)
+        if !refreshed.is_empty() {
+            self.append_event(&merged.id, "refreshed", serde_json::Value::Object(refreshed))?;
         }
         Ok(())
     }
@@ -1101,22 +1191,189 @@ mod tests {
         assert_eq!(a.provenance.len(), 2);
         // its history: the events, the relationship, the lifecycle
         let ev = s.events(&id).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed"]);
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed", "refreshed"]);
         assert_eq!(ev[2].data["from"], endpoint.label());
         assert_eq!(ev[2].data["key"], serial.label());
+        assert_eq!(ev[3].data["tags"], serde_json::json!({ "added": ["net.ports_up=48", "net.serial=FOC2301X0AB"], "removed": ["net.ports_up=24"] }));
         assert_eq!(s.relationships_to(&id).unwrap().len(), 1);
         assert_eq!(rt.block_on(s.register.get(&id)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);
 
         // read again: nothing moves a second time
         s.put_asset(switch(Some("FOC2301X0AB"))).unwrap();
-        assert_eq!(s.events(&id).unwrap().len(), 3);
+        assert_eq!(s.events(&id).unwrap().len(), 4);
         // a sighting under the old key (the switch answered no serial once)
-        // moves nothing back
+        // moves nothing back; what it says of the switch is taken
         s.put_asset(switch(None)).unwrap();
         let a = s.get_asset(&id).unwrap().unwrap();
         assert_eq!((a.primary_identity.clone(), a.aliases.clone()), (serial.clone(), vec![endpoint.clone()]));
-        assert_eq!(s.events(&id).unwrap().len(), 3);
-        assert!(a.tags.contains("net.ports_up=48"), "a sighting that moves nothing leaves the tags");
+        assert!(a.tags.contains("net.ports_up=24") && !a.tags.contains("net.ports_up=48"), "it says what it read: {:?}", a.tags);
+        assert!(a.tags.contains("net.serial=FOC2301X0AB"), "a key the sighting does not name stays");
+        let ev = s.events(&id).unwrap();
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed", "refreshed", "refreshed"]);
+        assert_eq!(ev[4].data["tags"], serde_json::json!({ "added": ["net.ports_up=24"], "removed": ["net.ports_up=48"] }));
+    }
+
+    /// An FC zone and a device as a SAN driver writes them: the zone names
+    /// its members, the device its zones — or, in none, says so (`fc.zones=`).
+    fn zone(members: &str, zoneset: Option<&str>) -> Asset {
+        use ifas_entity::{AssetKind, AssetMeta};
+        let mut bag = HashMap::new();
+        bag.insert("zone".to_string(), "z_esx01_array1".to_string());
+        bag.insert("member_count".to_string(), members.split(',').filter(|m| !m.is_empty()).count().to_string());
+        if let Some(z) = zoneset {
+            bag.insert("zoneset".to_string(), z.to_string());
+        }
+        let mut a = Asset::new(
+            IdentityKey::Opaque { namespace: "fc-zone".into(), value: "10:00:c4:f5:7c:aa:bb:01#z_esx01_array1".into() },
+            AssetKind::Other { category: "network".into(), kind: "fc-zone".into() },
+            "z_esx01_array1",
+            AssetMeta::Other(bag),
+            sighting(),
+        );
+        a.tags.insert("fc.zone=z_esx01_array1".into());
+        a.tags.insert(format!("fc.members={members}"));
+        a
+    }
+
+    fn device(zones: &str, port: &str, speed: Option<u64>) -> Asset {
+        use ifas_entity::{AssetKind, AssetMeta, NetworkKind, NetworkMeta};
+        let mut a = Asset::new(
+            IdentityKey::Wwn { wwn: "10:00:00:90:fa:00:00:01".into() },
+            AssetKind::Network(NetworkKind::FcPort),
+            "esx01-hba0",
+            AssetMeta::Network(NetworkMeta { link_speed_mbps: speed, ..Default::default() }),
+            sighting(),
+        );
+        a.tags.insert("fc.role=initiator".into());
+        a.tags.insert(format!("fc.switch_port={port}"));
+        a.tags.insert(format!("fc.zones={zones}"));
+        a
+    }
+
+    #[test]
+    fn a_later_sighting_refreshes_the_tags_and_the_meta_it_names() {
+        let s = store();
+        let first = device("z_esx01_array1,z_old", "0/1", Some(16_000));
+        let id = first.id;
+        s.put_asset(first).unwrap();
+        // what the estate's people and another source said of it since
+        let mut a = s.get_asset(&id).unwrap().unwrap();
+        a.tags.insert("owner=team-vmw".into());
+        a.tags.insert("critical".into());
+        s.write_asset(&a).unwrap();
+        // read again: another port, one zone less, the speed not answered
+        s.put_asset(device("z_esx01_array1", "0/7", None)).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        let mut tags: Vec<&str> = a.tags.iter().map(String::as_str).collect();
+        tags.sort();
+        assert_eq!(tags, ["critical", "fc.role=initiator", "fc.switch_port=0/7", "fc.zones=z_esx01_array1", "owner=team-vmw"]);
+        let ifas_entity::AssetMeta::Network(m) = &a.meta else { panic!("{:?}", a.meta) };
+        assert_eq!(m.link_speed_mbps, Some(16_000), "a field the sighting does not say stays");
+        let ev = s.events(&id).unwrap();
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "refreshed"]);
+        assert_eq!(
+            ev[1].data,
+            serde_json::json!({ "tags": {
+                "added": ["fc.switch_port=0/7", "fc.zones=z_esx01_array1"],
+                "removed": ["fc.switch_port=0/1", "fc.zones=z_esx01_array1,z_old"],
+            } })
+        );
+        // the same again: provenance, no event
+        s.put_asset(device("z_esx01_array1", "0/7", None)).unwrap();
+        assert_eq!(s.events(&id).unwrap().len(), 2);
+        assert_eq!(s.get_asset(&id).unwrap().unwrap().provenance.len(), 3);
+        // in no zone any more, and a faster link: `fc.zones=` drops the key,
+        // the said field is overwritten and the event names both
+        s.put_asset(device("", "0/7", Some(32_000))).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert!(!a.tags.iter().any(|t| t.starts_with("fc.zones")), "{:?}", a.tags);
+        assert!(a.tags.contains("owner=team-vmw") && a.tags.contains("critical"));
+        let ifas_entity::AssetMeta::Network(m) = &a.meta else { panic!() };
+        assert_eq!(m.link_speed_mbps, Some(32_000));
+        let ev = s.events(&id).unwrap();
+        assert_eq!(ev[2].what, "refreshed");
+        assert_eq!(ev[2].data["tags"], serde_json::json!({ "added": [], "removed": ["fc.zones=z_esx01_array1"] }));
+        assert_eq!(ev[2].data["meta"]["link_speed_mbps"], serde_json::json!({ "from": 16000, "to": 32000 }));
+    }
+
+    #[test]
+    fn an_older_sighting_and_a_meta_of_another_type_overwrite_nothing() {
+        use ifas_entity::{AssetMeta, ComputeMeta};
+        let s = store();
+        let first = device("z1", "0/1", Some(16_000));
+        let id = first.id;
+        s.put_asset(first).unwrap();
+        // a sighting dated before the record's last one: provenance only
+        let mut old = device("z0", "0/9", Some(8_000));
+        for p in &mut old.provenance {
+            p.observed_at -= chrono::Duration::days(30);
+        }
+        s.put_asset(old).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert!(a.tags.contains("fc.zones=z1") && a.tags.contains("fc.switch_port=0/1"), "{:?}", a.tags);
+        assert_eq!(a.provenance.len(), 2);
+        // a sighting that types it as something else: the meta stays
+        let mut other = device("z1", "0/1", None);
+        other.meta = AssetMeta::Compute(ComputeMeta::default());
+        s.put_asset(other).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert!(matches!(&a.meta, AssetMeta::Network(m) if m.link_speed_mbps == Some(16_000)), "{:?}", a.meta);
+        assert_eq!(s.events(&id).unwrap().iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created"]);
+    }
+
+    #[test]
+    fn a_new_record_holds_no_tag_that_says_none() {
+        let s = store();
+        let a = device("", "0/1", None);
+        let id = a.id;
+        s.put_asset(a).unwrap();
+        assert!(!s.get_asset(&id).unwrap().unwrap().tags.iter().any(|t| t.starts_with("fc.zones")));
+    }
+
+    /// CONTRACT, an EXISTING store: a register file filled before (a zone
+    /// with the members it had then, a lifecycle and an event of its own)
+    /// is opened again and the SAN read into it once more.
+    #[test]
+    fn an_existing_store_takes_a_later_sightings_tags_and_meta() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("uasm.redb");
+        let (zid, did) = {
+            let s = UasmStore::open(&path).unwrap();
+            let (z, d) = (zone("10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01", Some("cfg_prod")), device("z_esx01_array1", "0/1", Some(16_000)));
+            let ids = (z.id, d.id);
+            s.ingest(vec![z, d], vec![]).unwrap();
+            s.put_relationship(Relationship::new(ids.0, ids.1, RelationshipKind::ConnectedTo, sighting())).unwrap();
+            let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            rt.block_on(s.register.transition(&ids.0, Lifecycle::Ordered)).unwrap();
+            s.append_event(&ids.0, "inspected", serde_json::json!({})).unwrap();
+            ids
+        };
+        {
+            // the zoning changed: a member more, another zoneset; the HBA left the zone
+            let s = UasmStore::open(&path).unwrap();
+            let z = zone("10:00:00:90:fa:00:00:02,50:00:09:72:00:00:00:01,50:00:09:72:00:00:00:02", Some("cfg_2026"));
+            s.ingest(vec![z, device("", "0/1", None)], vec![]).unwrap();
+        }
+        let s = UasmStore::open(&path).unwrap();
+        assert_eq!(s.stats().unwrap().asset_count, 2);
+        let z = s.get_asset(&zid).unwrap().unwrap();
+        assert!(z.tags.contains("fc.members=10:00:00:90:fa:00:00:02,50:00:09:72:00:00:00:01,50:00:09:72:00:00:00:02"), "{:?}", z.tags);
+        assert_eq!(z.tags.iter().filter(|t| t.starts_with("fc.members=")).count(), 1, "one value of the key");
+        let ifas_entity::AssetMeta::Other(bag) = &z.meta else { panic!() };
+        assert_eq!((bag["member_count"].as_str(), bag["zoneset"].as_str(), bag["zone"].as_str()), ("3", "cfg_2026", "z_esx01_array1"));
+        let d = s.get_asset(&did).unwrap().unwrap();
+        assert!(!d.tags.iter().any(|t| t.starts_with("fc.zones")), "the device is in no zone: {:?}", d.tags);
+        assert!(matches!(&d.meta, ifas_entity::AssetMeta::Network(m) if m.link_speed_mbps == Some(16_000)));
+        // its history stays: the events (and one more, naming the change),
+        // the relationship, the lifecycle, the CI
+        let ev = s.events(&zid).unwrap();
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "refreshed"]);
+        assert_eq!(ev[2].data["meta"]["zoneset"], serde_json::json!({ "from": "cfg_prod", "to": "cfg_2026" }));
+        assert_eq!(ev[2].data["tags"]["removed"], serde_json::json!(["fc.members=10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01"]));
+        assert_eq!(s.relationships_from(&zid).unwrap().len(), 1);
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        assert_eq!(rt.block_on(s.register.get(&zid)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);
+        assert!(rt.block_on(s.cmdb.get_ci(&zid)).unwrap().is_some());
     }
 
     #[test]
@@ -1162,7 +1419,7 @@ mod tests {
         assert_eq!(a.id, id);
         assert_eq!(a.primary_identity, key("FOC2301X0AB"));
         assert_eq!(a.aliases, [key("https://sw1.lab.example")]);
-        assert_eq!(s.events(&id).unwrap().iter().map(|e| e.what.clone()).collect::<Vec<_>>(), ["created", "rekeyed"]);
+        assert_eq!(s.events(&id).unwrap().iter().map(|e| e.what.clone()).collect::<Vec<_>>(), ["created", "rekeyed", "refreshed"]);
     }
 
     #[test]
