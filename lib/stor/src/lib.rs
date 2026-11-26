@@ -518,8 +518,38 @@ impl AssetStore for UasmStore {
         }
         // Idempotent upsert: merge sightings/aliases into the existing
         // record; the class and the facets of the newer sighting win.
+        let mut rekeyed = None;
         let (merged, created) = match self.read_asset(&asset.id)? {
             Some(mut existing) => {
+                // RE-KEY: a sighting that names the record's primary
+                // identity as its ALIAS and brings another primary (a
+                // device its driver now keys on the serial, the management
+                // endpoint it was known by an alias) moves the record to
+                // that key. The record stays where it is — its id, its
+                // events, its relationships, its CI and register records —
+                // and the key it had becomes an alias. A key that names
+                // another asset moves nothing: uniting two records is
+                // [`UasmStore::merge_into`]'s.
+                if asset.primary_identity != existing.primary_identity
+                    && asset.aliases.contains(&existing.primary_identity)
+                    && self.asset_by_identity(&asset.primary_identity)?.is_none_or(|a| a.id == existing.id)
+                {
+                    let from = std::mem::replace(&mut existing.primary_identity, asset.primary_identity.clone());
+                    let key = existing.primary_identity.clone();
+                    existing.aliases.retain(|k| *k != key);
+                    existing.add_alias(from.clone());
+                    // what the sighting says of the device under its new
+                    // key: a `key=value` tag replaces the record's value of
+                    // that key, any other tag is added
+                    for tag in &asset.tags {
+                        if let Some((key, _)) = tag.split_once('=') {
+                            let prefix = format!("{key}=");
+                            existing.tags.retain(|t| !t.starts_with(&prefix));
+                        }
+                        existing.tags.insert(tag.clone());
+                    }
+                    rekeyed = Some(from);
+                }
                 for record in asset.provenance {
                     existing.add_sighting(record);
                 }
@@ -547,6 +577,13 @@ impl AssetStore for UasmStore {
                 &merged.id,
                 "created",
                 serde_json::json!({ "key": merged.primary_identity.label(), "name": merged.name }),
+            )?;
+        }
+        if let Some(from) = rekeyed {
+            self.append_event(
+                &merged.id,
+                "rekeyed",
+                serde_json::json!({ "from": from.label(), "key": merged.primary_identity.label() }),
             )?;
         }
         Ok(())
@@ -1004,6 +1041,128 @@ mod tests {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         assert_eq!(rt.block_on(s.cmdb.impacted_by(&hid)).unwrap().len(), 1);
         assert_eq!(s.events(&hid).unwrap().len(), 1, "the log persists");
+    }
+
+    /// A switch as its driver wrote it before it read the serial (keyed on
+    /// the management endpoint), and as it writes it since (keyed on the
+    /// serial, the endpoint key an alias). The second carries the id of the
+    /// record the store knows it by, as the write path's identification
+    /// hands it over.
+    fn switch(serial: Option<&str>) -> Asset {
+        use ifas_entity::{AssetKind, AssetMeta, NetworkKind, NetworkMeta};
+        let key = |v: &str| IdentityKey::Opaque { namespace: "net-cisco-switch".into(), value: v.into() };
+        let endpoint = key("https://sw1.lab.example");
+        let mut a = Asset::new(
+            serial.map(key).unwrap_or_else(|| endpoint.clone()),
+            AssetKind::Network(NetworkKind::Switch),
+            "sw1",
+            AssetMeta::Network(NetworkMeta::default()),
+            sighting(),
+        );
+        a.tags.insert("net.mgmt_endpoint=https://sw1.lab.example".into());
+        a.tags.insert(format!("net.ports_up={}", if serial.is_some() { 48 } else { 24 }));
+        if let Some(s) = serial {
+            a.tags.insert(format!("net.serial={s}"));
+            a.aliases.push(endpoint.clone());
+            a.id = AssetId::from_identity(&endpoint);
+        }
+        a
+    }
+
+    #[test]
+    fn a_sighting_under_a_new_key_moves_the_record_and_keeps_its_history() {
+        let key = |v: &str| IdentityKey::Opaque { namespace: "net-cisco-switch".into(), value: v.into() };
+        let (endpoint, serial) = (key("https://sw1.lab.example"), key("FOC2301X0AB"));
+        let s = store();
+        // the store as it was: the switch under its endpoint, a lifecycle
+        // of its own, a relationship, an event
+        let old = switch(None);
+        let id = old.id;
+        let h = host("core.example.com", "core");
+        let hid = h.id;
+        s.ingest(vec![old, h], vec![]).unwrap();
+        s.put_relationship(Relationship::new(hid, id, RelationshipKind::ConnectedTo, sighting())).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(s.register.transition(&id, Lifecycle::Ordered)).unwrap();
+        s.append_event(&id, "inspected", serde_json::json!({})).unwrap();
+
+        s.put_asset(switch(Some("FOC2301X0AB"))).unwrap();
+
+        // ONE record, under the serial; the endpoint key is its alias
+        assert_eq!(s.stats().unwrap().asset_count, 2);
+        let a = s.get_asset(&id).unwrap().expect("the record stays where it is");
+        assert_eq!(a.primary_identity, serial);
+        assert_eq!(a.aliases, [endpoint.clone()], "the key it had is an alias, the new key is no alias of itself");
+        assert_eq!(s.asset_by_identity(&serial).unwrap().unwrap().id, id);
+        assert_eq!(s.asset_by_identity(&endpoint).unwrap().unwrap().id, id);
+        // what the sighting says under the new key
+        assert!(a.tags.contains("net.serial=FOC2301X0AB"));
+        assert!(a.tags.contains("net.ports_up=48") && !a.tags.contains("net.ports_up=24"), "a key=value tag is replaced: {:?}", a.tags);
+        assert_eq!(a.provenance.len(), 2);
+        // its history: the events, the relationship, the lifecycle
+        let ev = s.events(&id).unwrap();
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed"]);
+        assert_eq!(ev[2].data["from"], endpoint.label());
+        assert_eq!(ev[2].data["key"], serial.label());
+        assert_eq!(s.relationships_to(&id).unwrap().len(), 1);
+        assert_eq!(rt.block_on(s.register.get(&id)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);
+
+        // read again: nothing moves a second time
+        s.put_asset(switch(Some("FOC2301X0AB"))).unwrap();
+        assert_eq!(s.events(&id).unwrap().len(), 3);
+        // a sighting under the old key (the switch answered no serial once)
+        // moves nothing back
+        s.put_asset(switch(None)).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert_eq!((a.primary_identity.clone(), a.aliases.clone()), (serial.clone(), vec![endpoint.clone()]));
+        assert_eq!(s.events(&id).unwrap().len(), 3);
+        assert!(a.tags.contains("net.ports_up=48"), "a sighting that moves nothing leaves the tags");
+    }
+
+    #[test]
+    fn a_key_that_names_another_asset_moves_nothing() {
+        let key = |v: &str| IdentityKey::Opaque { namespace: "net-cisco-switch".into(), value: v.into() };
+        let s = store();
+        let old = switch(None);
+        let id = old.id;
+        s.put_asset(old).unwrap();
+        // another record holds the serial already
+        let mut other = thing("spare");
+        other.aliases.push(key("FOC2301X0AB"));
+        let other_id = other.id;
+        s.put_asset(other).unwrap();
+        s.put_asset(switch(Some("FOC2301X0AB"))).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert_eq!(a.primary_identity, key("https://sw1.lab.example"), "uniting two records is merge's");
+        assert!(s.events(&id).unwrap().iter().all(|e| e.what != "rekeyed"));
+        assert!(s.get_asset(&other_id).unwrap().is_some());
+    }
+
+    /// CONTRACT, an EXISTING store: a register file written before the
+    /// driver keyed the switch on its serial is opened again and read into.
+    #[test]
+    fn an_existing_store_moves_its_record_to_the_new_key() {
+        let key = |v: &str| IdentityKey::Opaque { namespace: "net-cisco-switch".into(), value: v.into() };
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("uasm.redb");
+        let id = {
+            let s = UasmStore::open(&path).unwrap();
+            let old = switch(None);
+            let id = old.id;
+            s.ingest(vec![old], vec![]).unwrap();
+            id
+        };
+        {
+            let s = UasmStore::open(&path).unwrap();
+            s.ingest(vec![switch(Some("FOC2301X0AB"))], vec![]).unwrap();
+        }
+        let s = UasmStore::open(&path).unwrap();
+        assert_eq!(s.stats().unwrap().asset_count, 1);
+        let a = s.asset_by_identity(&key("https://sw1.lab.example")).unwrap().expect("the old key still finds it");
+        assert_eq!(a.id, id);
+        assert_eq!(a.primary_identity, key("FOC2301X0AB"));
+        assert_eq!(a.aliases, [key("https://sw1.lab.example")]);
+        assert_eq!(s.events(&id).unwrap().iter().map(|e| e.what.clone()).collect::<Vec<_>>(), ["created", "rekeyed"]);
     }
 
     #[test]

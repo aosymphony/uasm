@@ -56,6 +56,9 @@ kind: architecture
 - `put_asset` validates every identity key.
 - A new asset is written and gets a `created` event.
 - A known asset merges: sightings, aliases, the name, the class, and the facets (the newer values win).
+- A sighting that names the stored asset's primary key as an alias and brings another primary key moves the asset to that key: the old key becomes an alias, the sighting's tags are taken over (a `key=value` tag replaces the stored value of that key), and a `rekeyed` event names both keys.
+- A moved asset keeps its id, its events, its relationships, its CI record and its register record.
+- A key that already names another asset moves nothing; uniting two assets is `merge`.
 - Every write refreshes the identity index for the primary key and every alias.
 - Every write upserts the CI record, keeping its recorded status.
 - Every write adopts a register record only if there is none.

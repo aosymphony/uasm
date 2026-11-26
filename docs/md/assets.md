@@ -30,7 +30,7 @@ kind: reference
 
 | field | meaning |
 |---|---|
-| `id` | content-addressed from the primary identity key |
+| `id` | content-addressed from the primary identity key the asset was created under; it stays when the asset is moved to another key |
 | `primary_identity` | the key the asset was built around |
 | `aliases` | every other key known to name it |
 | `name` | what it is, in plain words |
@@ -46,7 +46,7 @@ kind: reference
 | `seq` | 1, 2, 3 … per asset |
 | `at` | when it happened |
 | `family` | the family that wrote it |
-| `what` | `created`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `what` | `created`, `rekeyed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
 | `data` | the event's own fields; `by` names the account |
 
 ## 4. Files

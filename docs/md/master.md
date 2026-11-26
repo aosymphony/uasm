@@ -57,7 +57,8 @@ kind: overview
 
 ## Identity
 
-- `AssetId` is content-addressed from the primary identity key.
+- `AssetId` is content-addressed from the primary identity key the asset was created under.
+- A sighting that names the stored primary key as an alias and brings another primary key moves the asset to that key; the id, the events and the records stay.
 - `Code{namespace, code}` is a register's code (`pasm:PMP-01`); the case of the code is kept.
 - `Serial{manufacturer, serial}` is a manufacturer's serial; it compares without case, blanks or dashes.
 - An asset may hold any number of further keys as aliases (FQDN, MAC, serial, code …).
