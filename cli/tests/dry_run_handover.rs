@@ -76,6 +76,9 @@ impl Estate {
             .current_dir(self.dir.path())
             .env_clear()
             .env("PATH", format!("{}:/usr/bin:/bin", self.path("bin").display()))
+            // the stand-in IS the router: the one search order (fndn_prim::place::family_bin) asks
+            // AOEX_AO_BIN first — a real aoex beside this binary (a shared target) comes before PATH
+            .env("AOEX_AO_BIN", self.path("bin/aoex"))
             .env("HOME", self.dir.path())
             .env("USER", "tester")
             .env("AO_DATA", self.path("data"))
