@@ -4,6 +4,10 @@
 //! pasm keeps its property record here (owner, criticality, state, the
 //! site's attributes), under the discipline `pasm` and the asset's pasm
 //! code.
+//! plnt keeps its asset record here (the asset as the plant knows it:
+//! its links to the plant's positions, locations and assemblies, its
+//! point on a drawing, its attributes), under the discipline `plnt` and
+//! the asset's plnt code.
 //! A record is keyed by the asset, the discipline and a key of the
 //! discipline's own, so one asset may carry two records of one
 //! discipline (two register codes that turned out to be one thing).
@@ -53,6 +57,18 @@ impl UasmStore {
             Some(b) => Ok(Some(serde_json::from_slice(&b).map_err(backend)?)),
             None => Ok(None),
         }
+    }
+
+    /// Remove the record `discipline`/`k` of asset `id`; `true` when there
+    /// was one. The discipline's events stay: the record is the current
+    /// state, the events its history.
+    pub fn delete_record(&self, id: &AssetId, discipline: &str, k: &str) -> AssetResult<bool> {
+        let rk = key(id, discipline, k);
+        if self.wait(self.kv.get(&self.records, &rk)).map_err(backend)?.is_none() {
+            return Ok(false);
+        }
+        self.wait(self.kv.delete(&self.records, &rk)).map_err(backend)?;
+        Ok(true)
     }
 
     /// Every record of `discipline` in the store: (asset, key, record),
@@ -125,6 +141,21 @@ mod tests {
         assert_eq!(on_a.len(), 3, "the absorbed asset's records moved: {on_a:?}");
         assert!(s.records_on(&bid).unwrap().is_empty());
         assert!(s.records_of("pasm").unwrap().iter().all(|(id, _, _)| *id == aid));
+    }
+
+    #[test]
+    fn a_record_is_deleted_alone() {
+        let s = store();
+        let a = thing("D");
+        let id = a.id;
+        s.put_asset(a).unwrap();
+        s.put_record(&id, "plnt", "D", &json!({ "name": "pump" })).unwrap();
+        s.put_record(&id, "pasm", "D", &json!({ "owner": "CC-1" })).unwrap();
+        assert!(s.delete_record(&id, "plnt", "D").unwrap());
+        assert!(!s.delete_record(&id, "plnt", "D").unwrap(), "a second delete finds none");
+        assert!(s.record(&id, "plnt", "D").unwrap().is_none());
+        assert_eq!(s.records_on(&id).unwrap().len(), 1, "the other discipline's record stays");
+        assert!(s.get_asset(&id).unwrap().is_some(), "the asset stays");
     }
 
     #[test]
