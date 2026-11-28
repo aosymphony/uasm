@@ -12,6 +12,8 @@ name = "uasm_stor"
 path = "src/lib.rs"
 
 [dependencies]
+# THE FLEET PRIMITIVES (open leaf): the one env dialect
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.30" }
 fndn-asset-entity.workspace = true
 fndn-kv-stor-prs.workspace = true
 fndn-kv-embedded.workspace = true

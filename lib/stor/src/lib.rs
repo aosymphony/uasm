@@ -140,24 +140,9 @@ pub fn default_path() -> PathBuf {
 /// NAME=…`; the last active line wins, quotes stripped, comments skipped,
 /// empty = not set).
 pub fn env_file_value(file: &std::path::Path, name: &str) -> Option<String> {
-    let text = std::fs::read_to_string(file).ok()?;
-    text.lines()
-        .map(str::trim_start)
-        .filter(|l| !l.starts_with('#'))
-        .map(|l| l.strip_prefix("export ").map(str::trim_start).unwrap_or(l))
-        .filter_map(|l| l.split_once('='))
-        .filter(|(k, _)| k.trim() == name)
-        .map(|(_, v)| {
-            let v = v.trim();
-            let b = v.as_bytes();
-            if b.len() >= 2 && ((b[0] == b'"' && b[b.len() - 1] == b'"') || (b[0] == b'\'' && b[b.len() - 1] == b'\'')) {
-                v[1..v.len() - 1].to_string()
-            } else {
-                v.to_string()
-            }
-        })
-        .next_back()
-        .filter(|v| !v.is_empty())
+    // the fleet's one env dialect (fndn_prim::read: the last assignment wins,
+    // matched quotes only, `export `, an inline ` #` comment)
+    fndn_prim::read::env_value(file, name).filter(|v| !v.is_empty())
 }
 
 /// Who writes: the family an event names, and the account behind it.
