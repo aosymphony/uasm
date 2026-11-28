@@ -106,6 +106,8 @@ fn refuse_account(e: &accounts::Refused) -> ! {
         accounts::Refused::BadSession => fail(9011, &[]),
         accounts::Refused::NoRole { user, need } => fail(9012, &[("user", user), ("command", &cmd), ("need", need)]),
         accounts::Refused::ByOther { user, by } => fail(9013, &[("user", user), ("by", by)]),
+        // the strict gate's caller never asks for four eyes
+        accounts::Refused::NeedsApproval { .. } | accounts::Refused::Approval { .. } | accounts::Refused::SelfApproval { .. } => unreachable!("four eyes are not this gate's"),
     }
 }
 
