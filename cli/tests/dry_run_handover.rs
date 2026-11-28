@@ -50,14 +50,13 @@ struct Estate {
 
 impl Estate {
     fn new() -> Self {
-        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         for d in ["bin", "data", "tmp"] {
             std::fs::create_dir_all(dir.path().join(d)).unwrap();
         }
         let aoex = dir.path().join("bin/aoex");
         std::fs::write(&aoex, AOEX).unwrap();
-        std::fs::set_permissions(&aoex, std::fs::Permissions::from_mode(0o755)).unwrap();
+        make_executable(&aoex);
         Estate { dir }
     }
 
@@ -224,4 +223,20 @@ fn a_typed_dry_run_hands_the_engine_nothing_it_could_run() {
         assert!(handed.len() == 1 && handed[0].starts_with("latch=0 "), "{}: {handed:?}", c.name);
         assert_ne!(e.state(store_of(&c)), before, "{}: the real run changed nothing — the table would prove nothing", c.name);
     }
+}
+
+/// MAKE A FILE THIS TEST WROTE RUNNABLE, without "Text file busy": a file
+/// written by this process is, for a moment, open for writing in every child
+/// another test's thread forks just then (the descriptor is closed at that
+/// child's exec, not at its fork) — and running a file someone holds open for
+/// writing is ETXTBSY. So the file that is run is a fresh copy a child process
+/// (`install`) writes and this process only renames into place: no process of
+/// this test ever holds the executable open for writing.
+fn make_executable(path: impl AsRef<std::path::Path>) {
+    let path = path.as_ref();
+    let mut fresh = path.as_os_str().to_owned();
+    fresh.push(".fresh");
+    let st = std::process::Command::new("install").args(["-m", "755"]).arg(path).arg(&fresh).status().expect("run install");
+    assert!(st.success(), "install {} failed", path.display());
+    std::fs::rename(&fresh, path).unwrap();
 }
