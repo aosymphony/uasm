@@ -58,7 +58,7 @@ aoex uasm list --gaps true
 |---|---|
 | Classification | product · asset management |
 | Family code | `uasm` |
-| Store | `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb` |
+| Store | `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb` |
 | Standard | ISO 55000 |
 
 ## Documents

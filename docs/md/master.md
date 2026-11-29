@@ -25,7 +25,7 @@ kind: overview
 | feeders | `ao-pasm` (the property activities), `ao-icas` (the ICT activities), `ao-disc` (discovery) |
 | crates | `uasm-lib-stor` (the store) · `aoex-uasm` (the family CLI) |
 | surfaces | CLI `aoex uasm <verb>` (8 verbs, one card each) · GUI: the Assets window · REST: `aoex uasm serve` (`/api/v1/uasm`) |
-| state | one redb file, `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb` |
+| state | one redb file, `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb` |
 | messages | `UASM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
 
 ## What it is for

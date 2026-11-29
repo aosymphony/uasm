@@ -18,7 +18,7 @@ topic: results
 | `merge`, `migrate` (dry run, the default) | **the report**: read, would write, already present, merged, conflicts | stdout |
 | `show`, `list`, `classes`, `stats` | **the answer** | stdout (`--output json\|text`) |
 
-- The store: `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb`, or `--store` ([`configs.md`](configs.md)).
+- The store: `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`, or `--store` ([`configs.md`](configs.md)).
 - Every write is one transaction: all of it lands, or none of it.
 - `aoex uasm list results` lists what the family's runs recorded; a run of a UASM card records no result unless a step registers one.
 
