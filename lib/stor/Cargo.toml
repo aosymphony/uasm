@@ -31,3 +31,6 @@ serde_json.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.33", features = ["fixtures"] }
