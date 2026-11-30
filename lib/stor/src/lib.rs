@@ -122,14 +122,11 @@ pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
 /// `$AO_DATA/uasm/uasm.redb` (`fndn_prim::place`: an unset `$AO_DATA` reads as `/dat/ao`, under a test as its scratch).
 /// Nothing in this library calls it on its own: a caller asks for it.
 pub fn default_path() -> PathBuf {
-    // the variable, else its former name AO_UASM_STORE until v1.1.39 (a warning)
-    let get = |k: &str| {
-        std::env::var(k).ok().filter(|v| !v.is_empty()).or_else(|| {
-            let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok())?;
-            env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), k)
-        })
-    };
-    let named = fndn_prim::envname::lookup_renamed(get, "AO_UASM_STORAGE_REGISTER", "AO_UASM_STORE", "v1.1.39");
+    let k = "AO_UASM_STORAGE_REGISTER";
+    let named = std::env::var(k).ok().filter(|v| !v.is_empty()).or_else(|| {
+        let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok())?;
+        env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), k)
+    });
     match named {
         Some(v) => PathBuf::from(v),
         None => {

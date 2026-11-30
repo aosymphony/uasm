@@ -15,7 +15,7 @@ settings:
     store: env-file
     file: config/uasm/uasm.env
     env: AO_UASM_STORAGE_REGISTER
-    env_legacy: {name: AO_UASM_STORE, until: v1.1.39}
+    env_retired: {name: AO_UASM_STORE, until: v1.1.39}
     label: register
     type: path
     default: ""
@@ -35,7 +35,7 @@ settings:
     store: env-file
     file: config/uasm/runs.env
     env: AO_UASM_RUNS_WL_LAUNCH
-    env_legacy: {name: AO_UASM_WL_LAUNCH, until: v1.1.39}
+    env_retired: {name: AO_UASM_WL_LAUNCH, until: v1.1.39}
     label: wl-launch
     type: enum
     values:
@@ -68,7 +68,7 @@ settings:
     store: env-file
     file: config/uasm/runs.env
     env: AO_UASM_RUNS_WL_FAST
-    env_legacy: {name: AO_UASM_WL_FAST, until: v1.1.39}
+    env_retired: {name: AO_UASM_WL_FAST, until: v1.1.39}
     label: wl-fast
     type: enum
     values:
