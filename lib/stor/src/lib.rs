@@ -65,6 +65,8 @@ pub mod merge;
 pub mod migrate;
 pub mod records;
 pub mod staged;
+#[cfg(test)]
+mod prim_roots_diff;
 
 /// The asset model the store holds (fndn `fndn-asset-entity`), for the
 /// feeding families.
@@ -117,13 +119,13 @@ pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
 
 /// The store a caller opens by default: `$AO_UASM_STORAGE_REGISTER` (the environment,
 /// else its line in `$AO_HOME/config/uasm/uasm.env`), else
-/// `$AO_DATA/uasm/uasm.redb` (an unset `$AO_DATA` reads as `/dat/ao`).
+/// `$AO_DATA/uasm/uasm.redb` (`fndn_prim::place`: an unset `$AO_DATA` reads as `/dat/ao`, under a test as its scratch).
 /// Nothing in this library calls it on its own: a caller asks for it.
 pub fn default_path() -> PathBuf {
     // the variable, else its former name AO_UASM_STORE until v1.1.39 (a warning)
     let get = |k: &str| {
         std::env::var(k).ok().filter(|v| !v.is_empty()).or_else(|| {
-            let home = std::env::var_os("AO_HOME").filter(|v| !v.is_empty())?;
+            let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok())?;
             env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), k)
         })
     };
@@ -131,10 +133,7 @@ pub fn default_path() -> PathBuf {
     match named {
         Some(v) => PathBuf::from(v),
         None => {
-            let data = std::env::var("AO_DATA")
-                .ok()
-                .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| "/dat/ao".into());
+            let data = fndn_prim::place::Roots::now().data().to_string_lossy().into_owned();
             PathBuf::from(data).join("uasm").join("uasm.redb")
         }
     }
@@ -1447,6 +1446,8 @@ mod tests {
         assert_eq!(default_path(), PathBuf::from("/srv/reg.redb"), "else the settings file");
         std::env::remove_var("AO_HOME");
         std::env::remove_var("AO_DATA");
-        assert_eq!(default_path(), PathBuf::from("/dat/ao/uasm/uasm.redb"));
+        // unset: fndn_prim::place's AO_DATA — under a test its scratch, never the live /dat/ao
+        assert_eq!(default_path(), fndn_prim::place::Roots::now().data().join("uasm/uasm.redb"));
+        assert!(!default_path().starts_with("/dat/ao"));
     }
 }
