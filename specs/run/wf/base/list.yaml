@@ -15,7 +15,7 @@ variables:
   FACET: ''                   # only assets with this facet; empty = every asset
   CLASS: ''                   # only assets of this class; empty = every class
   GAPS: 'false'               # true = only assets that lack a facet their class expects
-  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  STORE: ''                   # the store; empty = $AO_UASM_STORAGE_REGISTER, else $AO_DATA/uasm/uasm.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: list

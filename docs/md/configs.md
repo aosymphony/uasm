@@ -14,8 +14,8 @@ The register is one redb file, chosen in this order:
 | Order | Source |
 |---|---|
 | 1 | `--store <path>` on the verb (every verb takes it) |
-| 2 | `AO_UASM_STORE` in the environment |
-| 3 | `AO_UASM_STORE` in `$AO_HOME/config/uasm/uasm.env` (the setting `uasm.storage.register`) |
+| 2 | `AO_UASM_STORAGE_REGISTER` in the environment |
+| 3 | `AO_UASM_STORAGE_REGISTER` in `$AO_HOME/config/uasm/uasm.env` (the setting `uasm.storage.register`) |
 | 4 | `$AO_DATA/uasm/uasm.redb` |
 
 - An empty `--store ""` means the default, so a card and a bare call agree.
@@ -25,9 +25,9 @@ The register is one redb file, chosen in this order:
 
 | Key | File | Variable | Effect |
 |---|---|---|---|
-| `uasm.storage.register` | `$AO_HOME/config/uasm/uasm.env` | `AO_UASM_STORE` | the register every verb opens by default, and the default of icas and pasm when they write into it |
-| `uasm.runs.wl-launch` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_WL_LAUNCH` | how a run of uasm reaches wlen: default · daemon · spawn |
-| `uasm.runs.wl-fast` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_WL_FAST` | whether wlen runs uasm's steps fast: default · yes · no |
+| `uasm.storage.register` | `$AO_HOME/config/uasm/uasm.env` | `AO_UASM_STORAGE_REGISTER` | the register every verb opens by default, and the default of icas and pasm when they write into it |
+| `uasm.runs.wl-launch` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_RUNS_WL_LAUNCH` | how a run of uasm reaches wlen: default · daemon · spawn |
+| `uasm.runs.wl-fast` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_RUNS_WL_FAST` | whether wlen runs uasm's steps fast: default · yes · no |
 
 - A value in the process environment wins over the file.
 
@@ -35,7 +35,7 @@ The register is one redb file, chosen in this order:
 
 | Variable | Read by | Effect |
 |---|---|---|
-| `AO_UASM_STORE` | the CLI | the store |
+| `AO_UASM_STORAGE_REGISTER` | the CLI | the store |
 | `AO_DATA` | the CLI | the data root: the default store, the account store (default `/dat/ao`) |
 | `AO_USERS_FILE` | the account gate | the account plane's users file; accounts are enrolled when it holds `[[users]]` |
 | `AO_SESSION` | the account gate | the caller's session; required for a changing verb on an estate with accounts |

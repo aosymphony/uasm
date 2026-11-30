@@ -41,7 +41,7 @@ kind: architecture
 
 - The `iasp.*` names are the ones icas's store uses, so an icas store opens as a uasm store.
 - The trait is synchronous; an internal current-thread tokio runtime bridges to the async kv.
-- `default_path()` answers `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb`; the library never calls it on its own.
+- `default_path()` answers `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`; the library never calls it on its own.
 
 ## 3. All or nothing
 

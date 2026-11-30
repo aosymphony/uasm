@@ -14,7 +14,8 @@ settings:
     scope: estate
     store: env-file
     file: config/uasm/uasm.env
-    env: AO_UASM_STORE
+    env: AO_UASM_STORAGE_REGISTER
+    env_legacy: {name: AO_UASM_STORE, until: v1.1.39}
     label: register
     type: path
     default: ""
@@ -22,7 +23,7 @@ settings:
       The register — one redb file — every uasm verb opens when it names
       none (`--store`), and the default of every family that writes into the
       one register (icas ingest, pasm). Empty: $AO_DATA/uasm/uasm.redb. Read
-      from the environment (AO_UASM_STORE), else
+      from the environment (AO_UASM_STORAGE_REGISTER), else
       $AO_HOME/config/uasm/uasm.env.
     examples:
       - { value: "", gives: "the register under $AO_DATA" }
@@ -33,7 +34,8 @@ settings:
     scope: estate
     store: env-file
     file: config/uasm/runs.env
-    env: AO_UASM_WL_LAUNCH
+    env: AO_UASM_RUNS_WL_LAUNCH
+    env_legacy: {name: AO_UASM_WL_LAUNCH, until: v1.1.39}
     label: wl-launch
     type: enum
     values:
@@ -52,7 +54,7 @@ settings:
       steps run on wlen's `standing` partition, never in `batch`'s slots.
       wlen is the default workload engine and part of every install — there
       is always one, the resident scheduler or a spawned one. Read by every wfen
-      run of uasm from the environment (AO_UASM_WL_LAUNCH), then from
+      run of uasm from the environment (AO_UASM_RUNS_WL_LAUNCH), then from
       $AO_HOME/config/uasm/runs.env; the retired AO_UASM_RUNS_CONTROL (wlen → daemon, wfen
       → spawn) is read once more and reported. The run record says how
       (workload_launch daemon · spawn · in-slot, wl_fallback).
@@ -65,7 +67,8 @@ settings:
     scope: estate
     store: env-file
     file: config/uasm/runs.env
-    env: AO_UASM_WL_FAST
+    env: AO_UASM_RUNS_WL_FAST
+    env_legacy: {name: AO_UASM_WL_FAST, until: v1.1.39}
     label: wl-fast
     type: enum
     values:
@@ -88,7 +91,7 @@ settings:
       (AO_POLICY_WLEN), `standing: true` or a serve / watch command. A fast
       step takes no slot; wlen admits it against the node's cpu, memory and
       io pressure (the thresholds are wlen's wlen.fast.* settings) and
-      becomes its command. Read from the environment (AO_UASM_WL_FAST),
+      becomes its command. Read from the environment (AO_UASM_RUNS_WL_FAST),
       then from $AO_HOME/config/uasm/runs.env. The run record says it
       (wl_fast true · false).
     examples:

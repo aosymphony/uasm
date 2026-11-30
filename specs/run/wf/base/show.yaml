@@ -16,7 +16,7 @@ variables:
   ID: ''                      # the asset's id, or its first hex digits
   CODE: ''                    # a register code: namespace:code (pasm:PMP-01)
   SERIAL: ''                  # a serial: manufacturer:serial (siemens:CT-4711)
-  STORE: ''                   # the store; empty = $AO_UASM_STORE, else $AO_DATA/uasm/uasm.redb
+  STORE: ''                   # the store; empty = $AO_UASM_STORAGE_REGISTER, else $AO_DATA/uasm/uasm.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: show

@@ -20,7 +20,7 @@ topic: providers
 
 ## Where its state is kept
 
-- One redb file: `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb`; `--store` on every verb ([`configs.md`](configs.md)).
+- One redb file: `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`; `--store` on every verb ([`configs.md`](configs.md)).
 - The store's backend is the fndn `KvStore`: the embedded redb by default; the library takes any other kv backend, the CLI opens redb only.
 
 ## The account plane

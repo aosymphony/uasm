@@ -16,9 +16,9 @@ commands:
     parameters:
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true
@@ -100,9 +100,9 @@ commands:
         repeatable: true
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true
@@ -146,9 +146,9 @@ commands:
         - 'false'
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true
@@ -185,9 +185,9 @@ commands:
         - 'false'
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true
@@ -241,9 +241,9 @@ commands:
         - 'false'
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true
@@ -311,9 +311,9 @@ commands:
             default: '1'
           store:
             help: |-
-              The store — one redb file. Empty = `$AO_UASM_STORE`,
-              else the family's store under the data root
-              (`$AO_DATA/uasm/uasm.redb`)
+              The store — one redb file. Empty =
+              `$AO_UASM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/uasm/uasm.redb`)
             type: path
             value: STORE
             global: true
@@ -468,9 +468,9 @@ commands:
         value: SERIAL
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true
@@ -496,9 +496,9 @@ commands:
     parameters:
       store:
         help: |-
-          The store — one redb file. Empty = `$AO_UASM_STORE`,
-          else the family's store under the data root
-          (`$AO_DATA/uasm/uasm.redb`)
+          The store — one redb file. Empty =
+          `$AO_UASM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/uasm/uasm.redb`)
         type: path
         value: STORE
         global: true

@@ -115,15 +115,19 @@ fn dispose_runtime(rt: tokio::runtime::Runtime) {
 /// uasm.storage.register …` writes (the catalogue `specs/configs/settings.yaml`).
 pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
 
-/// The store a caller opens by default: `$AO_UASM_STORE` (the environment,
+/// The store a caller opens by default: `$AO_UASM_STORAGE_REGISTER` (the environment,
 /// else its line in `$AO_HOME/config/uasm/uasm.env`), else
 /// `$AO_DATA/uasm/uasm.redb` (an unset `$AO_DATA` reads as `/dat/ao`).
 /// Nothing in this library calls it on its own: a caller asks for it.
 pub fn default_path() -> PathBuf {
-    let named = std::env::var("AO_UASM_STORE").ok().filter(|v| !v.is_empty()).or_else(|| {
-        let home = std::env::var_os("AO_HOME").filter(|v| !v.is_empty())?;
-        env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), "AO_UASM_STORE")
-    });
+    // the variable, else its former name AO_UASM_STORE until v1.1.39 (a warning)
+    let get = |k: &str| {
+        std::env::var(k).ok().filter(|v| !v.is_empty()).or_else(|| {
+            let home = std::env::var_os("AO_HOME").filter(|v| !v.is_empty())?;
+            env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), k)
+        })
+    };
+    let named = fndn_prim::envname::lookup_renamed(get, "AO_UASM_STORAGE_REGISTER", "AO_UASM_STORE", "v1.1.39");
     match named {
         Some(v) => PathBuf::from(v),
         None => {
@@ -1427,19 +1431,19 @@ mod tests {
     #[test]
     fn the_default_store_is_under_the_data_root() {
         // one test owns the env vars (tests run in parallel threads)
-        std::env::remove_var("AO_UASM_STORE");
+        std::env::remove_var("AO_UASM_STORAGE_REGISTER");
         std::env::remove_var("AO_HOME");
         std::env::set_var("AO_DATA", "/srv/aodata");
         assert_eq!(default_path(), PathBuf::from("/srv/aodata/uasm/uasm.redb"));
-        std::env::set_var("AO_UASM_STORE", "/x/u.redb");
+        std::env::set_var("AO_UASM_STORAGE_REGISTER", "/x/u.redb");
         assert_eq!(default_path(), PathBuf::from("/x/u.redb"));
         // the settings file under AO_HOME, below the environment
         let home = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(home.path().join("config/uasm")).unwrap();
-        std::fs::write(home.path().join(SETTINGS_FILE), "# set by cfgs\nAO_UASM_STORE=\"/srv/reg.redb\"\n").unwrap();
+        std::fs::write(home.path().join(SETTINGS_FILE), "# set by cfgs\nAO_UASM_STORAGE_REGISTER=\"/srv/reg.redb\"\n").unwrap();
         std::env::set_var("AO_HOME", home.path());
         assert_eq!(default_path(), PathBuf::from("/x/u.redb"), "the environment wins");
-        std::env::remove_var("AO_UASM_STORE");
+        std::env::remove_var("AO_UASM_STORAGE_REGISTER");
         assert_eq!(default_path(), PathBuf::from("/srv/reg.redb"), "else the settings file");
         std::env::remove_var("AO_HOME");
         std::env::remove_var("AO_DATA");

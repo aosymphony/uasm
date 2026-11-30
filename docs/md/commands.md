@@ -13,7 +13,7 @@ topic: commands
 
 *Reference document*
 
-Every verb takes `--store STORE` (empty = `$AO_UASM_STORE`, else `$AO_DATA/uasm/uasm.redb`) and `--output json|text` (default `json`).
+Every verb takes `--store STORE` (empty = `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`) and `--output json|text` (default `json`).
 Every verb has its card under `specs/run/wf/base/<verb>.yaml`.
 The man pages are `cli/man/aoex-uasm-<verb>.1`.
 

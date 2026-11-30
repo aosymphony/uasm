@@ -192,7 +192,7 @@ enum SetCmd {
 
 #[derive(clap::Args, Clone)]
 struct Common {
-    /// The store — one redb file. Empty = `$AO_UASM_STORE`, else the
+    /// The store — one redb file. Empty = `$AO_UASM_STORAGE_REGISTER`, else the
     /// family's store under the data root (`$AO_DATA/uasm/uasm.redb`).
     #[arg(long, value_name = "STORE", global = true, value_parser = path_or_empty)]
     store: Option<PathBuf>,
