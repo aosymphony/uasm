@@ -61,6 +61,7 @@ use std::sync::Arc;
 
 pub mod events;
 pub mod facets;
+pub mod guard;
 pub mod merge;
 pub mod migrate;
 pub mod records;
@@ -73,6 +74,7 @@ mod prim_roots_diff;
 pub use ifas_entity;
 pub use events::AssetEvent;
 pub use facets::{merge_json, AssetGap};
+pub use guard::{Feed, Guarded, Review};
 pub use merge::MergeGroup;
 pub use migrate::MigrationReport;
 
@@ -563,8 +565,9 @@ pub(crate) fn refresh_meta(record: &ifas_entity::AssetMeta, sighting: &ifas_enti
     Some((serde_json::from_value(Value::Object(have)).ok()?, fields))
 }
 
-impl AssetStore for UasmStore {
-    fn put_asset(&self, asset: Asset) -> AssetResult<()> {
+impl UasmStore {
+    /// The upsert under [`AssetStore::put_asset`], after the guard.
+    pub(crate) fn upsert(&self, asset: Asset) -> AssetResult<()> {
         asset.primary_identity.validate()?;
         for alias in &asset.aliases {
             alias.validate()?;
@@ -662,6 +665,15 @@ impl AssetStore for UasmStore {
             self.append_event(&merged.id, "refreshed", serde_json::Value::Object(refreshed))?;
         }
         Ok(())
+    }
+}
+
+impl AssetStore for UasmStore {
+    /// Every feeder's write passes THE GUARD ([`guard`]): a body field
+    /// another family wrote is never overwritten by a contradicting value —
+    /// the value is queued for review instead.
+    fn put_asset(&self, asset: Asset) -> AssetResult<()> {
+        self.put_asset_fed(asset, &guard::Feed::default()).map(|_| ())
     }
 
     fn get_asset(&self, id: &AssetId) -> AssetResult<Option<Asset>> {
