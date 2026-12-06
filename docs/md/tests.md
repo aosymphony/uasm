@@ -16,15 +16,15 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 4 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 2 |
-| unit tests | `#[test]` in the crates' `src/` | 48 |
+| unit tests | `#[test]` in the crates' `src/` | 53 |
 | integration tests | `#[test]` in the crates' `tests/` | 3 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-uasm` | 14 | 3 | 0 |
-| `uasm-lib-stor` | 34 | 0 | 0 |
+| `aoex-uasm` | 15 | 3 | 0 |
+| `uasm-lib-stor` | 38 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -44,6 +44,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `ingest` | cli | `migrate-icas` | exit | the icas store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `ingest` | cli | `pasm-and-discovery` | exit | pasm and discovery write into one register — acquired, discovered, merged by serial, shown whole, still valued by pasm. |
 | `ingest` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `ingest` | unit | `uasm-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `ingest` | unit | `uasm-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `ingest` | unit | `uasm-lib-stor` `ingest_is_all_or_nothing` | test | ingest is all or nothing |
 | `ingest` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
@@ -51,6 +52,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | cli | `migrate-icas` | asserted | the icas store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `list` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `list` | unit | `aoex-uasm` `list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps` | test | list takes its filters and a row names id class facets and gaps |
+| `list` | unit | `aoex-uasm` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
 | `list` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `merge` | cli | `pasm-and-discovery` | asserted | pasm and discovery write into one register — acquired, discovered, merged by serial, shown whole, still valued by pasm. |
@@ -74,6 +76,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `set facet` | unit | `aoex-uasm` `the_set_facet_card_is_the_generated_atomic_card` | test | the set facet card is the generated atomic card |
 | `set facet` | unit | `aoex-uasm` `set_facet_json_says_what_empty_means` | test | set facet json says what empty means |
+| `set facet` | unit | `uasm-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `set facet` | unit | `uasm-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
 | `set facet` | integration | `disc:bmc-redfish` (bmc-redfish) | exit | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `set policy` | — | — | — | excluded by the test plan |
@@ -85,6 +88,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | cli | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | cli | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | unit | `aoex-uasm` `show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix` | test | show needs exactly one key and finds the asset by id prefix |
+| `show` | unit | `aoex-uasm` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
 | `show` | integration | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | integration | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |

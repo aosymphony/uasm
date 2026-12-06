@@ -70,15 +70,28 @@ kind: architecture
 - Every write refreshes the identity index for the primary key and every alias.
 - Every write upserts the CI record, keeping its recorded status.
 - Every write adopts a register record only if there is none.
+- Every write passes THE GUARD first (section 5a).
 
 ## 5. Facets
 
 - `set_facet(id, kind, values, evidence)` merges a JSON object into the facet, or adds the facet.
 - An empty value (null, "", [], {}) never overwrites a value.
-- The evidence is appended to the facet's evidence list.
+- The evidence is appended to the facet's evidence list; it says the family, when, the confidence and, where the writer said it, the `source` URI.
 - The merged facet must deserialize into its type, or the write is refused (`BadFacet`) and nothing changes.
 - A physical facet that names a serial gives the asset `Serial{manufacturer or "unknown", serial}` as an alias.
 - `gaps()` lists every asset whose class (from `builtin_classes()`) expects a facet it lacks.
+
+## 5a. The guard: no feeder overwrites another family's body fields
+
+- `put_asset` applies it to every feeder (ingest, pasm, plnt, icas, a migration, discovery); `put_asset_fed(asset, feed)` is the same write with what a feeder says beyond the asset (its collector, the per-field sources, the fields it knows it wrote).
+- GUARDED: `physical.manufacturer`, `model`, `serial`, `place`, `mass_kg` — what an asset is and where it is.
+- An incoming value that differs from a stored one is held back when the stored one is another family's: the field's writer record (discipline `facet-writer`, key `<facet>.<field>`: the families, the value, when, the source) names none of the feeder's families; without a writer record, the stored facet's evidence names a family the feeder is not.
+- The feeder's families are the families of the incoming facet's evidence.
+- A held value: the stored value stays; the review record (discipline `review`, key `<facet>.<field>`: the stored value and its families, the incoming value with its families, source, confidence and collector, `state` open) and a `facet-conflict` event — the event once per value while the review is open.
+- A value a person kept against exactly this incoming value is held again without a new review.
+- `reviews(all)` lists the queue (the records of discovery's earlier `disc-review` discipline too); `decide_review(asset, field, take, by)` takes the incoming value (written with the evidence family `review`) or keeps the stored one, and appends a `facet-review-decided` event.
+- Every write that sets a guarded field (`put_asset`, `set_facet`) updates its writer record; a person's `set facet` is never held.
+- Readings (`power_w`, `meters`) and every other field are not guarded: the newest wins.
 
 ## 6. Merge by serial
 

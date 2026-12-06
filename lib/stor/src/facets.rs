@@ -150,6 +150,9 @@ impl UasmStore {
             asset.add_alias(key);
         }
         self.write_asset(&asset)?;
+        // a value given here is said by the evidence's family: the guard's
+        // writer records (a person's or a feeder's own write is never held)
+        self.note_writers(id, kind.as_str(), &values, std::slice::from_ref(&evidence.family), &evidence.source, &[])?;
         self.append_event_as(
             id,
             &evidence.family,

@@ -442,6 +442,27 @@ fn row(a: &Asset) -> Value {
     })
 }
 
+/// Every facet's evidence as rows: the facet, who wrote it, when, how
+/// sure, and where it was read (`source`, empty when the writer did not
+/// say).
+fn evidence_rows(a: &Asset) -> Vec<Value> {
+    let all = serde_json::to_value(&a.facets).unwrap_or_default();
+    let mut out = Vec::new();
+    for f in a.facet_kinds() {
+        let ev = all.get(f.as_str()).and_then(|v| v.get("evidence")).and_then(Value::as_array).cloned().unwrap_or_default();
+        for e in ev {
+            out.push(json!({
+                "facet": f.as_str(),
+                "family": e.get("family").cloned().unwrap_or(Value::Null),
+                "at": e.get("at").cloned().unwrap_or(Value::Null),
+                "confidence": e.get("confidence").cloned().unwrap_or(Value::Null),
+                "source": e.get("source").and_then(Value::as_str).unwrap_or(""),
+            }));
+        }
+    }
+    out
+}
+
 fn text_row(a: &Asset) -> String {
     let facets: Vec<&str> = a.facet_kinds().iter().map(|f| f.as_str()).collect();
     let gaps = match gaps_of(a) {
@@ -505,7 +526,27 @@ fn show(a: ShowArgs) {
         })
         .collect();
     msg(1003, &[("id", &asset.id.to_hex()), ("name", &asset.name), ("class", &asset.class_code()), ("events", &events.len().to_string())]);
+    let evidence = evidence_rows(&asset);
+    let reviews: Vec<uasm_stor::Review> = s
+        .reviews(true)
+        .unwrap_or_else(|e| store_failed(e))
+        .into_iter()
+        .filter(|r| r.asset == asset.id.to_hex())
+        .collect();
     let mut text = text_row(&asset);
+    for e in &evidence {
+        text.push_str(&format!(
+            "\n  {:<12} {:<8} {:.2} {} {}",
+            e["facet"].as_str().unwrap_or(""),
+            e["family"].as_str().unwrap_or(""),
+            e["confidence"].as_f64().unwrap_or(0.0),
+            e["at"].as_str().unwrap_or("").get(..10).unwrap_or(""),
+            e["source"].as_str().unwrap_or("")
+        ));
+    }
+    for r in reviews.iter().filter(|r| r.state == "open") {
+        text.push_str(&format!("\n  review {}.{}: {} kept, {} offered by {} ({})", r.facet, r.field, r.stored, r.discovered, r.family.join(","), r.source));
+    }
     for (_, e) in &history {
         text.push_str(&format!("\n  {} {:>3} {:<6} {}", e.at.format("%Y-%m-%d"), e.seq, e.family, e.what));
     }
@@ -517,6 +558,8 @@ fn show(a: ShowArgs) {
             "class_title": class.as_ref().map(|c| c.title.clone()),
             "facets": asset.facet_kinds(),
             "gaps": gaps_of(&asset),
+            "evidence": evidence,
+            "reviews": reviews,
             "asset": asset,
             "events": events,
         }),
@@ -948,6 +991,24 @@ mod tests {
         assert_eq!(found.id, first.id);
         // an ingested asset's history starts with the event of its creation
         assert!(!s.history(&first.id).unwrap().is_empty());
+    }
+
+    #[test]
+    fn show_lists_every_facets_evidence_with_its_source() {
+        let mut a = fixture_store().all_assets().unwrap().remove(0);
+        a.facets.physical = Some(ifas_entity::Physical {
+            place: "rack WEB43".into(),
+            evidence: vec![
+                FacetEvidence::new("disc", 0.6).with_source("https://bmc/redfish/v1/Chassis/1U"),
+                FacetEvidence::new("pasm", 1.0),
+            ],
+            ..Default::default()
+        });
+        let rows = evidence_rows(&a);
+        let phys: Vec<&Value> = rows.iter().filter(|r| r["facet"] == "physical").collect();
+        assert_eq!(phys.len(), 2, "{rows:?}");
+        assert_eq!(phys[0]["source"], "https://bmc/redfish/v1/Chassis/1U");
+        assert_eq!(phys[1]["source"], "", "a writer that said no source");
     }
 
     // tests: classes
