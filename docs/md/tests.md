@@ -75,13 +75,18 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set facet` | unit | `aoex-uasm` `the_set_facet_card_is_the_generated_atomic_card` | test | the set facet card is the generated atomic card |
 | `set facet` | unit | `aoex-uasm` `set_facet_json_says_what_empty_means` | test | set facet json says what empty means |
 | `set facet` | unit | `uasm-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
+| `set facet` | integration | `disc:bmc-redfish` (bmc-redfish) | exit | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `set policy` | — | — | — | excluded by the test plan |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `show` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `show` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched. |
 | `show` | cli | `pasm-and-discovery` | asserted | pasm and discovery write into one register — acquired, discovered, merged by serial, shown whole, still valued by pasm. |
 | `show` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `show` | cli | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
+| `show` | cli | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | unit | `aoex-uasm` `show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix` | test | show needs exactly one key and finds the asset by id prefix |
+| `show` | integration | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
+| `show` | integration | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `stats` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `stats` | cli | `migrate-icas` | asserted | the icas store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
