@@ -24,9 +24,9 @@ fn uasm(data: &Path, users: &Path, session: Option<&str>, args: &[&str]) -> (boo
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
-fn session(auth: &user_lib::Auth, name: &str) -> String {
+fn session(auth: &usrl_lib::Auth, name: &str) -> String {
     match auth.begin(name, "password-123").expect("login") {
-        user_lib::LoginStep::Session(t, _) => t,
+        usrl_lib::LoginStep::Session(t, _) => t,
         _ => panic!("one-factor policy expected"),
     }
 }
@@ -40,7 +40,7 @@ fn a_change_needs_a_session_and_the_change_permission() {
     let store_s = store.display().to_string();
     std::env::set_var("AO_USERS_FILE", &users);
     std::env::set_var("AO_ROLES_FILE", users.with_file_name("roles.yaml"));
-    let auth = user_lib::Auth::new();
+    let auth = usrl_lib::Auth::new();
     auth.register("boss", "password-123", &[], None).unwrap();
     let text = std::fs::read_to_string(&users).unwrap();
     let text = if text.contains("factors = 2") { text.replace("factors = 2", "factors = 1") } else { format!("{text}\n[policy]\nfactors = 1\n") };

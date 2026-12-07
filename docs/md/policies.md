@@ -32,4 +32,4 @@ These are the register's own, not stored policies:
 | an empty value never overwrites a value | `set facet`, `ingest` |
 | in a merge, the asset known longest keeps its id | `merge`, `migrate` |
 | `merge` and `migrate` are dry runs unless told to write | `--dry-run false`, `--real true` |
-| a changing verb needs the `change` permission on an estate with accounts | the roles file of the account plane ([`user/docs/md/policies.md`](../../../user/docs/md/policies.md)) |
+| a changing verb needs the `change` permission on an estate with accounts | the roles file of the account plane ([`user/docs/md/policies.md`](../../../usrm/docs/md/policies.md)) |

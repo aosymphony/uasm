@@ -28,7 +28,7 @@ readme       = "README.md"
 [workspace.dependencies]
 command-spec           = { git = "https://github.com/aosymphony/clap.git", tag = "v1.1.48", features = ["clap-bridge"] }
 msgh-lib               = { git = "https://github.com/aosymphony/msgh.git", tag = "v1.1.48" }
-user-lib               = { git = "https://github.com/aosymphony/user.git", tag = "v1.1.48" }
+usrl-lib               = { git = "https://github.com/aosymphony/usrl.git", tag = "v1.1.48" }
 fndn-asset-entity      = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.48" }
 fndn-kv-stor-prs       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.48" }
 fndn-kv-embedded       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.48" }
@@ -52,9 +52,9 @@ thiserror = "2"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync"] }
 
 # The account plane's password hashing (PBKDF2-SHA256, 600 000 rounds) is
-# monomorphised in user-lib: unoptimised, one login takes seconds in a test
-# build. Optimise the hash crates and user-lib in dev/test builds.
-[profile.dev.package.user-lib]
+# monomorphised in usrl-lib: unoptimised, one login takes seconds in a test
+# build. Optimise the hash crates and usrl-lib in dev/test builds.
+[profile.dev.package.usrl-lib]
 opt-level = 3
 [profile.dev.package.pbkdf2]
 opt-level = 3
