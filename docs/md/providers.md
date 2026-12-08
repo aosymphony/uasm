@@ -25,4 +25,4 @@ topic: providers
 
 ## The account plane
 
-- A changing verb asks `user-lib` for its caller: the users file and the session key of the account plane ([`user/docs/md/configs.md`](../../../user/docs/md/configs.md)).
+- A changing verb asks `usrl-lib` for its caller: the users file and the session key of the account plane ([`user/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).

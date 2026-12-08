@@ -21,7 +21,7 @@ clap.workspace = true
 clap_mangen.workspace = true
 command-spec = { workspace = true, features = ["rest"] }
 msgh-lib.workspace = true
-user-lib.workspace = true
+usrl-lib.workspace = true
 serde_json.workspace = true
 serde_yaml.workspace = true
 

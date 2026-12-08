@@ -13,18 +13,18 @@
 //! Reading verbs are not gated: they change nothing, and the store file's
 //! own permissions are what keeps a reader out.
 //!
-//! THE GATE is the account plane's own (`user_lib::gate`, the strict
+//! THE GATE is the account plane's own (`usrl_lib::gate`, the strict
 //! policy: an estate with accounts always enforces, the session is
 //! `AO_SESSION`); this module names only what the family's verbs need.
 
-use user_lib::gate::Gate;
-pub use user_lib::gate::{Caller, Refused};
+use usrl_lib::gate::Gate;
+pub use usrl_lib::gate::{Caller, Refused};
 
 /// The family's gate.
 pub const GATE: Gate = Gate::strict("uasm");
 
 /// THE PERMISSION a changing verb needs: which roles grant it is the
-/// estate's roles file (`aoex user role define`).
+/// estate's roles file (`aoex usrm role define`).
 pub const WRITE: &[&str] = &["change"];
 
 /// THE CALLER of a changing verb, checked against the permissions it needs.
@@ -37,20 +37,20 @@ mod tests {
     use super::*;
 
     fn check(user: String, roles: Vec<String>, need: &[&str], by: Option<&str>, permits: &dyn Fn(&[String], &str) -> bool) -> Result<Caller, Refused> {
-        user_lib::gate::check(user, roles, "session", need, by, permits)
+        usrl_lib::gate::check(user, roles, "session", need, by, permits)
     }
 
     /// the DEFAULT roles file's answer
     fn dflt(rs: &[String], p: &str) -> bool {
-        user_lib::RolesFile::default_file().permits(rs, p)
+        usrl_lib::RolesFile::default_file().permits(rs, p)
     }
 
     /// a site's role from the roles file — "auditor" = read +
     /// audit-export — may not change records; granted `change`, it may
     #[test]
     fn a_role_from_the_file_decides_without_code() {
-        let mut f = user_lib::RolesFile::default_file();
-        f.roles.push(user_lib::RoleDef { name: "auditor".into(), description: String::new(), permissions: vec!["read".into(), "audit-export".into()] });
+        let mut f = usrl_lib::RolesFile::default_file();
+        f.roles.push(usrl_lib::RoleDef { name: "auditor".into(), description: String::new(), permissions: vec!["read".into(), "audit-export".into()] });
         let aud = vec!["auditor".to_string()];
         assert!(check("ann".into(), aud.clone(), WRITE, None, &|rs, p| f.permits(rs, p)).is_err());
         f.roles.last_mut().unwrap().permissions.push("change".into());
