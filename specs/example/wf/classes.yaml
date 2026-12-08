@@ -30,7 +30,7 @@ tasks:
 - name: a-scratch-estate
   # the run's own AO_HOME/AO_DATA; python3 reads the JSON answer (missing: SKIP)
   command: >-
-    set -e; mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}";
+    set -e; aoex util create directory --directory "${WORK}" && aoex util create directory --directory "${AO_DATA}" && aoex util create directory --directory "${HOME}" && aoex util create directory --directory "${AO_HOME}";
     command -v python3 >/dev/null || { echo "python3 not found — SKIP"; exit 77; }
 - name: the-catalogue
   depends_on: [a-scratch-estate]
@@ -44,5 +44,5 @@ tasks:
   depends_on: [the-catalogue]
   # one line per class: code, title, the facets
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm classes --output text | tee "${WORK}/classes.txt";
-    grep -Eq '^pump +Pump +physical$' "${WORK}/classes.txt"; test "$(wc -l < "${WORK}/classes.txt")" -ge 14
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm classes --output text > "${WORK}/classes.txt" && aoex util show file --file "${WORK}/classes.txt";
+    aoex util check text --file "${WORK}/classes.txt" --matches '^pump +Pump +physical$'; aoex util check value --value "$(wc -l < "${WORK}/classes.txt")" --ge 14
