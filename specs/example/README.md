@@ -12,8 +12,8 @@ Each example is a runnable workflow that builds a register of its own in a throw
 Run them with the family's own entry point:
 
 ```
-scripts/aoex.sh uasm example --list          # the catalogue
-scripts/aoex.sh uasm example one-register    # one of them
+aoex sdlc run example --family uasm --list true          # the catalogue
+aoex sdlc run example --family uasm --name one-register    # one of them
 ```
 
 ## The one idea

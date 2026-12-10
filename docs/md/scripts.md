@@ -12,7 +12,7 @@ topic: scripts
 - `scripts/aoex.sh` delegates every verb to the fleet driver: [the entry point](../../../ao/docs/md/scripts.md#the-entry-point).
 
 ```sh
-scripts/aoex.sh uasm example one-register     # run one
+aoex sdlc run example --family uasm --name one-register     # run one
 ```
 
 - The host install lays down `bin man scripts specs docs test example` (`INSTALL_STEPS` in `specs/deploy/host/repo.conf`).

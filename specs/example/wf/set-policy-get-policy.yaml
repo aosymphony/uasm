@@ -32,46 +32,45 @@ sandbox:
 tier: single
 tasks:
 - name: a-scratch-estate
-  # the run's own AO_HOME/AO_DATA; python3 reads the JSON answers (missing: SKIP)
+  # the run's own AO_HOME/AO_DATA
   command: >-
-    set -e; mkdir -p "${WORK}" "${AO_DATA}" "${HOME}" "${AO_HOME}";
-    command -v python3 >/dev/null || { echo "python3 not found — SKIP"; exit 77; }
+    set -e; aoex util create directory --directory "${WORK}" && aoex util create directory --directory "${AO_DATA}" && aoex util create directory --directory "${HOME}" && aoex util create directory --directory "${AO_HOME}"
 - name: a-dry-run-writes-nothing
   depends_on: [a-scratch-estate]
   # the version it would write and every parameter it would change; no file
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --dry-run true | tee "${WORK}/dry.txt";
-    grep -q 'would be set as version 1' "${WORK}/dry.txt"; test ! -e "${AO_DATA}/uasm/policies/list/${NAME}.yaml"
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --dry-run true > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
+    aoex util check text --file "${WORK}/dry.txt" --contains 'would be set as version 1'; aoex util check file --file "${AO_DATA}/uasm/policies/list/${NAME}.yaml" --exists false
 - name: set-version-1
   depends_on: [a-dry-run-writes-nothing]
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION}" | tee "${WORK}/set1.txt";
-    grep -q 'set as version 1' "${WORK}/set1.txt"; test -s "${AO_DATA}/uasm/policies/list/${NAME}.yaml"
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION}" > "${WORK}/set1.txt" && aoex util show file --file "${WORK}/set1.txt";
+    aoex util check text --file "${WORK}/set1.txt" --contains 'set as version 1'; aoex util check file --file "${AO_DATA}/uasm/policies/list/${NAME}.yaml" --min-bytes 1
 - name: set-version-2
   depends_on: [set-version-1]
   # a set replaces the policy as its next version; version 1 is kept
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION} (second version)" | tee "${WORK}/set2.txt";
-    grep -q 'set as version 2' "${WORK}/set2.txt"
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION} (second version)" > "${WORK}/set2.txt" && aoex util show file --file "${WORK}/set2.txt";
+    aoex util check text --file "${WORK}/set2.txt" --contains 'set as version 2'
 - name: get-the-policies
   depends_on: [set-version-2]
   # every stored policy (text), the current one by name and version 1 by name@version (JSON)
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm get policy | tee "${WORK}/all.txt"; grep -q "${NAME}@2" "${WORK}/all.txt";
+    set -e; unset AO_OUTPUT AO_MODE; aoex uasm get policy > "${WORK}/all.txt" && aoex util show file --file "${WORK}/all.txt"; aoex util check text --file "${WORK}/all.txt" --contains "${NAME}@2";
     aoex uasm get policy --name "${NAME}" --json true > "${WORK}/v2.json";
     aoex uasm get policy --name "${NAME}@1" --json true > "${WORK}/v1.json";
-    python3 -c 'import json,sys; v2=json.load(open(sys.argv[1]))["policies"][0]; v1=json.load(open(sys.argv[2]))["policies"][0]; print(v2["pinned"], v1["pinned"], v1["parameters"]);
-    assert v2["version"]==2 and v1["version"]==1 and v1["command"]=="list";
-    assert v1["parameters"]=={"gaps":"true"} and v2["parameters"]==v1["parameters"];
-    assert v2["description"].endswith("(second version)") and not v1["description"].endswith(")")' "${WORK}/v2.json" "${WORK}/v1.json"
+    aoex util show file --file "${WORK}/v1.json";
+    aoex util assert --file "${WORK}/v2.json" --path policies.0.version --eq 2 && aoex util assert --file "${WORK}/v1.json" --path policies.0.version --eq 1 && aoex util assert --file "${WORK}/v1.json" --path policies.0.command --eq "list";
+    aoex util assert --file "${WORK}/v1.json" --path policies.0.parameters --len 1 && aoex util assert --file "${WORK}/v1.json" --path policies.0.parameters.gaps --eq true;
+    aoex util assert --file "${WORK}/v2.json" --path policies.0.parameters --len 1 && aoex util assert --file "${WORK}/v2.json" --path policies.0.parameters.gaps --eq true;
+    aoex util assert --file "${WORK}/v2.json" --path policies.0.description --contains '(second version)' && aoex util assert --file "${WORK}/v1.json" --path policies.0.description --eq "${DESCRIPTION}"
 - name: a-foreign-flag-is-refused
   depends_on: [get-the-policies]
   # a flag list does not have: refused, nothing written
   command: >-
-    unset AO_OUTPUT AO_MODE; rc=0; aoex uasm set policy --command "list" --name other --no-such-flag x > "${WORK}/foreign.txt" 2>&1 || rc=$?;
-    cat "${WORK}/foreign.txt"; test "$rc" -ne 0 && test ! -e "${AO_DATA}/uasm/policies/list/other.yaml"
+    unset AO_OUTPUT AO_MODE; aoex util check command --exit 1 --contains 'no-such-flag' -- aoex uasm set policy --command "list" --name other --no-such-flag x &&
+    aoex util check file --file "${AO_DATA}/uasm/policies/list/other.yaml" --exists false
 - name: an-unknown-name-is-refused
   depends_on: [get-the-policies]
   command: >-
-    unset AO_OUTPUT AO_MODE; rc=0; aoex uasm get policy --name nope 2> "${WORK}/nope.err" || rc=$?; cat "${WORK}/nope.err";
-    test "$rc" -ne 0 && grep -q 'no policy' "${WORK}/nope.err"
+    unset AO_OUTPUT AO_MODE; aoex util check command --exit 1 --contains 'no policy' -- aoex uasm get policy --name nope
