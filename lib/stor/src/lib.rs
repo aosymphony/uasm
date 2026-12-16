@@ -66,6 +66,7 @@ use std::sync::Arc;
 pub mod contracts;
 pub mod costs;
 pub mod documents;
+pub mod eol;
 pub mod events;
 pub mod facets;
 pub mod guard;

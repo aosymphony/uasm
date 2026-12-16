@@ -102,6 +102,13 @@ kind: architecture
 - PRECEDENCE: per guarded field, or `*`, the families in order, the strongest first. Between two families it names, the stronger one's value is kept or written and no review is opened. A family it does not name is held back and reviewed as without the rule.
 - Without rules the estate has the one identify rule `serial` and no precedence.
 
+## 5c. End-of-life data
+
+- `eol.rs` keeps the feeds the estate imports (a document per feed): maker, product or model, version, end of sale, of support, of life. None ships with the product.
+- A feed replaces what it brought before; a file with one unreadable row is refused whole.
+- `judge()` holds things against the feeds: the most exact version decides; without an entry the answer is `unknown`, never `supported`.
+- `eol_things()` gives the hardware the register knows, by maker and model; an asset disposed of is left out.
+
 ## 6. Merge
 
 - `merge_by_rules(dry_run)` groups the assets the identify rules make one, transitively; `merge_by_serial` is the same by serial alone.
