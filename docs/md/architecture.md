@@ -109,6 +109,14 @@ kind: architecture
 - `judge()` holds things against the feeds: the most exact version decides; without an entry the answer is `unknown`, never `supported`.
 - `eol_things()` gives the hardware the register knows, by maker and model; an asset disposed of is left out.
 
+## 5d. Service maps
+
+- `servicemap.rs` keeps a map per service: its entry, who answers for it, its members, the links between them and the changes.
+- The members follow `DependsOn` from a listener, and from its host where no process could be told (`host-depends-on`), and `HostedOn` to the host, up to `hops` levels.
+- A connection not seen for `days` days is no dependency any more; where a listener runs does not age.
+- `refresh_service_map` reads the connections again and says what joined and what left.
+- `service_candidates()` lists the listeners that depend on something, that no listener depends on and that no map has.
+
 ## 6. Merge
 
 - `merge_by_rules(dry_run)` groups the assets the identify rules make one, transitively; `merge_by_serial` is the same by serial alone.
