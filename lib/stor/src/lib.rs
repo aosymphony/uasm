@@ -29,6 +29,8 @@
 //!   ([`UasmStore::by_code`], [`UasmStore::by_serial`]);
 //! - [`UasmStore::merge_by_serial`] ([`merge`]): assets that share a
 //!   serial become one;
+//! - contracts, warranties and leases over assets ([`contracts`]), what
+//!   assets cost and are worth ([`costs`]);
 //! - owner, lifecycle and the audit of the register against discovery
 //!   ([`manage`]);
 //! - the migration of the pasm register and the icas store ([`migrate`]).
@@ -61,6 +63,9 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod contracts;
+pub mod costs;
+pub mod documents;
 pub mod events;
 pub mod facets;
 pub mod guard;
@@ -179,6 +184,8 @@ pub struct UasmStore {
     pub(crate) writer: Mutex<Writer>,
     /// The per-discipline records: AssetId ‖ discipline ‖ 0 ‖ key → JSON.
     pub(crate) records: ColumnFamily,
+    /// The register's own documents: kind ‖ 0 ‖ id → JSON ([`documents`]).
+    pub(crate) documents: ColumnFamily,
     /// `true` for a staging view: a nested [`UasmStore::atomically`] runs
     /// inside the transaction it is already in.
     in_txn: bool,
@@ -217,6 +224,7 @@ impl UasmStore {
         let rels = kv.cf("iasp.rels").map_err(backend)?;
         let events = kv.cf("uasm.events").map_err(backend)?;
         let records = kv.cf("uasm.records").map_err(backend)?;
+        let documents = kv.cf("uasm.documents").map_err(backend)?;
         let cmdb = CmdbStore::new(kv.clone()).map_err(backend)?;
         let register = AssetRegisterStore::new(kv.clone()).map_err(backend)?;
         let graph = GraphStore::new(kv.clone(), "cmdb").map_err(backend)?;
@@ -235,6 +243,7 @@ impl UasmStore {
             graph,
             writer: Mutex::new(Writer { family: "uasm".into(), by: None }),
             records,
+            documents,
             in_txn: false,
             rt: Some(rt),
         })

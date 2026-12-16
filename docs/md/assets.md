@@ -24,6 +24,8 @@ kind: reference
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
 | event | one fact in an asset's life | every changing verb | never | never | `show` |
 | CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (ifsv) |
+| contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex icas create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex icas list contracts`, `show contract` |
+| cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex icas add cost`, `set depreciation` | `set depreciation` | never | `aoex icas list costs`, `report value` |
 | register record | the lifecycle of the asset | the first write of an asset | `aoex icas adopt asset`, `aoex icas transition asset`, the register (ifas) | `merge` (the absorbed asset; a managed record is kept over one discovery only found) | `aoex icas audit assets`, the register (ifas) |
 
 ## 2. The asset
@@ -47,7 +49,7 @@ kind: reference
 | `seq` | 1, 2, 3 … per asset |
 | `at` | when it happened |
 | `family` | the family that wrote it |
-| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, `adopted`, `transitioned`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
 | `data` | the event's own fields; `by` names the account |
 
 ## 4. Files
