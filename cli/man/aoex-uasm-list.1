@@ -4,7 +4,7 @@
 .SH NAME
 list \- The register, or the part of it with a facet, of a class, or with gaps
 .SH SYNOPSIS
-\fBlist\fR [\fB\-\-facet\fR] [\fB\-\-class\fR] [\fB\-\-gaps\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+\fBlist\fR [\fB\-\-facet\fR] [\fB\-\-class\fR] [\fB\-\-gaps\fR] [\fB\-\-stale\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 The register, or the part of it with a facet, of a class, or with gaps
 .SH OPTIONS
@@ -27,6 +27,9 @@ true
 .IP \(bu 2
 false
 .RE
+.TP
+\fB\-\-stale\fR \fI<STALE>\fR [default: 0]
+Only assets discovery saw once and has not seen for this many days; 0 = no filter. An asset no discovery ever saw is never stale
 .TP
 \fB\-\-store\fR \fI<STORE>\fR
 The store — one redb file. Empty = `$AO_UASM_STORAGE_REGISTER`, else the family\*(Aqs store under the data root (`$AO_DATA/uasm/uasm.redb`)

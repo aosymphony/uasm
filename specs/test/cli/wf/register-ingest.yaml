@@ -58,6 +58,17 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/web.json --path events.0.family --eq disc
     && grep -q "UASM1003I" "${SCRATCH}"/web.err
     && aoex uasm list --class vm --store "${STORE}" --output text | grep -q db-01
+- name: stale-is-by-the-last-sighting
+  # the fixtures were seen on a fixed day; seen again now, web-01 is not stale
+  command: >-
+    aoex uasm list --stale 1 --store "${STORE}" > "${SCRATCH}"/stale.json
+    && aoex util assert --file "${SCRATCH}"/stale.json --path "" --len 2
+    && aoex util assert --file "${SCRATCH}"/stale.json --path 0.last_seen --exists
+    && sed "s/2026-11-01T08:00:00Z/$(date -u +%FT%TZ)/" "${FIXTURES}"/web-01.json > "${SCRATCH}"/again.json
+    && aoex uasm ingest --store "${STORE}" --files "${SCRATCH}"/again.json > /dev/null
+    && aoex uasm list --stale 1 --store "${STORE}" > "${SCRATCH}"/stale2.json
+    && aoex util assert --file "${SCRATCH}"/stale2.json --path "" --len 1
+    && aoex util assert --file "${SCRATCH}"/stale2.json --path 0.name --eq db-01
 - name: an-unknown-asset-is-refused
   command: >-
     rc=0; aoex uasm show --code pasm:NONE --store "${STORE}" > /dev/null 2> "${SCRATCH}"/none.err || rc=$?;
@@ -83,6 +94,8 @@ edges:
 - from: hosts-and-their-relationship-land-whole
   to: read-back-by-facet-and-id
 - from: read-back-by-facet-and-id
+  to: stale-is-by-the-last-sighting
+- from: stale-is-by-the-last-sighting
   to: an-unknown-asset-is-refused
 - from: an-unknown-asset-is-refused
   to: two-names-for-one-asset-are-refused

@@ -96,13 +96,14 @@ aoex uasm show (--id HEX | --code NS:CODE | --serial MFR:SERIAL)
 ## list
 
 ```
-aoex uasm list [--facet FACET] [--class CLASS] [--gaps true]
+aoex uasm list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS]
 ```
 
 - `--facet` keeps the assets with the facet (stored, or implied by an old kind).
 - `--class` keeps the assets of the class.
 - `--gaps true` keeps the assets that lack a facet their class expects.
-- Answers one row per asset: id, name, class, facets, gaps.
+- `--stale DAYS` keeps the assets discovery saw once and has not seen for that many days; an asset no discovery ever saw is never stale; 0 = no filter.
+- Answers one row per asset: id, name, class, facets, gaps, last_seen (the last sighting by a discovery source; null = none).
 
 ## set facet
 

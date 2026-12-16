@@ -144,6 +144,14 @@ commands:
         possible_values:
         - 'true'
         - 'false'
+      stale:
+        help: |-
+          Only assets discovery saw once and has not seen for this
+          many days; 0 = no filter. An asset no discovery ever saw
+          is never stale
+        type: uint
+        value: STALE
+        default: '0'
       store:
         help: |-
           The store — one redb file. Empty =
@@ -401,6 +409,7 @@ commands:
             - facet
             - class
             - gaps
+            - stale
             - store
             - output
           merge:

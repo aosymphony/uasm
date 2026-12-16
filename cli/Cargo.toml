@@ -17,6 +17,7 @@ path = "src/main.rs"
 uasm-lib-stor = { path = "../lib/stor" }
 fndn-asset-entity.workspace = true
 anyhow.workspace = true
+chrono.workspace = true
 clap.workspace = true
 clap_mangen.workspace = true
 command-spec = { workspace = true, features = ["rest"] }
