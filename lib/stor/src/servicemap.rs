@@ -1,9 +1,10 @@
 //! SERVICE MAPS: what a service needs, read from the connections discovery
 //! recorded. A map names the service, its ENTRY (the listener its users
 //! reach) and who answers for it; its members are found by following
-//! `DependsOn` from a listener, and from its host where no process could be
-//! told, and `HostedOn` to the host. A map keeps what it saw, so a refresh
-//! says what joined and what left.
+//! `DependsOn` from a listener and `HostedOn` to its host. A connection
+//! discovery could give to no process is the host's: it may be any
+//! service's there, so a map counts these and follows them only when asked.
+//! A map keeps what it saw, so a refresh says what joined and what left.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -55,6 +56,12 @@ pub struct ServiceMap {
     pub hops: u32,
     /// A connection not seen for this many days is no dependency any more.
     pub days: u32,
+    /// Follow the connections of a host that no process could be told for.
+    #[serde(default)]
+    pub host_connections: bool,
+    /// Such connections of its hosts that were not followed.
+    #[serde(default)]
+    pub unattributed: usize,
     pub at: DateTime<Utc>,
     pub members: Vec<Member>,
     pub links: Vec<Link>,
@@ -75,7 +82,7 @@ fn is_service(a: &Asset) -> bool {
     matches!(&a.kind, ifas_entity::AssetKind::Other { category, kind } if category == "application" && kind == "service")
 }
 
-fn walk(entry: &Asset, assets: &BTreeMap<AssetId, Asset>, rels: &[Relationship], hops: u32) -> (Vec<Member>, Vec<Link>) {
+fn walk(entry: &Asset, assets: &BTreeMap<AssetId, Asset>, rels: &[Relationship], hops: u32, by_host: bool) -> (Vec<Member>, Vec<Link>, usize) {
     let mut out: BTreeMap<AssetId, Vec<&Relationship>> = BTreeMap::new();
     for r in rels {
         out.entry(r.from).or_default().push(r);
@@ -84,16 +91,23 @@ fn walk(entry: &Asset, assets: &BTreeMap<AssetId, Asset>, rels: &[Relationship],
     let name = |id: &AssetId| assets.get(id).map_or_else(|| id.to_hex()[..12].to_string(), |a| a.name.clone());
     let mut members = vec![Member { asset: entry.id.to_hex(), name: entry.name.clone(), role: "entry".into(), level: 0 }];
     let mut links = BTreeSet::new();
+    let mut unattributed = 0;
     let mut seen = BTreeSet::from([entry.id]);
     let mut queue = VecDeque::from([(entry.id, 0u32)]);
     while let Some((id, level)) = queue.pop_front() {
         let mut next: Vec<(AssetId, AssetId, &str)> = of(&id, RelationshipKind::DependsOn).into_iter().map(|t| (id, t, "depends-on")).collect();
         for host in of(&id, RelationshipKind::HostedOn) {
             links.insert(Link { from: id.to_hex(), to: host.to_hex(), kind: "hosted-on".into() });
-            if seen.insert(host) {
+            let new = seen.insert(host);
+            if new {
                 members.push(Member { asset: host.to_hex(), name: name(&host), role: "host".into(), level });
             }
-            next.extend(of(&host, RelationshipKind::DependsOn).into_iter().map(|t| (host, t, "host-depends-on")));
+            let loose = of(&host, RelationshipKind::DependsOn);
+            if by_host {
+                next.extend(loose.into_iter().map(|t| (host, t, "host-depends-on")));
+            } else if new {
+                unattributed += loose.len();
+            }
         }
         if level >= hops {
             continue;
@@ -106,7 +120,7 @@ fn walk(entry: &Asset, assets: &BTreeMap<AssetId, Asset>, rels: &[Relationship],
             }
         }
     }
-    (members, links.into_iter().collect())
+    (members, links.into_iter().collect(), unattributed)
 }
 
 impl UasmStore {
@@ -137,17 +151,20 @@ impl UasmStore {
         }
     }
 
-    fn look(&self, entry: &Asset, hops: u32, days: u32, now: DateTime<Utc>) -> UasmResult<(Vec<Member>, Vec<Link>)> {
-        let since = now - Duration::days(i64::from(days));
+    /// Read what `m` consists of now into it.
+    fn look(&self, m: &mut ServiceMap, entry: &Asset, now: DateTime<Utc>) -> UasmResult<()> {
+        let since = now - Duration::days(i64::from(m.days));
         let assets = self.all_assets()?.into_iter().map(|a| (a.id, a)).collect();
         // where a listener runs does not age: only a connection may end
         let rels: Vec<Relationship> = self.all_rels()?.into_iter().filter(|r| r.kind != RelationshipKind::DependsOn || r.last_seen >= since).collect();
-        Ok(walk(entry, &assets, &rels, hops))
+        (m.members, m.links, m.unattributed) = walk(entry, &assets, &rels, m.hops, m.host_connections);
+        (m.at, m.entry, m.entry_name) = (now, entry.id.to_hex(), entry.name.clone());
+        Ok(())
     }
 
     /// Map a service from its entry and keep the map.
     #[allow(clippy::too_many_arguments)]
-    pub fn create_service_map(&self, service: &str, entry: &Asset, owner: &str, hops: u32, days: u32, by: &str, now: DateTime<Utc>) -> UasmResult<ServiceMap> {
+    pub fn create_service_map(&self, service: &str, entry: &Asset, owner: &str, hops: u32, days: u32, host_connections: bool, by: &str, now: DateTime<Utc>) -> UasmResult<ServiceMap> {
         let service = service.trim();
         if service.is_empty() || owner.trim().is_empty() {
             return Err(UasmError::Refused("a service map needs the service's name and who answers for it".into()));
@@ -155,19 +172,22 @@ impl UasmStore {
         if self.document::<ServiceMap>(KIND, service)?.is_some() {
             return Err(UasmError::Refused(format!("there is a service map {service} — refresh it, or delete it first")));
         }
-        let (members, links) = self.look(entry, hops, days, now)?;
-        let m = ServiceMap {
+        let mut m = ServiceMap {
             service: service.into(),
-            entry: entry.id.to_hex(),
-            entry_name: entry.name.clone(),
+            entry: String::new(),
+            entry_name: String::new(),
             owner: owner.trim().into(),
             hops,
             days,
+            host_connections,
+            unattributed: 0,
             at: now,
-            changes: vec![MapChange { at: now, by: by.into(), joined: members.iter().map(|m| m.name.clone()).collect(), left: vec![] }],
-            members,
-            links,
+            members: vec![],
+            links: vec![],
+            changes: vec![],
         };
+        self.look(&mut m, entry, now)?;
+        m.changes.push(MapChange { at: now, by: by.into(), joined: m.members.iter().map(|x| x.name.clone()).collect(), left: vec![] });
         self.put_document(KIND, service, &m)?;
         Ok(m)
     }
@@ -186,15 +206,15 @@ impl UasmStore {
         let mut m = self.service_map(service)?;
         let id = crate::events::parse_hex_id(&m.entry).ok_or_else(|| UasmError::NotFound(m.entry.clone()))?;
         let entry = self.get_asset(&id)?.ok_or_else(|| UasmError::Refused(format!("service map {service}: its entry {} is no longer in the register", m.entry_name)))?;
-        let (members, links) = self.look(&entry, m.hops, m.days, now)?;
+        let before = m.members.clone();
+        self.look(&mut m, &entry, now)?;
         let ids = |v: &[Member]| v.iter().map(|x| x.asset.clone()).collect::<BTreeSet<_>>();
-        let (old, new) = (ids(&m.members), ids(&members));
+        let (old, new) = (ids(&before), ids(&m.members));
         let names = |v: &[Member], not: &BTreeSet<String>| v.iter().filter(|x| !not.contains(&x.asset)).map(|x| x.name.clone()).collect::<Vec<_>>();
-        let c = MapChange { at: now, by: by.into(), joined: names(&members, &old), left: names(&m.members, &new) };
+        let c = MapChange { at: now, by: by.into(), joined: names(&m.members, &old), left: names(&before, &new) };
         if !c.joined.is_empty() || !c.left.is_empty() {
             m.changes.push(c.clone());
         }
-        (m.members, m.links, m.at, m.entry, m.entry_name) = (members, links, now, entry.id.to_hex(), entry.name);
         self.put_document(KIND, &m.service, &m)?;
         Ok((m, c))
     }
@@ -278,16 +298,18 @@ mod tests {
         assert_eq!(s.service_candidates().unwrap().iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["p:443 on h1"]);
         let e = s.service_entry("h1:443").unwrap();
         assert!(s.service_entry("h1:444").is_err());
-        let m = s.create_service_map("shop", &e, "web team", 5, 30, "ann", Utc::now()).unwrap();
+        let m = s.create_service_map("shop", &e, "web team", 5, 30, true, "ann", Utc::now()).unwrap();
         assert_eq!(
             names(&m),
             [("p:443 on h1", "entry", 0), ("h1", "host", 0), ("p:8080 on h2", "service", 1), ("h2", "host", 1), ("p:5432 on h3", "service", 2), ("h3", "host", 2)]
         );
         assert!(m.links.iter().any(|l| l.kind == "host-depends-on"), "said where no process could be told");
         assert!(s.service_candidates().unwrap().is_empty());
-        assert!(s.create_service_map("shop", &e, "x", 5, 30, "ann", Utc::now()).is_err());
-        assert!(s.create_service_map("two", &e, "", 5, 30, "ann", Utc::now()).is_err());
-        let one = s.create_service_map("near", &e, "x", 1, 30, "ann", Utc::now()).unwrap();
+        let p = s.create_service_map("told", &e, "x", 5, 30, false, "ann", Utc::now()).unwrap();
+        assert_eq!((p.members.len(), p.unattributed), (4, 1), "a connection of the host is counted, not claimed");
+        assert!(s.create_service_map("shop", &e, "x", 5, 30, true, "ann", Utc::now()).is_err());
+        assert!(s.create_service_map("two", &e, "", 5, 30, true, "ann", Utc::now()).is_err());
+        let one = s.create_service_map("near", &e, "x", 1, 30, true, "ann", Utc::now()).unwrap();
         assert_eq!(one.members.len(), 4, "one level");
         s.delete_service_map("near").unwrap();
         assert!(s.service_map("near").is_err());
@@ -297,7 +319,7 @@ mod tests {
     fn a_refresh_says_what_joined_and_what_left() {
         let (s, v) = estate();
         let e = s.service_entry("h1:443").unwrap();
-        s.create_service_map("shop", &e, "web team", 5, 30, "ann", Utc::now()).unwrap();
+        s.create_service_map("shop", &e, "web team", 5, 30, true, "ann", Utc::now()).unwrap();
         let (_, c) = s.refresh_service_map("shop", "ann", Utc::now()).unwrap();
         assert_eq!((c.joined.len(), c.left.len()), (0, 0));
         s.ingest(vec![], vec![rel(&v[4], &v[6], RelationshipKind::DependsOn)]).unwrap();

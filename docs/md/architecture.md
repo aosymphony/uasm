@@ -112,7 +112,8 @@ kind: architecture
 ## 5d. Service maps
 
 - `servicemap.rs` keeps a map per service: its entry, who answers for it, its members, the links between them and the changes.
-- The members follow `DependsOn` from a listener, and from its host where no process could be told (`host-depends-on`), and `HostedOn` to the host, up to `hops` levels.
+- The members follow `DependsOn` from a listener and `HostedOn` to its host, up to `hops` levels.
+- A connection discovery could give to no process is the host's: counted as `unattributed`, and followed (`host-depends-on`) only with `host_connections`.
 - A connection not seen for `days` days is no dependency any more; where a listener runs does not age.
 - `refresh_service_map` reads the connections again and says what joined and what left.
 - `service_candidates()` lists the listeners that depend on something, that no listener depends on and that no map has.
