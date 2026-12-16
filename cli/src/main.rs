@@ -163,10 +163,11 @@ enum Cmd {
     Set(SetCmd),
     /// The built-in class catalogue: each class and the facets it expects.
     Classes(ClassesArgs),
-    /// Unite the assets that share a serial number.
+    /// Unite the assets that are one by the estate's rules.
     ///
-    /// The serial is the natural join: the same scanner on a nameplate and
-    /// in discovery. The asset the register has known longest keeps its
+    /// Without rules of its own the estate has one: the same serial number,
+    /// on a nameplate and in discovery. `aoex icas import rules` names other
+    /// keys. The asset the register has known longest keeps its
     /// id; every key stays as an alias. `--dry-run true` (the default)
     /// reports what would be merged and changes nothing.
     Merge(MergeArgs),
@@ -657,7 +658,7 @@ fn classes(a: ClassesArgs) {
 
 fn merge(a: MergeArgs) {
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("uasm") };
-    let groups = s.merge_by_serial(a.dry_run).unwrap_or_else(|e| uasm_failed(e));
+    let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| uasm_failed(e));
     let n_assets: usize = groups.iter().map(|g| g.absorbed.len() + 1).sum();
     for g in &groups {
         for c in &g.conflicts {

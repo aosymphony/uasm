@@ -2,13 +2,13 @@
 .el .ds Aq '
 .TH merge 1  "merge " 
 .SH NAME
-merge \- Unite the assets that share a serial number
+merge \- Unite the assets that are one by the estate\*(Aqs rules
 .SH SYNOPSIS
 \fBmerge\fR [\fB\-\-dry\-run\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
-Unite the assets that share a serial number.
+Unite the assets that are one by the estate\*(Aqs rules.
 .PP
-The serial is the natural join: the same scanner on a nameplate and in discovery. The asset the register has known longest keeps its id; every key stays as an alias. `\-\-dry\-run true` (the default) reports what would be merged and changes nothing.
+Without rules of its own the estate has one: the same serial number, on a nameplate and in discovery. `aoex icas import rules` names other keys. The asset the register has known longest keeps its id; every key stays as an alias. `\-\-dry\-run true` (the default) reports what would be merged and changes nothing.
 .SH OPTIONS
 .TP
 \fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: true]

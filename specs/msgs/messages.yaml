@@ -65,7 +65,7 @@ messages:
     text: "{serial}: {conflict}"
   1023:
     severity: I
-    text: "no assets share a serial — nothing to merge"
+    text: "no two assets are one by the estate's rules — nothing to merge"
   1030:
     severity: I
     text: "migration from {from} ({source}), dry run: read {read}, would write {would_write}, already present {already_present}, merged {merged}, conflicts {conflicts} — nothing changed"

@@ -73,6 +73,7 @@ pub mod manage;
 pub mod merge;
 pub mod migrate;
 pub mod records;
+pub mod rules;
 pub mod staged;
 #[cfg(test)]
 mod prim_roots_diff;

@@ -30,6 +30,10 @@
 //!    existed) every family the stored facet's evidence names is one of
 //!    the feeder's.
 //!
+//! The estate may say whose word counts ([`crate::rules`], PRECEDENCE):
+//! between two families it names, the stronger one's value is kept or
+//! written and nobody is asked.
+//!
 //! The feeder's families are the families of the incoming facet's
 //! evidence. Readings (power, meters) and every field outside [`GUARDED`]
 //! are not guarded: the newest wins.
@@ -215,12 +219,25 @@ impl UasmStore {
         Ok(stored_by.iter().all(|f| feeder.contains(f)))
     }
 
+    /// The families that wrote the stored value of `key`: its writer
+    /// record's, else those the facet's evidence names.
+    fn writers(&self, id: &AssetId, key: &str, old: &Value, stored_by: &[String]) -> AssetResult<Vec<String>> {
+        let field = key.split_once('.').map_or(key, |(_, f)| f);
+        if let Some(w) = self.record(id, WRITER_DISCIPLINE, key)?.filter(|w| w.get("value").is_some_and(|v| same_value(field, v, old))) {
+            if let Some(a) = w.get("families").and_then(Value::as_array) {
+                return Ok(a.iter().filter_map(Value::as_str).map(String::from).collect());
+            }
+        }
+        Ok(stored_by.to_vec())
+    }
+
     /// Run the guard on `incoming` against the stored `existing`: blank
     /// every held field in `incoming` and return what was held, with the
     /// reviews to write.
     pub(crate) fn guard(&self, incoming: &mut Asset, existing: &Asset, feed: &Feed) -> AssetResult<Guarded> {
         let mut out = Guarded::default();
         let at = now();
+        let rules = self.rules().map_err(backend)?;
         for (facet, field) in GUARDED {
             let inf = facet_json(incoming, facet)?;
             let new = inf.get(*field).cloned().unwrap_or(Value::Null);
@@ -238,8 +255,16 @@ impl UasmStore {
             if self.own_value(&existing.id, &key, &old, &stored_by, &feeder, feed)? {
                 continue;
             }
+            // the estate's precedence, where it names both sides ([`crate::rules`])
+            let wins = rules.feeder_wins(&key, &feeder, &self.writers(&existing.id, &key, &old, &stored_by)?);
+            if wins == Some(true) {
+                continue;
+            }
             blank(incoming, facet, field)?;
             out.held.push(key.clone());
+            if wins == Some(false) {
+                continue;
+            }
             if let Some(p) = self.review_record(&existing.id, &key)? {
                 if p.state == "kept" && same_value(field, &p.discovered, &new) {
                     continue;

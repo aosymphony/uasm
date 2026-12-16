@@ -133,7 +133,7 @@ aoex uasm classes
 aoex uasm merge [--dry-run true|false]
 ```
 
-- Groups the assets that share a serial; the asset known longest keeps its id.
+- Groups the assets that are one by the estate's rules (`aoex icas import rules`; without any, the ones that share a serial); the asset known longest keeps its id.
 - `--dry-run true` (the default) reports the groups and their conflicts and changes nothing (`UASM1020I`).
 - `--dry-run false` merges them in one write transaction (`UASM1021S`).
 - Every conflicting field is a warning (`UASM1022W`); the kept asset's value stays.

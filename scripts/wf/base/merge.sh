@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # merge.sh — standalone shell form of ../../../specs/run/wf/base/merge.yaml.
-# Unite the assets that share a serial number
+# Unite the assets that are one by the estate's rules
 # 1 step(s).
 # Optional (--flag, or environment variable): --workflow, --workload,
 # --dry-run, --store, --output
