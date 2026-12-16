@@ -26,7 +26,8 @@ use chrono::{DateTime, Duration, Utc};
 use ifas_asset::{Lifecycle, ManagedAsset};
 use ifas_entity::store::AssetStore;
 use ifas_entity::{Asset, AssetId, DiscoverySource, FacetKind, IdentityKey};
-use ifas_stor_prs::Change;
+use ifas_stor_prs::disposal::{Request, Who};
+use ifas_stor_prs::{Change, Disposal, RegisterError};
 use serde::Serialize;
 
 use crate::{backend, UasmError, UasmResult, UasmStore};
@@ -104,6 +105,15 @@ pub fn last_sighting(a: &Asset) -> Option<DateTime<Utc>> {
 /// Seen once, and not within `days` of `now`.
 pub fn is_stale(a: &Asset, now: DateTime<Utc>, days: u32) -> bool {
     last_sighting(a).is_some_and(|t| now - t > Duration::days(i64::from(days)))
+}
+
+/// A register's no: its rule as a refusal, anything else a store fault.
+fn rule(e: RegisterError) -> UasmError {
+    match e {
+        RegisterError::Disposal(_) | RegisterError::Transition(_) => UasmError::Refused(e.to_string()),
+        RegisterError::Unknown(id) => UasmError::NotFound(id.to_hex()),
+        e => backend(e).into(),
+    }
 }
 
 fn finding(a: &Asset, m: Option<&ManagedAsset>, other_register: bool, now: DateTime<Utc>, days: u32) -> &'static str {
@@ -239,6 +249,38 @@ impl UasmStore {
         })
     }
 
+    /// Ask for an asset's disposal (`ifas_stor_prs::disposal`): the proof
+    /// that its data is gone, or the reason why it held none. The evidence
+    /// is kept in `evidence_dir`. A `disposal-requested` event.
+    pub fn request_disposal(&self, id: &AssetId, r: &Request, evidence_dir: &std::path::Path, act: Act) -> UasmResult<Disposal> {
+        let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        self.atomically(|s| {
+            let d = s.wait(s.register.request_disposal(id, r, evidence_dir, Who { by: act.by, via: act.via, at: &at })).map_err(rule)?;
+            s.trail(id, act, None, None)?;
+            s.append_event(id, "disposal-requested", serde_json::to_value(&d).map_err(backend)?)?;
+            Ok(d)
+        })
+    }
+
+    /// Approve (the asset is `Disposed`) or reject a disposal, as a second
+    /// person. All or nothing.
+    pub fn decide_disposal(&self, id: &AssetId, approve: bool, note: &str, act: Act) -> UasmResult<Disposal> {
+        let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+        self.atomically(|s| {
+            let from = s.managed(id)?.map(|m| m.lifecycle);
+            let (d, m) = s.wait(s.register.decide_disposal(id, approve, note, Who { by: act.by, via: act.via, at: &at })).map_err(rule)?;
+            s.trail(id, act, from.filter(|_| approve), Some(m.lifecycle).filter(|_| approve))?;
+            let data = serde_json::json!({ "note": d.decision_note });
+            s.append_event(id, if approve { "disposed" } else { "disposal-rejected" }, data)?;
+            Ok(d)
+        })
+    }
+
+    /// Every disposal, by the time it was asked for.
+    pub fn disposals(&self) -> UasmResult<Vec<Disposal>> {
+        Ok(self.wait(self.register.disposals()).map_err(backend)?)
+    }
+
     /// The register against discovery, every asset, by finding and name.
     pub fn audit(&self, now: DateTime<Utc>, days: u32) -> UasmResult<Audit> {
         // an asset another register brought (pasm's, plnt's record) is registered there
@@ -325,6 +367,31 @@ pub(crate) mod tests {
         // a new sighting keeps the state and the owner
         s.put_asset(host("a.example.com", "a")).unwrap();
         assert_eq!(s.managed(&id).unwrap().unwrap().lifecycle, Lifecycle::Retired);
+    }
+
+    #[test]
+    fn a_disposal_needs_two_people_is_written_off_and_follows_a_merge() {
+        let t = tempfile::tempdir().unwrap();
+        let s = store();
+        let a = host("old.example.org", "old");
+        let id = a.id;
+        s.put_asset(a).unwrap();
+        s.adopt(&id, "ops", Lifecycle::Deployed, ACT).unwrap();
+        let r = Request { way: "recycled".into(), no_data_reason: "diskless".into(), ..Default::default() };
+        assert!(matches!(s.request_disposal(&id, &r, t.path(), ACT), Err(UasmError::Refused(_))), "in use");
+        s.transition(&id, Lifecycle::Retired, ACT).unwrap();
+        assert!(matches!(s.transition(&id, Lifecycle::Disposed, ACT), Err(UasmError::Refused(_))), "no side door");
+        s.request_disposal(&id, &r, t.path(), ACT).unwrap();
+        assert!(matches!(s.decide_disposal(&id, true, "", ACT), Err(UasmError::Refused(_))), "the one who asked");
+        // found twice: the disposal goes with the asset
+        let b = host("old2.example.org", "old2");
+        let ib = b.id;
+        s.put_asset(b).unwrap();
+        s.merge_into(&ib, &id).unwrap();
+        s.decide_disposal(&ib, true, "", Act { by: "bob", ..ACT }).unwrap();
+        assert_eq!(s.managed(&ib).unwrap().unwrap().lifecycle, Lifecycle::Disposed);
+        assert_eq!(s.disposals().unwrap()[0].decided_by, "bob");
+        assert_eq!(s.events(&ib).unwrap().last().unwrap().what, "disposed");
     }
 
     #[test]

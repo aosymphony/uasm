@@ -80,6 +80,8 @@ mod prim_roots_diff;
 /// The asset model the store holds (fndn `fndn-asset-entity`), for the
 /// feeding families.
 pub use ifas_entity;
+/// How an asset leaves: the request and the record of a disposal.
+pub use ifas_stor_prs::disposal;
 pub use events::AssetEvent;
 pub use facets::{merge_json, AssetGap};
 pub use guard::{Feed, Guarded, Review};
@@ -503,6 +505,7 @@ impl UasmStore {
                 self.wait(self.register.put(&m)).map_err(backend)?;
             }
         }
+        self.wait(self.register.move_disposal(secondary, primary)).map_err(backend)?;
         // remove the secondary entity (raw record and both records)
         self.wait(self.cmdb.remove_ci(secondary)).map_err(backend)?;
         self.wait(self.register.remove(secondary)).map_err(backend)?;
