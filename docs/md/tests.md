@@ -28,7 +28,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 ## 2. The commands and their tests
 
-10 commands; 8 have every test kind their class requires.
+11 commands; 8 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -38,6 +38,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 |---|---|---|---|---|
 | `classes` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `classes` | unit | `aoex-uasm` `classes_lists_the_builtin_catalogue_with_unique_codes` | test | classes lists the builtin catalogue with unique codes |
+| `delete policy` | — | — | — | not tested yet |
 | `get policy` | — | — | — | excluded by the test plan |
 | `ingest` | cli | `facets-and-gaps` | exit | facets written by key=value and by JSON, merged with their evidence |
 | `ingest` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
@@ -101,7 +102,11 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 ## 3. Not tested yet
 
-Every command has every required kind.
+A required kind without a test, and the rule that requires it.
+
+| command | missing | required because |
+|---|---|---|
+| `delete policy` | cli | every command |
 
 ## 4. Called, the result not checked
 
