@@ -38,7 +38,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 |---|---|---|---|---|
 | `classes` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `classes` | unit | `aoex-uasm` `classes_lists_the_builtin_catalogue_with_unique_codes` | test | classes lists the builtin catalogue with unique codes |
-| `delete policy` | — | — | — | not tested yet |
+| `delete policy` | — | — | — | excluded by the test plan |
 | `get policy` | — | — | — | excluded by the test plan |
 | `ingest` | cli | `facets-and-gaps` | exit | facets written by key=value and by JSON, merged with their evidence |
 | `ingest` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
@@ -102,11 +102,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 ## 3. Not tested yet
 
-A required kind without a test, and the rule that requires it.
-
-| command | missing | required because |
-|---|---|---|
-| `delete policy` | cli | every command |
+Every command has every required kind.
 
 ## 4. Called, the result not checked
 
@@ -116,6 +112,7 @@ None.
 
 | command | reason |
 |---|---|
+| `delete policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 | `get policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 | `set policy` | the router's own commands (ao-clap, the same code in every family) — tested once, by aoex's scenario policy-router |
 
