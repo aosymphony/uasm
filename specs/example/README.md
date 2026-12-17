@@ -12,7 +12,7 @@ Each example is a runnable workflow that builds a register of its own in a throw
 Run them with the family's own entry point:
 
 ```
-aoex sdlc run example --family uasm --list true          # the catalogue
+aoex sdlc run example --family uasm --list-only true          # the catalogue
 aoex sdlc run example --family uasm --name one-register    # one of them
 ```
 
