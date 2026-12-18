@@ -165,7 +165,8 @@ impl Rules {
     /// its strongest family, a stored value as the strongest that wrote it.
     pub(crate) fn feeder_wins(&self, field: &str, feeder: &[String], stored_by: &[String]) -> Option<bool> {
         let order = self.order(field)?;
-        let rank = |fs: &[String]| fs.iter().filter_map(|f| order.iter().position(|o| o == f)).min();
+        // a rule may name a family as it was called when the rule was written ([`crate::renamed_families`])
+        let rank = |fs: &[String]| fs.iter().filter_map(|f| order.iter().position(|o| crate::renamed_families::current(o) == crate::renamed_families::current(f))).min();
         let (f, s) = (rank(feeder)?, rank(stored_by)?);
         (f != s).then_some(f < s)
     }

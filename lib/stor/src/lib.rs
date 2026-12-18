@@ -74,6 +74,7 @@ pub mod manage;
 pub mod merge;
 pub mod migrate;
 pub mod records;
+pub mod renamed_families;
 pub mod rules;
 pub mod servicemap;
 pub mod staged;
