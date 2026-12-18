@@ -157,7 +157,7 @@ fn families(facet: &Value) -> Vec<String> {
     let mut v: Vec<String> = facet
         .get("evidence")
         .and_then(Value::as_array)
-        .map(|ev| ev.iter().filter_map(|e| e.get("family").and_then(Value::as_str).map(String::from)).collect())
+        .map(|ev| ev.iter().filter_map(|e| e.get("family").and_then(Value::as_str).map(crate::renamed_families::current_owned)).collect())
         .unwrap_or_default();
     v.sort();
     v.dedup();
@@ -212,7 +212,8 @@ impl UasmStore {
         }
         if let Some(w) = self.record(id, WRITER_DISCIPLINE, key)? {
             if w.get("value").is_some_and(|v| same_value(field, v, old)) {
-                let by: Vec<&str> = w.get("families").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+                // a writer record names the family as it was called then ([`crate::renamed_families`])
+                let by: Vec<&str> = w.get("families").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(crate::renamed_families::current).collect()).unwrap_or_default();
                 return Ok(by.iter().any(|f| feeder.iter().any(|g| g == f)));
             }
         }
@@ -225,7 +226,7 @@ impl UasmStore {
         let field = key.split_once('.').map_or(key, |(_, f)| f);
         if let Some(w) = self.record(id, WRITER_DISCIPLINE, key)?.filter(|w| w.get("value").is_some_and(|v| same_value(field, v, old))) {
             if let Some(a) = w.get("families").and_then(Value::as_array) {
-                return Ok(a.iter().filter_map(Value::as_str).map(String::from).collect());
+                return Ok(a.iter().filter_map(Value::as_str).map(crate::renamed_families::current_owned).collect());
             }
         }
         Ok(stored_by.to_vec())
