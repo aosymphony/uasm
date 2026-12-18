@@ -112,9 +112,9 @@ commands:
             value: COMMAND
           json:
             help: |-
-              Machine-readable: one JSON object (`{family, policies:
-              […]}`)
+              `--output json` in its former spelling (still taken)
             value: JSON
+            hidden: true
             possible_values:
             - 'true'
             - 'false'
