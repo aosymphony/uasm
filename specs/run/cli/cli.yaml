@@ -7,7 +7,7 @@ about_long: |-
   (physical, compute, software, connectivity, data, autonomy), and
   what it is called is its class. Every change of an asset is an
   event, and nothing in the log is edited or deleted. pasm and
-  icas feed the register; discovery streams into it.
+  icam feed the register; discovery streams into it.
 commands:
   classes:
     about: |-
@@ -223,7 +223,7 @@ commands:
       Unite the assets that are one by the estate's rules.
 
       Without rules of its own the estate has one: the same serial
-      number, on a nameplate and in discovery. `aoex icas import
+      number, on a nameplate and in discovery. `aoex icam import
       rules` names other keys. The asset the register has known
       longest keeps its id; every key stays as an alias. `--dry-run
       true` (the default) reports what would be merged and changes
@@ -259,9 +259,9 @@ commands:
         - text
         global: true
   migrate:
-    about: Take in the register of pasm or the store of icas
+    about: Take in the register of pasm or the store of icam
     about_long: |-
-      Take in the register of pasm or the store of icas.
+      Take in the register of pasm or the store of icam.
 
       A dry run unless `--real true`; idempotent (a second run writes
       nothing); the source is never changed. An asset arriving with
@@ -270,17 +270,17 @@ commands:
     parameters:
       from:
         help: |-
-          Where from: `pasm` (its register file) or `icas` (its
+          Where from: `pasm` (its register file) or `icam` (its
           store)
         type: enum
         value: FROM
         required: true
         possible_values:
         - pasm
-        - icas
+        - icam
       source:
         help: |-
-          The source: pasm's `assets.json`, or icas's `icas.redb`;
+          The source: pasm's `assets.json`, or icam's `icam.redb`;
           it is only read
         type: path
         value: SOURCE
@@ -466,7 +466,7 @@ commands:
             - store
             - output
           migrate:
-            about: Take in the register of pasm or the store of icas
+            about: Take in the register of pasm or the store of icam
             parameters:
             - from
             - real
