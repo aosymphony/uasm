@@ -5,7 +5,7 @@
 //! There is no physical/ICT split in it: what an asset is made of is its
 //! facets (physical, compute, software, connectivity, data, autonomy), and
 //! what it is called is its class.
-//! pasm (the property activities) and icas (the ICT activities) feed it.
+//! pasm (the property activities) and icam (the ICT activities) feed it.
 //!
 //! Every verb carries a card under `specs/run/wf/base/<verb>.yaml`; the
 //! shared family router (`command_spec::router`) runs a card through the
@@ -138,7 +138,7 @@ fn uasm_failed(e: UasmError) -> ! {
                   anything of value; what it is made of is its facets (physical, compute, \
                   software, connectivity, data, autonomy), and what it is called is its class. \
                   Every change of an asset is an event, and nothing in the log is edited or \
-                  deleted. pasm and icas feed the register; discovery streams into it."
+                  deleted. pasm and icam feed the register; discovery streams into it."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -166,12 +166,12 @@ enum Cmd {
     /// Unite the assets that are one by the estate's rules.
     ///
     /// Without rules of its own the estate has one: the same serial number,
-    /// on a nameplate and in discovery. `aoex icas import rules` names other
+    /// on a nameplate and in discovery. `aoex icam import rules` names other
     /// keys. The asset the register has known longest keeps its
     /// id; every key stays as an alias. `--dry-run true` (the default)
     /// reports what would be merged and changes nothing.
     Merge(MergeArgs),
-    /// Take in the register of pasm or the store of icas.
+    /// Take in the register of pasm or the store of icam.
     ///
     /// A dry run unless `--real true`; idempotent (a second run writes
     /// nothing); the source is never changed. An asset arriving with the
@@ -359,10 +359,10 @@ struct MergeArgs {
 
 #[derive(clap::Args)]
 struct MigrateArgs {
-    /// Where from: `pasm` (its register file) or `icas` (its store)
-    #[arg(long, value_name = "FROM", value_parser = ["pasm", "icas"])]
+    /// Where from: `pasm` (its register file) or `icam` (its store)
+    #[arg(long, value_name = "FROM", value_parser = ["pasm", "icam"])]
     from: String,
-    /// The source: pasm's `assets.json`, or icas's `icas.redb`; it is
+    /// The source: pasm's `assets.json`, or icam's `icam.redb`; it is
     /// only read
     #[arg(long, value_name = "SOURCE", value_parser = path_or_empty)]
     source: PathBuf,
@@ -685,7 +685,7 @@ fn migrate(a: MigrateArgs) {
     let s = if a.real { a.common.open_for_write("uasm") } else { a.common.open_read() };
     let r = match a.from.as_str() {
         "pasm" => s.migrate_from_pasm(&a.source, a.real),
-        _ => s.migrate_from_icas(&a.source, a.real),
+        _ => s.migrate_from_icam(&a.source, a.real),
     }
     .unwrap_or_else(|e| uasm_failed(e));
     for m in &r.merged {

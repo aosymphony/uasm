@@ -203,7 +203,7 @@ impl UasmStore {
     pub fn eol_things(&self) -> UasmResult<Vec<Thing>> {
         let mut out = vec![];
         for a in self.all_assets()? {
-            if self.managed(&a.id)?.is_some_and(|m| m.lifecycle == ifas_asset::Lifecycle::Disposed) {
+            if self.managed(&a.id)?.is_some_and(|m| m.lifecycle == icaf_asset::Lifecycle::Disposed) {
                 continue;
             }
             if let Some(p) = a.facets.physical.as_ref().filter(|p| !p.model.trim().is_empty()) {

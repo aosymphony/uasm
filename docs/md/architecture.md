@@ -24,7 +24,7 @@ kind: architecture
 
 ## 2. The store
 
-- `UasmStore` started as a copy of icas's OneStore (`icas-lib-stor-prs`) and keeps its behaviour.
+- `UasmStore` started as a copy of icam's OneStore (`icam-lib-stor-prs`) and keeps its behaviour.
 - It implements `ifas_entity::store::AssetStore`, so discovery's `StreamingSink<S: AssetStore>` streams into it.
 - The backend is the fndn `KvStore`: embedded redb (`UasmStore::open`) or any other kv (`UasmStore::new`).
 - One file holds every column family:
@@ -36,10 +36,10 @@ kind: architecture
 | `iasp.rels` | from ‖ to ‖ kind | the relationship, JSON |
 | `uasm.events` | AssetId ‖ seq (u64, big-endian) | the event, JSON |
 | `uasm.records` | AssetId ‖ discipline ‖ 0 ‖ key | a feeding family's record, JSON (pasm: `pasm`/code) |
-| `cmdb.*` | — | the CI records and the CMDB graph (ifsv) |
-| `iasf.assets`, `iasf.audit` | AssetId | the register records and their trail (ifas) |
+| `cmdb.*` | — | the CI records and the CMDB graph (icsf) |
+| `iasf.assets`, `iasf.audit` | AssetId | the register records and their trail (icaf) |
 
-- The `iasp.*` names are the ones icas's store uses, so an icas store opens as a uasm store.
+- The `iasp.*` names are the ones icam's store uses, so an icam store opens as a uasm store.
 - The trait is synchronous; an internal current-thread tokio runtime bridges to the async kv.
 - `default_path()` answers `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`; the library never calls it on its own.
 
@@ -83,7 +83,7 @@ kind: architecture
 
 ## 5a. The guard: no feeder overwrites another family's body fields
 
-- `put_asset` applies it to every feeder (ingest, pasm, plnt, icas, a migration, discovery); `put_asset_fed(asset, feed)` is the same write with what a feeder says beyond the asset (its collector, the per-field sources, the fields it knows it wrote).
+- `put_asset` applies it to every feeder (ingest, pasm, plnt, icam, a migration, discovery); `put_asset_fed(asset, feed)` is the same write with what a feeder says beyond the asset (its collector, the per-field sources, the fields it knows it wrote).
 - GUARDED: `physical.manufacturer`, `model`, `serial`, `place`, `mass_kg` — what an asset is and where it is.
 - An incoming value that differs from a stored one is held back when the stored one is another family's: the field's writer record (discipline `facet-writer`, key `<facet>.<field>`: the families, the value, when, the source) names none of the feeder's families; without a writer record, the stored facet's evidence names a family the feeder is not.
 - The feeder's families are the families of the incoming facet's evidence.
@@ -95,7 +95,7 @@ kind: architecture
 
 ## 5b. Rules: what makes two assets one, whose word counts
 
-- `rules.rs` keeps one rule set for the estate (`rules()`, `set_rules()`; a document of `uasm.documents`); `aoex icas import rules` sets it.
+- `rules.rs` keeps one rule set for the estate (`rules()`, `set_rules()`; a document of `uasm.documents`); `aoex icam import rules` sets it.
 - IDENTIFY: each rule names keys (serial, fqdn, mac, ip, wwn, guid, cloud, name, class, manufacturer, model, place); two assets that share a value for every key of one rule are one.
 - A rule of only class, manufacturer, model or place is refused: it would join strangers.
 - `ignore` lists values that say nothing, such as a serial the maker never filled in.
@@ -145,17 +145,17 @@ kind: architecture
 - pasm's record (`pasm`/code: the asset without its events) is written beside the asset, and each pasm event carries `code` and `n`, so pasm reads the register back.
 - An asset whose code is already in the store is `already_present`.
 
-### From icas
+### From icam
 
-- The source is icas's store (`$AO_DATA/icas/icas.redb`).
+- The source is icam's store (`$AO_DATA/icam/icam.redb`).
 - The source file is copied to a temporary directory and the copy is opened: redb may write on open, and the source must not change.
 - Assets keep their `AssetId`.
 - The class is set from the old kind (`class_for_kind`) only when the asset has none.
-- The facets are set from the old kind (`Facets::implied_by_kind`, evidence family `icas`, confidence 0.5) only when the asset has none.
+- The facets are set from the old kind (`Facets::implied_by_kind`, evidence family `icam`, confidence 0.5) only when the asset has none.
 - The CI record (with its status) and the register record (with its lifecycle and trail) are carried over.
 - Relationships are copied, re-pointed to where their endpoints live after merges.
 - An asset whose id or primary key is already in the store is `already_present`.
-- The SAM and DCIM data of the icas store are not copied.
+- The SAM and DCIM data of the icam store are not copied.
 
 ### Both
 

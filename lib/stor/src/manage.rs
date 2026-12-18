@@ -23,11 +23,11 @@
 //! hand or by a register import (`Manual`) is none.
 
 use chrono::{DateTime, Duration, Utc};
-use ifas_asset::{Lifecycle, ManagedAsset};
+use icaf_asset::{Lifecycle, ManagedAsset};
 use ifas_entity::store::AssetStore;
 use ifas_entity::{Asset, AssetId, DiscoverySource, FacetKind, IdentityKey};
-use ifas_stor_prs::disposal::{Request, Who};
-use ifas_stor_prs::{Change, Disposal, RegisterError};
+use icaf_stor_prs::disposal::{Request, Who};
+use icaf_stor_prs::{Change, Disposal, RegisterError};
 use serde::Serialize;
 
 use crate::{backend, UasmError, UasmResult, UasmStore};
@@ -249,7 +249,7 @@ impl UasmStore {
         })
     }
 
-    /// Ask for an asset's disposal (`ifas_stor_prs::disposal`): the proof
+    /// Ask for an asset's disposal (`icaf_stor_prs::disposal`): the proof
     /// that its data is gone, or the reason why it held none. The evidence
     /// is kept in `evidence_dir`. A `disposal-requested` event.
     pub fn request_disposal(&self, id: &AssetId, r: &Request, evidence_dir: &std::path::Path, act: Act) -> UasmResult<Disposal> {

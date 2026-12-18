@@ -134,7 +134,7 @@ aoex uasm classes
 aoex uasm merge [--dry-run true|false]
 ```
 
-- Groups the assets that are one by the estate's rules (`aoex icas import rules`; without any, the ones that share a serial); the asset known longest keeps its id.
+- Groups the assets that are one by the estate's rules (`aoex icam import rules`; without any, the ones that share a serial); the asset known longest keeps its id.
 - `--dry-run true` (the default) reports the groups and their conflicts and changes nothing (`UASM1020I`).
 - `--dry-run false` merges them in one write transaction (`UASM1021S`).
 - Every conflicting field is a warning (`UASM1022W`); the kept asset's value stays.
@@ -142,11 +142,11 @@ aoex uasm merge [--dry-run true|false]
 ## migrate
 
 ```
-aoex uasm migrate --from pasm|icas --source PATH [--real true|false]
+aoex uasm migrate --from pasm|icam --source PATH [--real true|false]
 ```
 
 - `--from pasm`: `--source` is pasm's `assets.json`.
-- `--from icas`: `--source` is icas's `icas.redb`.
+- `--from icam`: `--source` is icam's `icam.redb`.
 - `--real false` (the default) is a dry run (`UASM1030I`); `--real true` writes (`UASM1031S`).
 - A second real run writes nothing: what is there counts as `already_present`.
 - The source is never changed.

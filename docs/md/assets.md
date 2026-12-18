@@ -23,11 +23,11 @@ kind: reference
 | gap | a facet the class expects and the asset lacks | computed | — | — | `show`, `list --gaps`, `stats` |
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
 | event | one fact in an asset's life | every changing verb | never | never | `show` |
-| CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (ifsv) |
-| contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex icas create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex icas list contracts`, `show contract` |
-| cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex icas add cost`, `set depreciation` | `set depreciation` | never | `aoex icas list costs`, `report value` |
-| disposal | how an asset leaves: the proof of the wipe, who asked, who approved | `aoex icas request disposal` | `approve disposal`, `reject disposal` | never | `aoex icas list disposals` |
-| register record | the lifecycle of the asset | the first write of an asset | `aoex icas adopt asset`, `aoex icas transition asset`, the register (ifas) | `merge` (the absorbed asset; a managed record is kept over one discovery only found) | `aoex icas audit assets`, the register (ifas) |
+| CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (icsf) |
+| contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex icam create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex icam list contracts`, `show contract` |
+| cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex icam add cost`, `set depreciation` | `set depreciation` | never | `aoex icam list costs`, `report value` |
+| disposal | how an asset leaves: the proof of the wipe, who asked, who approved | `aoex icam request disposal` | `approve disposal`, `reject disposal` | never | `aoex icam list disposals` |
+| register record | the lifecycle of the asset | the first write of an asset | `aoex icam adopt asset`, `aoex icam transition asset`, the register (icaf) | `merge` (the absorbed asset; a managed record is kept over one discovery only found) | `aoex icam audit assets`, the register (icaf) |
 
 ## 2. The asset
 
@@ -59,5 +59,5 @@ kind: reference
 |---|---|---|
 | `$AO_DATA/uasm/uasm.redb` (or `$AO_UASM_STORAGE_REGISTER`, or `--store`) | the changing verbs | every verb |
 | pasm's `assets.json` | pasm | `migrate --from pasm` (only read) |
-| icas's `icas.redb` | icas | `migrate --from icas` (a copy is opened) |
+| icam's `icam.redb` | icam | `migrate --from icam` (a copy is opened) |
 | `$AO_DATA/uasm/msgs/` | the message handler | the message views |

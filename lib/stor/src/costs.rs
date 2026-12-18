@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 
 use chrono::{NaiveDate, Utc};
-use ifas_asset::Lifecycle;
+use icaf_asset::Lifecycle;
 use ifas_entity::store::AssetStore;
 use ifas_entity::AssetId;
 use serde::{Deserialize, Serialize};

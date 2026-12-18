@@ -23,7 +23,7 @@ pub struct AssetEvent {
     pub seq: u64,
     /// When it happened.
     pub at: DateTime<Utc>,
-    /// The family that wrote it (`pasm`, `disc`, `icas`, `uasm` …).
+    /// The family that wrote it (`pasm`, `disc`, `icam`, `uasm` …).
     pub family: String,
     /// What happened (`created`, `facet-set`, `merged`, `acquired` …).
     pub what: String,

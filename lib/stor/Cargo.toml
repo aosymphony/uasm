@@ -2,7 +2,7 @@
 name         = "uasm-lib-stor"
 version      = { workspace = true }
 edition      = { workspace = true }
-description  = "AO UASM — the one asset register: the production fndn AssetStore over redb kv and the graph store, the facets and classes of every asset, an append-only event log per asset, merge by serial, and the migration of the pasm and icas registers"
+description  = "AO UASM — the one asset register: the production fndn AssetStore over redb kv and the graph store, the facets and classes of every asset, an append-only event log per asset, merge by serial, and the migration of the pasm and icam registers"
 authors      = { workspace = true }
 license      = { workspace = true }
 rust-version = { workspace = true }
@@ -17,11 +17,11 @@ fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.66" }
 fndn-asset-entity.workspace = true
 fndn-kv-stor-prs.workspace = true
 fndn-kv-embedded.workspace = true
-ifas-lib-graph-stor-prs.workspace = true
-ifas-lib-asset.workspace = true
-ifas-lib-stor-prs.workspace = true
-ifsv-lib-configuration.workspace = true
-ifsv-lib-stor-prs.workspace = true
+icaf-lib-graph-stor-prs.workspace = true
+icaf-lib-asset.workspace = true
+icaf-lib-stor-prs.workspace = true
+icsf-lib-configuration.workspace = true
+icsf-lib-stor-prs.workspace = true
 async-trait.workspace = true
 bytes.workspace = true
 chrono.workspace = true
