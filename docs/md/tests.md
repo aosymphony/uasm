@@ -48,6 +48,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `ingest` | unit | `uasm-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `ingest` | unit | `uasm-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `ingest` | unit | `uasm-lib-stor` `ingest_is_all_or_nothing` | test | ingest is all or nothing |
+| `ingest` | integration | `iclc:asset-register` (asset-register) | exit | bind a host the asset register holds and one it does not, under each value of the setting iclc.assets.check. |
 | `ingest` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `list` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `list` | cli | `migrate-icas` | asserted | the icas store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
@@ -57,6 +58,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `merge` | cli | `pasm-and-discovery` | asserted | pasm and discovery write into one register — acquired, discovered, merged by serial, shown whole, still valued by pasm. |
+| `merge` | cli | `icas:asset-rules` (asset-rules) | asserted | the estate's own rules say which assets are one. |
 | `merge` | unit | `uasm-lib-stor` `the_cover_follows_a_merge_and_holds_back_a_delete` | test | the cover follows a merge and holds back a delete |
 | `merge` | unit | `uasm-lib-stor` `wrong_plans_are_refused_and_entries_follow_a_merge` | test | wrong plans are refused and entries follow a merge |
 | `merge` | unit | `uasm-lib-stor` `merge_json_keeps_the_patch_and_names_conflicts` | test | merge json keeps the patch and names conflicts |
@@ -64,6 +66,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `merge` | unit | `uasm-lib-stor` `delete_and_merge` | test | delete and merge |
 | `merge` | unit | `uasm-lib-stor` `a_disposal_needs_two_people_is_written_off_and_follows_a_merge` | test | a disposal needs two people is written off and follows a merge |
 | `merge` | unit | 4 more in `uasm-lib-stor` | test | |
+| `merge` | integration | `icas:asset-rules` (asset-rules) | asserted | the estate's own rules say which assets are one. |
 | `merge` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `migrate` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `migrate` | cli | `migrate-icas` | asserted | the icas store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
