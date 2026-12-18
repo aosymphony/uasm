@@ -16,7 +16,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 4 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 2 |
-| unit tests | `#[test]` in the crates' `src/` | 53 |
+| unit tests | `#[test]` in the crates' `src/` | 78 |
 | integration tests | `#[test]` in the crates' `tests/` | 3 |
 
 ### Rust tests per crate
@@ -24,7 +24,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-uasm` | 15 | 3 | 0 |
-| `uasm-lib-stor` | 38 | 0 | 0 |
+| `uasm-lib-stor` | 63 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -57,12 +57,13 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `merge` | cli | `pasm-and-discovery` | asserted | pasm and discovery write into one register — acquired, discovered, merged by serial, shown whole, still valued by pasm. |
+| `merge` | unit | `uasm-lib-stor` `the_cover_follows_a_merge_and_holds_back_a_delete` | test | the cover follows a merge and holds back a delete |
+| `merge` | unit | `uasm-lib-stor` `wrong_plans_are_refused_and_entries_follow_a_merge` | test | wrong plans are refused and entries follow a merge |
 | `merge` | unit | `uasm-lib-stor` `merge_json_keeps_the_patch_and_names_conflicts` | test | merge json keeps the patch and names conflicts |
 | `merge` | unit | `uasm-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `merge` | unit | `uasm-lib-stor` `delete_and_merge` | test | delete and merge |
-| `merge` | unit | `uasm-lib-stor` `assets_sharing_a_serial_become_one` | test | assets sharing a serial become one |
-| `merge` | unit | `uasm-lib-stor` `a_pasm_asset_with_a_known_serial_merges_into_the_stored_one` | test | a pasm asset with a known serial merges into the stored one |
-| `merge` | unit | `uasm-lib-stor` `records_are_kept_per_discipline_and_follow_a_merge` | test | records are kept per discipline and follow a merge |
+| `merge` | unit | `uasm-lib-stor` `a_disposal_needs_two_people_is_written_off_and_follows_a_merge` | test | a disposal needs two people is written off and follows a merge |
+| `merge` | unit | 4 more in `uasm-lib-stor` | test | |
 | `merge` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `migrate` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `migrate` | cli | `migrate-icas` | asserted | the icas store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |

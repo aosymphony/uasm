@@ -93,9 +93,34 @@ kind: architecture
 - Every write that sets a guarded field (`put_asset`, `set_facet`) updates its writer record; a person's `set facet` is never held.
 - Readings (`power_w`, `meters`) and every other field are not guarded: the newest wins.
 
-## 6. Merge by serial
+## 5b. Rules: what makes two assets one, whose word counts
 
-- `merge_by_serial(dry_run)` groups the assets that share a `Serial` key (primary or alias), transitively.
+- `rules.rs` keeps one rule set for the estate (`rules()`, `set_rules()`; a document of `uasm.documents`); `aoex icas import rules` sets it.
+- IDENTIFY: each rule names keys (serial, fqdn, mac, ip, wwn, guid, cloud, name, class, manufacturer, model, place); two assets that share a value for every key of one rule are one.
+- A rule of only class, manufacturer, model or place is refused: it would join strangers.
+- `ignore` lists values that say nothing, such as a serial the maker never filled in.
+- PRECEDENCE: per guarded field, or `*`, the families in order, the strongest first. Between two families it names, the stronger one's value is kept or written and no review is opened. A family it does not name is held back and reviewed as without the rule.
+- Without rules the estate has the one identify rule `serial` and no precedence.
+
+## 5c. End-of-life data
+
+- `eol.rs` keeps the feeds the estate imports (a document per feed): maker, product or model, version, end of sale, of support, of life. None ships with the product.
+- A feed replaces what it brought before; a file with one unreadable row is refused whole.
+- `judge()` holds things against the feeds: the most exact version decides; without an entry the answer is `unknown`, never `supported`.
+- `eol_things()` gives the hardware the register knows, by maker and model; an asset disposed of is left out.
+
+## 5d. Service maps
+
+- `servicemap.rs` keeps a map per service: its entry, who answers for it, its members, the links between them and the changes.
+- The members follow `DependsOn` from a listener and `HostedOn` to its host, up to `hops` levels.
+- A connection discovery could give to no process is the host's: counted as `unattributed`, and followed (`host-depends-on`) only with `host_connections`.
+- A connection not seen for `days` days is no dependency any more; where a listener runs does not age.
+- `refresh_service_map` reads the connections again and says what joined and what left.
+- `service_candidates()` lists the listeners that depend on something, that no listener depends on and that no map has.
+
+## 6. Merge
+
+- `merge_by_rules(dry_run)` groups the assets the identify rules make one, transitively; `merge_by_serial` is the same by serial alone.
 - In each group the asset with the earliest `first_seen` (the lowest id on a tie) keeps its id.
 - `merge_into(primary, secondary)` takes the secondary's keys, sightings, tags, class (when the primary has none) and facets (the primary's values win).
 - Every field where both held a different value is returned as a conflict.

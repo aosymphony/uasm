@@ -26,6 +26,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use ifas_entity::store::AssetStore;
 use ifas_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
 use serde_json::{json, Value};
+use uasm_stor::manage::{is_stale, last_sighting};
 use uasm_stor::{facets::gaps_of, UasmError, UasmStore};
 
 mod accounts;
@@ -121,6 +122,7 @@ fn uasm_failed(e: UasmError) -> ! {
         UasmError::NotFound(k) => fail(1101, &[("key", &k)]),
         UasmError::BadFacet { facet, reason } => fail(1108, &[("facet", &facet), ("reason", &reason)]),
         UasmError::Source { path, reason } => fail(1110, &[("path", &path), ("reason", &reason)]),
+        UasmError::Refused(reason) => fail(1116, &[("reason", &reason)]),
         UasmError::Asset(e) => store_failed(e),
     }
 }
@@ -161,10 +163,11 @@ enum Cmd {
     Set(SetCmd),
     /// The built-in class catalogue: each class and the facets it expects.
     Classes(ClassesArgs),
-    /// Unite the assets that share a serial number.
+    /// Unite the assets that are one by the estate's rules.
     ///
-    /// The serial is the natural join: the same scanner on a nameplate and
-    /// in discovery. The asset the register has known longest keeps its
+    /// Without rules of its own the estate has one: the same serial number,
+    /// on a nameplate and in discovery. `aoex icas import rules` names other
+    /// keys. The asset the register has known longest keeps its
     /// id; every key stays as an alias. `--dry-run true` (the default)
     /// reports what would be merged and changes nothing.
     Merge(MergeArgs),
@@ -303,6 +306,10 @@ struct ListArgs {
     #[arg(long, value_name = "GAPS", num_args = 0..=1, default_missing_value = "true",
           action = clap::ArgAction::Set, default_value_t = false)]
     gaps: bool,
+    /// Only assets discovery saw once and has not seen for this many days;
+    /// 0 = no filter. An asset no discovery ever saw is never stale
+    #[arg(long, value_name = "STALE", default_value_t = 0)]
+    stale: u32,
     #[command(flatten)]
     common: Common,
 }
@@ -439,6 +446,7 @@ fn row(a: &Asset) -> Value {
         "class": a.class_code(),
         "facets": a.facet_kinds(),
         "gaps": gaps_of(a),
+        "last_seen": last_sighting(a).map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
     })
 }
 
@@ -571,11 +579,13 @@ fn list(a: ListArgs) {
     let want = if a.facet.trim().is_empty() { None } else { Some(facet_kind(&a.facet)) };
     let s = a.common.open_read();
     let assets = s.all_assets().unwrap_or_else(|e| store_failed(e));
+    let now = chrono::Utc::now();
     let rows: Vec<&Asset> = assets
         .iter()
         .filter(|x| want.is_none_or(|f| x.has_facet(f)))
         .filter(|x| a.class.trim().is_empty() || x.class_code() == a.class.trim())
         .filter(|x| !a.gaps || gaps_of(x).is_some_and(|g| !g.is_empty()))
+        .filter(|x| a.stale == 0 || is_stale(x, now, a.stale))
         .collect();
     msg(1002, &[("count", &rows.len().to_string())]);
     a.common.report(
@@ -648,7 +658,7 @@ fn classes(a: ClassesArgs) {
 
 fn merge(a: MergeArgs) {
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("uasm") };
-    let groups = s.merge_by_serial(a.dry_run).unwrap_or_else(|e| uasm_failed(e));
+    let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| uasm_failed(e));
     let n_assets: usize = groups.iter().map(|g| g.absorbed.len() + 1).sum();
     for g in &groups {
         for c in &g.conflicts {
@@ -953,7 +963,7 @@ mod tests {
     #[test]
     fn list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps() {
         let Cmd::List(a) = Cli::try_parse_from(["aoex-uasm", "list"]).unwrap().cmd else { panic!("not list") };
-        assert_eq!((a.facet.as_str(), a.class.as_str(), a.gaps, a.common.output.as_str()), ("", "", false, "json"));
+        assert_eq!((a.facet.as_str(), a.class.as_str(), a.gaps, a.stale, a.common.output.as_str()), ("", "", false, 0, "json"));
         let Cmd::List(a) =
             Cli::try_parse_from(["aoex-uasm", "list", "--facet", "compute", "--gaps", "--output", "text"]).unwrap().cmd
         else {
@@ -969,6 +979,7 @@ mod tests {
             assert_eq!(r["id"], json!(x.id.to_hex()));
             assert_eq!(r["class"], json!(x.class_code()));
             assert!(r["facets"].is_array());
+            assert!(r["last_seen"].is_string(), "discovery saw it: {r}");
             let t = text_row(x);
             assert!(t.starts_with(&x.id.to_hex()[..12]) && t.contains(&x.name), "{t}");
             // the text row says `gaps` exactly when the class expects a facet the asset lacks

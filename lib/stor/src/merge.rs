@@ -10,18 +10,20 @@
 //! (the earliest `first_seen`; the lowest id on a tie), so an id that
 //! other records already name does not move.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ifas_entity::store::AssetStore;
 use ifas_entity::{Asset, AssetId, IdentityKey};
 use serde::{Deserialize, Serialize};
 
+use crate::rules::Rules;
 use crate::{UasmResult, UasmStore};
 
-/// One set of assets that share a serial.
+/// One set of assets that are one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MergeGroup {
-    /// The serial they share (`serial:siemens/CT4711`).
+    /// What they share: the serial (`serial:siemens/CT4711`), or the rule
+    /// and its values.
     pub serial: String,
     /// The asset that stays.
     pub primary: String,
@@ -30,14 +32,6 @@ pub struct MergeGroup {
     pub absorbed: Vec<String>,
     /// Every field where they held different values (the primary's kept).
     pub conflicts: Vec<String>,
-}
-
-fn serial_keys(a: &Asset) -> Vec<String> {
-    std::iter::once(&a.primary_identity)
-        .chain(a.aliases.iter())
-        .filter(|k| matches!(k, IdentityKey::Serial { .. }))
-        .map(|k| k.canonical())
-        .collect()
 }
 
 /// Which of two assets keeps its id in a merge: the one the register has
@@ -51,9 +45,10 @@ pub(crate) fn elder<'a>(a: &'a Asset, b: &'a Asset) -> (&'a Asset, &'a Asset) {
     }
 }
 
-/// The groups of assets sharing a serial, each ordered primary first.
-pub(crate) fn groups(assets: &[Asset]) -> Vec<(String, Vec<Asset>)> {
-    // union-find over asset indices, joined by shared serial keys
+/// The groups of assets the rules make one, each ordered primary first and
+/// named by the first thing two of its members share.
+pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, Vec<Asset>)> {
+    // union-find over asset indices, joined by shared marks
     let mut parent: Vec<usize> = (0..assets.len()).collect();
     fn find(p: &mut [usize], i: usize) -> usize {
         let mut r = i;
@@ -70,13 +65,14 @@ pub(crate) fn groups(assets: &[Asset]) -> Vec<(String, Vec<Asset>)> {
     }
     let mut first_holder: BTreeMap<String, usize> = BTreeMap::new();
     let mut label: BTreeMap<String, String> = BTreeMap::new();
+    let marks: Vec<Vec<String>> = assets.iter().map(|a| rules.marks(a)).collect();
     for (i, a) in assets.iter().enumerate() {
         for k in std::iter::once(&a.primary_identity).chain(a.aliases.iter()) {
             if matches!(k, IdentityKey::Serial { .. }) {
                 label.entry(k.canonical()).or_insert_with(|| k.label());
             }
         }
-        for k in serial_keys(a) {
+        for k in marks[i].clone() {
             match first_holder.get(&k) {
                 Some(&j) => {
                     let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
@@ -102,14 +98,11 @@ pub(crate) fn groups(assets: &[Asset]) -> Vec<(String, Vec<Asset>)> {
         }
         let mut group: Vec<Asset> = members.iter().map(|&i| assets[i].clone()).collect();
         group.sort_by(|a, b| a.first_seen.cmp(&b.first_seen).then(a.id.0.cmp(&b.id.0)));
-        // the serial the group is named by: the first one its members share
-        let keys: Vec<String> = serial_keys(&group[0]);
-        let shared = keys
-            .iter()
-            .find(|k| group[1..].iter().any(|g| serial_keys(g).contains(k)))
-            .or(keys.first())
-            .cloned()
-            .unwrap_or_default();
+        let mut seen = BTreeMap::new();
+        for m in members.iter().flat_map(|&i| marks[i].iter().collect::<BTreeSet<_>>()) {
+            *seen.entry(m).or_insert(0) += 1;
+        }
+        let shared = seen.iter().find(|(_, n)| **n > 1).map(|(m, _)| m.to_string()).unwrap_or_default();
         out.push((label.get(&shared).cloned().unwrap_or(shared), group));
     }
     out
@@ -123,10 +116,20 @@ impl UasmStore {
         self.staged(!dry_run, |v| v.merge_by_serial_in())
     }
 
+    /// The same by the estate's own identify rules ([`crate::rules`];
+    /// without any, by serial).
+    pub fn merge_by_rules(&self, dry_run: bool) -> UasmResult<Vec<MergeGroup>> {
+        self.staged(!dry_run, |v| v.merge_in(&v.rules()?))
+    }
+
     pub(crate) fn merge_by_serial_in(&self) -> UasmResult<Vec<MergeGroup>> {
+        self.merge_in(&Rules::default())
+    }
+
+    fn merge_in(&self, rules: &Rules) -> UasmResult<Vec<MergeGroup>> {
         let assets = self.all_assets()?;
         let mut out = Vec::new();
-        for (serial, group) in groups(&assets) {
+        for (serial, group) in groups(rules, &assets) {
             let primary: AssetId = group[0].id;
             let mut absorbed = Vec::new();
             let mut conflicts = Vec::new();

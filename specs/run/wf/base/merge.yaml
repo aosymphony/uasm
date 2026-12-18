@@ -1,6 +1,7 @@
 # AO workflow template — uasm/merge
 #
-# The serial is the natural join: assets that share a serial become one.
+# Assets that are one by the estate's rules become one; without rules of
+# its own the estate has one, the same serial.
 # The asset the register has known longest keeps its id; every key stays
 # as an alias. DRY_RUN true (the default) reports and changes nothing.
 name: merge
@@ -8,7 +9,7 @@ kind: atomic
 # It changes the register (unless a dry run).
 group: record
 description: |-
-  Unite the assets that share a serial number
+  Unite the assets that are one by the estate's rules
 runner: shell
 variables:
   WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card

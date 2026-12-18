@@ -190,6 +190,14 @@ commands:
         possible_values:
         - 'true'
         - 'false'
+      stale:
+        help: |-
+          Only assets discovery saw once and has not seen for this
+          many days; 0 = no filter. An asset no discovery ever saw
+          is never stale
+        type: uint
+        value: STALE
+        default: '0'
       store:
         help: |-
           The store — one redb file. Empty =
@@ -210,14 +218,16 @@ commands:
         - text
         global: true
   merge:
-    about: Unite the assets that share a serial number
+    about: Unite the assets that are one by the estate's rules
     about_long: |-
-      Unite the assets that share a serial number.
+      Unite the assets that are one by the estate's rules.
 
-      The serial is the natural join: the same scanner on a nameplate
-      and in discovery. The asset the register has known longest keeps
-      its id; every key stays as an alias. `--dry-run true` (the
-      default) reports what would be merged and changes nothing.
+      Without rules of its own the estate has one: the same serial
+      number, on a nameplate and in discovery. `aoex icas import
+      rules` names other keys. The asset the register has known
+      longest keeps its id; every key stays as an alias. `--dry-run
+      true` (the default) reports what would be merged and changes
+      nothing.
     parameters:
       dry-run:
         help: |-
@@ -447,10 +457,11 @@ commands:
             - facet
             - class
             - gaps
+            - stale
             - store
             - output
           merge:
-            about: Unite the assets that share a serial number
+            about: Unite the assets that are one by the estate's rules
             parameters:
             - store
             - output

@@ -97,13 +97,14 @@ aoex uasm show (--id HEX | --code NS:CODE | --serial MFR:SERIAL)
 ## list
 
 ```
-aoex uasm list [--facet FACET] [--class CLASS] [--gaps true]
+aoex uasm list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS]
 ```
 
 - `--facet` keeps the assets with the facet (stored, or implied by an old kind).
 - `--class` keeps the assets of the class.
 - `--gaps true` keeps the assets that lack a facet their class expects.
-- Answers one row per asset: id, name, class, facets, gaps.
+- `--stale DAYS` keeps the assets discovery saw once and has not seen for that many days; an asset no discovery ever saw is never stale; 0 = no filter.
+- Answers one row per asset: id, name, class, facets, gaps, last_seen (the last sighting by a discovery source; null = none).
 
 ## set facet
 
@@ -133,7 +134,7 @@ aoex uasm classes
 aoex uasm merge [--dry-run true|false]
 ```
 
-- Groups the assets that share a serial; the asset known longest keeps its id.
+- Groups the assets that are one by the estate's rules (`aoex icas import rules`; without any, the ones that share a serial); the asset known longest keeps its id.
 - `--dry-run true` (the default) reports the groups and their conflicts and changes nothing (`UASM1020I`).
 - `--dry-run false` merges them in one write transaction (`UASM1021S`).
 - Every conflicting field is a warning (`UASM1022W`); the kept asset's value stays.
