@@ -20,7 +20,8 @@
 //!
 //! The pasm register is read with this module's own serde structs, which
 //! mirror pasm's `Asset`, `Event` and `State` (ao-pasm `lib/core`).
-//! uasm does not depend on pasm, because pasm writes through uasm.
+//! uasm does not depend on pasm. What the mirror does not name is carried
+//! as it is, so a register of a newer pasm is taken in whole.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -91,6 +92,12 @@ pub struct PasmAsset {
     pub class: String,
     #[serde(default)]
     pub serial: String,
+    /// who made it; an older register kept it as the attribute `manufacturer`
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub manufacturer: String,
+    /// the maker's model; an older register kept it as the attribute `model`
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub model: String,
     #[serde(default)]
     pub owner: String,
     #[serde(default)]
@@ -102,6 +109,28 @@ pub struct PasmAsset {
     pub events: Vec<PasmEvent>,
     #[serde(default)]
     pub attrs: BTreeMap<String, String>,
+    /// the account behind each event, in the events' order
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by: Vec<String>,
+    /// every other field pasm keeps (cost centre, parent, position, …),
+    /// carried as it is into pasm's record
+    #[serde(flatten)]
+    pub rest: BTreeMap<String, serde_json::Value>,
+}
+
+impl PasmAsset {
+    /// The asset's own field, else the attribute of that name.
+    fn own_or_attr<'a>(&'a self, own: &'a str, attr: &str) -> &'a str {
+        if own.trim().is_empty() { self.attrs.get(attr).map_or("", |v| v.trim()) } else { own.trim() }
+    }
+
+    fn maker(&self) -> &str {
+        self.own_or_attr(&self.manufacturer, "manufacturer")
+    }
+
+    fn maker_model(&self) -> &str {
+        self.own_or_attr(&self.model, "model")
+    }
 }
 
 /// pasm's `State`.
@@ -115,30 +144,20 @@ pub enum PasmState {
     Disposed,
 }
 
-/// pasm's `Event`; money is minor units (cents), as pasm keeps it.
+/// pasm's `Event`: what happened and on which day; everything else it says
+/// is carried as it is, so an event pasm adds later is taken in too. Money
+/// is minor units (cents), as pasm keeps it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "what", rename_all = "kebab-case")]
-pub enum PasmEvent {
-    Acquired { on: String, cost: i64, life_years: u32, supplier: String },
-    Moved { on: String, from: String, to: String },
-    Transferred { on: String, from: String, to: String },
-    Revalued { on: String, to: i64, why: String },
-    StateChanged { on: String, from: PasmState, to: PasmState, #[serde(default)] why: String },
-    Retired { on: String, why: String },
-    Disposed { on: String, proceeds: i64, how: String },
+pub struct PasmEvent {
+    pub what: String,
+    pub on: String,
+    #[serde(flatten)]
+    pub rest: BTreeMap<String, serde_json::Value>,
 }
 
 impl PasmEvent {
-    fn on(&self) -> &str {
-        match self {
-            PasmEvent::Acquired { on, .. }
-            | PasmEvent::Moved { on, .. }
-            | PasmEvent::Transferred { on, .. }
-            | PasmEvent::Revalued { on, .. }
-            | PasmEvent::StateChanged { on, .. }
-            | PasmEvent::Retired { on, .. }
-            | PasmEvent::Disposed { on, .. } => on,
-        }
+    fn is_acquired(&self) -> bool {
+        self.what == "acquired"
     }
 }
 
@@ -151,14 +170,14 @@ fn day(on: &str) -> DateTime<Utc> {
         .unwrap_or_else(Utc::now)
 }
 
-/// The serial key of a pasm asset. pasm keeps no manufacturer field: the
-/// site's own `manufacturer` attribute is used when there is one, else the
-/// namespace `unknown`, so two `unknown` serials join only each other.
+/// The serial key of a pasm asset: its manufacturer (the field, else the
+/// attribute of an older register), else the namespace `unknown`, so two
+/// `unknown` serials join only each other.
 pub fn pasm_serial_key(a: &PasmAsset) -> Option<IdentityKey> {
     if a.serial.trim().is_empty() {
         return None;
     }
-    let mfr = a.attrs.get("manufacturer").map(|m| m.trim()).filter(|m| !m.is_empty()).unwrap_or("unknown");
+    let mfr = Some(a.maker()).filter(|m| !m.is_empty()).unwrap_or("unknown");
     let key = IdentityKey::Serial { manufacturer: mfr.into(), serial: a.serial.clone() };
     key.validate().ok().map(|_| key)
 }
@@ -168,10 +187,7 @@ pub fn pasm_serial_key(a: &PasmAsset) -> Option<IdentityKey> {
 /// has known it since it was acquired: that date is its first sighting.
 pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
     let mut seen = ProvenanceRecord::new(DiscoverySource::Manual, Fabric::Unknown, 1.0, "pasm");
-    if let Some(on) = a.events.iter().find_map(|e| match e {
-        PasmEvent::Acquired { on, .. } => Some(on),
-        _ => None,
-    }) {
+    if let Some(on) = a.events.iter().find(|e| e.is_acquired()).map(|e| &e.on) {
         if NaiveDate::parse_from_str(on.trim(), "%Y-%m-%d").is_ok() {
             seen.observed_at = day(on);
         }
@@ -191,8 +207,8 @@ pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
         asset.add_alias(k);
     }
     asset.facets.physical = Some(Physical {
-        manufacturer: a.attrs.get("manufacturer").cloned().unwrap_or_default(),
-        model: a.attrs.get("model").cloned().unwrap_or_default(),
+        manufacturer: a.maker().into(),
+        model: a.maker_model().into(),
         serial: a.serial.clone(),
         place: a.place.clone(),
         evidence: vec![FacetEvidence::new("pasm", 1.0)],
@@ -201,11 +217,13 @@ pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
     asset
 }
 
-/// pasm's property record of an asset: the asset without its events.
+/// pasm's property record of an asset: the asset without its events and
+/// the accounts behind them (each event carries its own).
 pub fn pasm_record(a: &PasmAsset) -> UasmResult<serde_json::Value> {
     let mut v = serde_json::to_value(a).map_err(backend)?;
     if let Some(o) = v.as_object_mut() {
         o.remove("events");
+        o.remove("by");
     }
     Ok(v)
 }
@@ -272,19 +290,18 @@ impl UasmStore {
             let id = asset.id;
             self.write_asset(&asset)?;
             for (n, e) in a.events.iter().enumerate() {
-                let data = pasm_event_data(&a.code, n, e)?;
-                let what = data.get("what").and_then(|w| w.as_str()).unwrap_or("event").to_string();
-                self.append_event_as(&id, "pasm", &what, day(e.on()), data)?;
+                let mut data = pasm_event_data(&a.code, n, e)?;
+                if let Some(by) = a.by.get(n).filter(|b| !b.is_empty()) {
+                    data["by"] = by.as_str().into();
+                }
+                self.append_event_as(&id, "pasm", &e.what, day(&e.on), data)?;
             }
             self.put_record(&id, "pasm", &a.code, &pasm_record(a)?)?;
-            let (cost, life_years, supplier) = a
-                .events
-                .iter()
-                .find_map(|e| match e {
-                    PasmEvent::Acquired { cost, life_years, supplier, .. } => Some((Some(*cost), *life_years, supplier.clone())),
-                    _ => None,
-                })
-                .unwrap_or((None, 0, String::new()));
+            let bought = a.events.iter().find(|e| e.is_acquired());
+            let said = |field: &str| bought.and_then(|e| e.rest.get(field));
+            let cost = said("cost").and_then(|v| v.as_i64());
+            let life_years = said("life_years").and_then(|v| v.as_u64()).unwrap_or(0);
+            let supplier = said("supplier").and_then(|v| v.as_str()).unwrap_or_default();
             self.append_event_as(
                 &id,
                 "uasm",
@@ -300,6 +317,8 @@ impl UasmStore {
                     "supplier": supplier,
                     "state": a.state,
                     "criticality": a.criticality,
+                    "manufacturer": a.maker(),
+                    "model": a.maker_model(),
                     "attrs": a.attrs,
                 }),
             )?;
@@ -525,6 +544,41 @@ mod tests {
         assert!(pump.has_facet(FacetKind::Physical));
         let again = s.migrate_from_pasm(&src, true).unwrap();
         assert_eq!((again.would_write, again.already_present, again.merged.len()), (0, 2, 0));
+    }
+
+    #[test]
+    fn the_maker_every_event_and_every_field_of_pasms_own_register_come_along() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("register.json");
+        std::fs::write(
+            &src,
+            r#"{ "assets": { "P-1": {
+              "code": "P-1", "name": "pump", "class": "pump", "serial": "K-1", "manufacturer": "KSB", "model": "CP 80",
+              "owner": "CC-1", "criticality": "A", "cost_centre": "CC-9", "parent": "LINE", "state": "in-service",
+              "events": [
+                { "what": "acquired", "on": "2021-03-01", "cost": 1400000, "life_years": 15, "supplier": "KSB",
+                  "foreign": { "currency": "USD", "amount": 1500000 } },
+                { "what": "criticality-set", "on": "2022-01-01", "from": "", "to": "A", "why": "single line" },
+                { "what": "not-yet-known", "on": "2023-01-01", "detail": 7 }
+              ],
+              "by": ["ann", "", "bob"]
+            } } }"#,
+        )
+        .unwrap();
+        let s = store();
+        assert_eq!(s.migrate_from_pasm(&src, true).unwrap().written, 1);
+        let a = s.by_serial("KSB", "K-1").unwrap().unwrap();
+        let p = a.facets.physical.as_ref().unwrap();
+        assert_eq!((p.manufacturer.as_str(), p.model.as_str()), ("KSB", "CP 80"));
+        let ev = s.events(&a.id).unwrap();
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["acquired", "criticality-set", "not-yet-known", "migrated"]);
+        assert_eq!(ev[0].data["foreign"]["currency"], "USD");
+        assert_eq!((ev[0].data["by"].as_str(), ev[1].data.get("by"), ev[2].data["by"].as_str()), (Some("ann"), None, Some("bob")));
+        assert_eq!((ev[1].data["why"].as_str(), ev[2].data["detail"].as_i64()), (Some("single line"), Some(7)));
+        assert_eq!((ev[3].data["cost_minor"].as_i64(), ev[3].data["model"].as_str()), (Some(1400000), Some("CP 80")));
+        let rec = s.record(&a.id, "pasm", "P-1").unwrap().unwrap();
+        assert_eq!((rec["cost_centre"].as_str(), rec["parent"].as_str(), rec["model"].as_str()), (Some("CC-9"), Some("LINE"), Some("CP 80")));
+        assert!(rec.get("events").is_none() && rec.get("by").is_none());
     }
 
     #[test]

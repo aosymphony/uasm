@@ -12,7 +12,7 @@ topic: providers
 | Feeder | How | Command |
 |---|---|---|
 | `disc` — discovery | streams its findings into the register through `StreamingSink<UasmStore>`; its JSON output is ingested | `aoex uasm ingest --files …` (`--family disc`, the default) |
-| `pasm` — the physical assets | writes its assets, events and records into the register; its old register file is taken in once | `aoex uasm migrate --from pasm --source <assets.json>` |
+| `pasm` — the physical assets | keeps its own register file; its assets, events and records are taken in from it | `aoex uasm migrate --from pasm --source <register.json>` |
 | `icam` — the ICT assets | ingests discovery output into the register; its old store is taken in once | `aoex uasm migrate --from icam --source <icam.redb>` |
 
 - A feeder writes a whole change as one transaction (`UasmStore::atomically`).

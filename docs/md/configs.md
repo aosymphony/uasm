@@ -25,7 +25,7 @@ The register is one redb file, chosen in this order:
 
 | Key | File | Variable | Effect |
 |---|---|---|---|
-| `uasm.storage.register` | `$AO_HOME/config/uasm/uasm.env` | `AO_UASM_STORAGE_REGISTER` | the register every verb opens by default, and the default of icam and pasm when they write into it |
+| `uasm.storage.register` | `$AO_HOME/config/uasm/uasm.env` | `AO_UASM_STORAGE_REGISTER` | the register every verb opens by default, and the default of icam when it writes into it |
 | `uasm.runs.wl-launch` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_RUNS_WL_LAUNCH` | how a run of uasm reaches wlen: default · daemon · spawn |
 | `uasm.runs.wl-fast` | `$AO_HOME/config/uasm/runs.env` | `AO_UASM_RUNS_WL_FAST` | whether wlen runs uasm's steps fast: default · yes · no |
 
@@ -50,7 +50,7 @@ The register is one redb file, chosen in this order:
 | File | Read by |
 |---|---|
 | the asset and relationship JSON files (fndn-asset-entity) | `ingest --files` |
-| pasm's `assets.json` (`$AO_DATA/pasm/<env>/assets.json`) | `migrate --from pasm --source`, only read |
+| pasm's register file (`$AO_DATA/pasm/live/register.json`) | `migrate --from pasm --source`, only read |
 | icam's `icam.redb` (`$AO_DATA/icam/icam.redb`) | `migrate --from icam --source`, a copy is opened |
 
 ## Other state

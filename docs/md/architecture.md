@@ -35,7 +35,7 @@ kind: architecture
 | `iasp.identity` | canonical identity key | AssetId |
 | `iasp.rels` | from ‖ to ‖ kind | the relationship, JSON |
 | `uasm.events` | AssetId ‖ seq (u64, big-endian) | the event, JSON |
-| `uasm.records` | AssetId ‖ discipline ‖ 0 ‖ key | a feeding family's record, JSON (pasm: `pasm`/code) |
+| `uasm.records` | AssetId ‖ discipline ‖ 0 ‖ key | a feeding family's record, JSON (an asset taken in from pasm: `pasm`/code) |
 | `cmdb.*` | — | the CI records and the CMDB graph (icsf) |
 | `iasf.assets`, `iasf.audit` | AssetId | the register records and their trail (icaf) |
 
@@ -133,15 +133,16 @@ kind: architecture
 
 ### From pasm
 
-- The source is pasm's register file (`$AO_DATA/pasm/<env>/assets.json`).
+- The source is pasm's register file (`$AO_DATA/pasm/live/register.json`).
 - It is read with uasm's own serde structs that mirror pasm's `Asset`, `Event` and `State`; uasm does not depend on pasm.
+- What the structs do not name — a further field, a further event — is carried as it is.
 - Each pasm asset becomes an asset with primary key `Code{pasm, code}`.
 - A serial becomes the alias `Serial{manufacturer, serial}`.
-- pasm keeps no manufacturer field: the site's `manufacturer` attribute is used when there is one, else the namespace `unknown`.
+- The manufacturer is the asset's field, else its `manufacturer` attribute, else the namespace `unknown`.
 - The class is pasm's class.
-- The physical facet holds the manufacturer and model (from the attributes), the serial and the place; the meters are empty.
+- The physical facet holds the manufacturer and model (the fields, else the attributes of those names), the serial and the place; the meters are empty.
 - pasm's events are copied in order, family `pasm`, each at its own date.
-- A `migrated` event keeps the stewardship fields: owner, cost (minor units), life, supplier, state, criticality, attributes.
+- A `migrated` event keeps the stewardship fields: owner, cost (minor units), life, supplier, state, criticality, manufacturer, model, attributes.
 - pasm's record (`pasm`/code: the asset without its events) is written beside the asset, and each pasm event carries `code` and `n`, so pasm reads the register back.
 - An asset whose code is already in the store is `already_present`.
 

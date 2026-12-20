@@ -36,14 +36,14 @@ aoex uasm list --gaps true
 ## Who owns what
 
 - uasm owns the register: assets, identities, facets, relationships and the event log.
-- pasm keeps the property activities (acquire, move, transfer, value, book, dispose) on any asset.
+- pasm keeps the property activities (acquire, move, transfer, value, book, dispose) in a register of its own, taken in with `migrate --from pasm`.
 - icam keeps the ICT activities (discovery ingest, software asset management, licences, DCIM) on any asset that has the facets.
 - disc streams discovery into the register.
 - plnt names an asset by its uasm id or its code and keeps no copy.
 
 ## Nothing is edited or deleted
 
-- Every change of an asset is an event: `created`, `facet-set`, `class-set`, `merged`, `migrated`, and the events pasm records.
+- Every change of an asset is an event: `created`, `facet-set`, `class-set`, `merged`, `migrated`, and the events taken in from pasm.
 - The event log is append-only; the store has no call that changes or removes an event.
 - An asset merged into another keeps its events; `show` reads them as part of the history.
 

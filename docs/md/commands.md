@@ -145,7 +145,7 @@ aoex uasm merge [--dry-run true|false]
 aoex uasm migrate --from pasm|icam --source PATH [--real true|false]
 ```
 
-- `--from pasm`: `--source` is pasm's `assets.json`.
+- `--from pasm`: `--source` is pasm's register file.
 - `--from icam`: `--source` is icam's `icam.redb`.
 - `--real false` (the default) is a dry run (`UASM1030I`); `--real true` writes (`UASM1031S`).
 - A second real run writes nothing: what is there counts as `already_present`.

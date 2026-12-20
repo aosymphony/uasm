@@ -62,6 +62,16 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/s.json --path events --eq 9
 - name: the-source-is-untouched
   command: cmp "${SCRATCH}"/assets.json "${SCRATCH}"/assets.orig
+- name: the-maker-and-a-later-event-come-along
+  command: >-
+    aoex pasm acquire asset --code P-1 --name pump --class pump --date 2021-03-01 --cost 14000 --life-years 15
+    --serial K-1 --manufacturer KSB --model "CP 80" --store "${SCRATCH}"/own.json > /dev/null
+    && aoex pasm set criticality --asset P-1 --criticality A --reason "single line" --store "${SCRATCH}"/own.json > /dev/null
+    && aoex uasm migrate --from pasm --source "${SCRATCH}"/own.json --real true --store "${SCRATCH}"/own.redb > /dev/null
+    && aoex uasm show --serial KSB:K-1 --store "${SCRATCH}"/own.redb > "${SCRATCH}"/own-asset.json
+    && aoex util assert --file "${SCRATCH}"/own-asset.json --path asset.facets.physical.manufacturer --eq KSB
+    && aoex util assert --file "${SCRATCH}"/own-asset.json --path asset.facets.physical.model --eq "CP 80"
+    && aoex util assert --file "${SCRATCH}"/own-asset.json --path events.1.what --eq criticality-set
 - name: a-source-that-is-no-register-is-refused
   command: >-
     printf '[1, 2]\n' > "${SCRATCH}"/bad.json;
