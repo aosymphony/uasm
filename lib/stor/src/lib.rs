@@ -133,7 +133,7 @@ fn dispose_runtime(rt: tokio::runtime::Runtime) {
     }
 }
 
-/// The family's settings file under `$AO_HOME`: where `aoex cfgs set kv
+/// The family's settings file under `$AO_HOME`: where `aoex cfgs set key
 /// uasm.storage.register …` writes (the catalogue `specs/configs/settings.yaml`).
 pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
 

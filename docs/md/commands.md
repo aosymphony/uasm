@@ -109,7 +109,7 @@ aoex uasm list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS]
 ## set facet
 
 ```
-aoex uasm set facet --id HEX --facet FACET [--set KEY=VALUE]… [--json OBJECT] [--family uasm] [--confidence 1.0]
+aoex uasm set facet --id HEX --facet FACET [--set KEY=VALUE]… [--output json OBJECT] [--family uasm] [--confidence 1.0]
 ```
 
 - `--set` gives one value; repeat it; a dotted key reaches inside (`meters.hours=120`).
