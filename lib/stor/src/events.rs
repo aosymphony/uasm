@@ -77,7 +77,19 @@ impl UasmStore {
         let rows = self
             .wait(self.kv.scan(&self.events, ScanRange::prefix(id.0.to_vec())))
             .map_err(backend)?;
-        rows.iter().map(|(_, v)| serde_json::from_slice(v).map_err(backend)).collect()
+        // an event names the family that wrote it as it was called then: it is read as the family's name of today
+        // (the log itself is never edited)
+        rows.iter()
+            .map(|(_, v)| {
+                serde_json::from_slice::<AssetEvent>(v).map_err(backend).map(|mut e| {
+                    let now = crate::renamed_families::current(&e.family);
+                    if now != e.family {
+                        e.family = now.to_string();
+                    }
+                    e
+                })
+            })
+            .collect()
     }
 
     /// The whole history of `id`: its own events and those of every asset

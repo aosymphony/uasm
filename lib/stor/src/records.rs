@@ -14,11 +14,18 @@
 //! A merge moves the absorbed asset's records to the asset that stays.
 //! The history of a record is the discipline's events; the record holds
 //! the current state.
+//!
+//! A discipline is a family's name, and a family that was renamed is the
+//! same discipline ([`crate::renamed_families`]): a record written under
+//! its old name is read, listed and deleted under its name of today, and
+//! the next write of it stands under the name of today alone. Nothing is
+//! rewritten before that.
 
 use fndn_kv_stor_prs::ScanRange;
 use ifas_entity::{AssetId, AssetResult};
 use serde_json::Value;
 
+use crate::renamed_families::{current, old_names};
 use crate::{backend, UasmStore};
 
 fn key(id: &AssetId, discipline: &str, k: &str) -> Vec<u8> {
@@ -48,37 +55,54 @@ impl UasmStore {
     /// Write the record `discipline`/`k` of asset `id` (replacing it).
     pub fn put_record(&self, id: &AssetId, discipline: &str, k: &str, value: &Value) -> AssetResult<()> {
         let bytes = serde_json::to_vec(value).map_err(backend)?;
-        self.wait(self.kv.put(&self.records, &key(id, discipline, k), &bytes)).map_err(backend)
+        let discipline = current(discipline);
+        self.wait(self.kv.put(&self.records, &key(id, discipline, k), &bytes)).map_err(backend)?;
+        // the same record under a name the family had before: it is this one now
+        for old in old_names(discipline) {
+            let rk = key(id, old, k);
+            if self.wait(self.kv.get(&self.records, &rk)).map_err(backend)?.is_some() {
+                self.wait(self.kv.delete(&self.records, &rk)).map_err(backend)?;
+            }
+        }
+        Ok(())
     }
 
     /// The record `discipline`/`k` of asset `id`.
     pub fn record(&self, id: &AssetId, discipline: &str, k: &str) -> AssetResult<Option<Value>> {
-        match self.wait(self.kv.get(&self.records, &key(id, discipline, k))).map_err(backend)? {
-            Some(b) => Ok(Some(serde_json::from_slice(&b).map_err(backend)?)),
-            None => Ok(None),
+        let discipline = current(discipline);
+        for d in std::iter::once(discipline).chain(old_names(discipline)) {
+            if let Some(b) = self.wait(self.kv.get(&self.records, &key(id, d, k))).map_err(backend)? {
+                return Ok(Some(serde_json::from_slice(&b).map_err(backend)?));
+            }
         }
+        Ok(None)
     }
 
     /// Remove the record `discipline`/`k` of asset `id`; `true` when there
     /// was one. The discipline's events stay: the record is the current
     /// state, the events its history.
     pub fn delete_record(&self, id: &AssetId, discipline: &str, k: &str) -> AssetResult<bool> {
-        let rk = key(id, discipline, k);
-        if self.wait(self.kv.get(&self.records, &rk)).map_err(backend)?.is_none() {
-            return Ok(false);
+        let discipline = current(discipline);
+        let mut was = false;
+        for d in std::iter::once(discipline).chain(old_names(discipline)) {
+            let rk = key(id, d, k);
+            if self.wait(self.kv.get(&self.records, &rk)).map_err(backend)?.is_some() {
+                self.wait(self.kv.delete(&self.records, &rk)).map_err(backend)?;
+                was = true;
+            }
         }
-        self.wait(self.kv.delete(&self.records, &rk)).map_err(backend)?;
-        Ok(true)
+        Ok(was)
     }
 
     /// Every record of `discipline` in the store: (asset, key, record),
     /// in key order.
     pub fn records_of(&self, discipline: &str) -> AssetResult<Vec<(AssetId, String, Value)>> {
         let rows = self.wait(self.kv.scan(&self.records, ScanRange::all())).map_err(backend)?;
+        let discipline = current(discipline);
         let mut out = Vec::new();
         for (k, v) in rows {
             if let Some((id, d, key)) = split(&k) {
-                if d == discipline {
+                if current(&d) == discipline {
                     out.push((id, key, serde_json::from_slice(&v).map_err(backend)?));
                 }
             }
@@ -92,7 +116,7 @@ impl UasmStore {
         let mut out = Vec::new();
         for (k, v) in rows {
             if let Some((_, d, key)) = split(&k) {
-                out.push((d, key, serde_json::from_slice(&v).map_err(backend)?));
+                out.push((current(&d).to_string(), key, serde_json::from_slice(&v).map_err(backend)?));
             }
         }
         Ok(out)

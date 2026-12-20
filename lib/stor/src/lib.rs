@@ -228,6 +228,7 @@ impl UasmStore {
         let assets = kv.cf("iasp.assets").map_err(backend)?;
         let identity = kv.cf("iasp.identity").map_err(backend)?;
         let rels = kv.cf("iasp.rels").map_err(backend)?;
+        // the tables keep the names they were made with (RENAME-KEEP: a register that exists is read by them)
         let events = kv.cf("uasm.events").map_err(backend)?;
         let records = kv.cf("uasm.records").map_err(backend)?;
         let documents = kv.cf("uasm.documents").map_err(backend)?;
@@ -355,8 +356,18 @@ impl UasmStore {
     }
 
     /// The asset a register code names (`pasm:PMP-01`).
+    ///
+    /// The namespace of a register code is its family's name: a code that
+    /// was written while the family had another name
+    /// ([`renamed_families`]) is found under the name of today.
     pub fn by_code(&self, namespace: &str, code: &str) -> AssetResult<Option<Asset>> {
-        self.asset_by_identity(&IdentityKey::Code { namespace: namespace.into(), code: code.into() })
+        let namespace = renamed_families::current(namespace);
+        for ns in std::iter::once(namespace).chain(renamed_families::old_names(namespace)) {
+            if let Some(a) = self.asset_by_identity(&IdentityKey::Code { namespace: ns.into(), code: code.into() })? {
+                return Ok(Some(a));
+            }
+        }
+        Ok(None)
     }
 
     /// The asset a manufacturer's serial names. Two assets that carry the

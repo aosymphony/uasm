@@ -360,7 +360,7 @@ struct MergeArgs {
 #[derive(clap::Args)]
 struct MigrateArgs {
     /// Where from: `pasm` (its register file) or `icam` (its store)
-    #[arg(long, value_name = "FROM", value_parser = ["pasm", "icam"])]
+    #[arg(long, value_name = "FROM", value_parser = migrate_source)]
     from: String,
     /// The source: pasm's `assets.json`, or icam's `icam.redb`; it is
     /// only read
@@ -679,6 +679,18 @@ fn merge(a: MergeArgs) {
         .collect::<Vec<_>>()
         .join("\n");
     a.common.report(&json!({ "dry_run": a.dry_run, "groups": groups }), &text);
+}
+
+/// The source of a migration under its name of today. A source may still be
+/// named as its family was called when the register was written.
+fn migrate_source(v: &str) -> Result<String, String> {
+    const SOURCES: [&str; 2] = ["pasm", "icam"];
+    let now = uasm_stor::renamed_families::current(v);
+    if SOURCES.contains(&now) {
+        Ok(now.to_string())
+    } else {
+        Err(format!("one of: {}", SOURCES.join(", ")))
+    }
 }
 
 fn migrate(a: MigrateArgs) {
