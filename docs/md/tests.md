@@ -16,7 +16,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 4 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 2 |
-| unit tests | `#[test]` in the crates' `src/` | 81 |
+| unit tests | `#[test]` in the crates' `src/` | 86 |
 | integration tests | `#[test]` in the crates' `tests/` | 3 |
 
 ### Rust tests per crate
@@ -24,7 +24,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-uasm` | 15 | 3 | 0 |
-| `uasm-lib-stor` | 66 | 0 | 0 |
+| `uasm-lib-stor` | 71 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -43,7 +43,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `ingest` | cli | `facets-and-gaps` | exit | facets written by key=value and by JSON, merged with their evidence |
 | `ingest` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `ingest` | cli | `migrate-icam` | exit | the icam store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
-| `ingest` | cli | `pasm-and-discovery` | exit | an asset of pasm's own register and its discovered console — taken into the asset register, discovered, merged by serial, shown whole, still valued by pasm |
+| `ingest` | cli | `pasm-and-discovery` | exit | pasm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by pasm, brought up to date after pasm moved it, and read back by pasm. |
 | `ingest` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `ingest` | unit | `uasm-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `ingest` | unit | `uasm-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
@@ -57,7 +57,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | unit | `aoex-uasm` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
 | `list` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
-| `merge` | cli | `pasm-and-discovery` | asserted | an asset of pasm's own register and its discovered console — taken into the asset register, discovered, merged by serial, shown whole, still valued by pasm |
+| `merge` | cli | `pasm-and-discovery` | asserted | pasm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by pasm, brought up to date after pasm moved it, and read back by pasm. |
 | `merge` | cli | `icam:asset-rules` (asset-rules) | asserted | the estate's own rules say which assets are one. |
 | `merge` | unit | `uasm-lib-stor` `the_cover_follows_a_merge_and_holds_back_a_delete` | test | the cover follows a merge and holds back a delete |
 | `merge` | unit | `uasm-lib-stor` `wrong_plans_are_refused_and_entries_follow_a_merge` | test | wrong plans are refused and entries follow a merge |
@@ -70,13 +70,15 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `merge` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `migrate` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `migrate` | cli | `migrate-icam` | asserted | the icam store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
-| `migrate` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched. |
-| `migrate` | cli | `pasm-and-discovery` | asserted | an asset of pasm's own register and its discovered console — taken into the asset register, discovered, merged by serial, shown whole, still valued by pasm |
+| `migrate` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
+| `migrate` | cli | `pasm-and-discovery` | asserted | pasm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by pasm, brought up to date after pasm moved it, and read back by pasm. |
 | `migrate` | unit | `uasm-lib-stor` `the_pasm_register_migrates_once_and_its_source_stays` | test | the pasm register migrates once and its source stays |
 | `migrate` | unit | `uasm-lib-stor` `a_pasm_asset_with_a_known_serial_merges_into_the_stored_one` | test | a pasm asset with a known serial merges into the stored one |
-| `migrate` | unit | `uasm-lib-stor` `a_broken_pasm_file_is_refused` | test | a broken pasm file is refused |
-| `migrate` | unit | `uasm-lib-stor` `the_icam_store_migrates_with_its_ids_records_and_relationships` | test | the icam store migrates with its ids records and relationships |
-| `migrate` | unit | `uasm-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
+| `migrate` | unit | `uasm-lib-stor` `the_maker_every_event_and_every_field_of_pasms_own_register_come_along` | test | the maker every event and every field of pasms own register come along |
+| `migrate` | unit | `uasm-lib-stor` `a_further_run_brings_a_taken_over_asset_up_to_date` | test | a further run brings a taken over asset up to date |
+| `migrate` | unit | `uasm-lib-stor` `what_other_families_fed_in_survives_a_further_run` | test | what other families fed in survives a further run |
+| `migrate` | unit | `uasm-lib-stor` `a_place_another_family_wrote_is_kept_and_pasms_waits_for_review` | test | a place another family wrote is kept and pasms waits for review |
+| `migrate` | unit | 4 more in `uasm-lib-stor` | test | |
 | `migrate` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `set facet` | unit | `aoex-uasm` `the_set_facet_card_is_the_generated_atomic_card` | test | the set facet card is the generated atomic card |
@@ -87,8 +89,8 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set policy` | — | — | — | excluded by the test plan |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `show` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
-| `show` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched. |
-| `show` | cli | `pasm-and-discovery` | asserted | an asset of pasm's own register and its discovered console — taken into the asset register, discovered, merged by serial, shown whole, still valued by pasm |
+| `show` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
+| `show` | cli | `pasm-and-discovery` | asserted | pasm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by pasm, brought up to date after pasm moved it, and read back by pasm. |
 | `show` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `show` | cli | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | cli | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
@@ -99,8 +101,8 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | integration | `aoex-uasm` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `stats` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `stats` | cli | `migrate-icam` | asserted | the icam store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
-| `stats` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched. |
-| `stats` | cli | `pasm-and-discovery` | asserted | an asset of pasm's own register and its discovered console — taken into the asset register, discovered, merged by serial, shown whole, still valued by pasm |
+| `stats` | cli | `migrate-pasm` | asserted | the pasm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
+| `stats` | cli | `pasm-and-discovery` | asserted | pasm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by pasm, brought up to date after pasm moved it, and read back by pasm. |
 | `stats` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `stats` | unit | `aoex-uasm` `stats_counts_what_the_store_holds` | test | stats counts what the store holds |
 
