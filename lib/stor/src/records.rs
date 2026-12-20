@@ -25,7 +25,7 @@ use fndn_kv_stor_prs::ScanRange;
 use ifas_entity::{AssetId, AssetResult};
 use serde_json::Value;
 
-use crate::renamed_families::{current, old_names};
+use crate::renamed_families::{current, names, old_names};
 use crate::{backend, UasmStore};
 
 fn key(id: &AssetId, discipline: &str, k: &str) -> Vec<u8> {
@@ -70,7 +70,7 @@ impl UasmStore {
     /// The record `discipline`/`k` of asset `id`.
     pub fn record(&self, id: &AssetId, discipline: &str, k: &str) -> AssetResult<Option<Value>> {
         let discipline = current(discipline);
-        for d in std::iter::once(discipline).chain(old_names(discipline)) {
+        for d in names(discipline) {
             if let Some(b) = self.wait(self.kv.get(&self.records, &key(id, d, k))).map_err(backend)? {
                 return Ok(Some(serde_json::from_slice(&b).map_err(backend)?));
             }
@@ -84,7 +84,7 @@ impl UasmStore {
     pub fn delete_record(&self, id: &AssetId, discipline: &str, k: &str) -> AssetResult<bool> {
         let discipline = current(discipline);
         let mut was = false;
-        for d in std::iter::once(discipline).chain(old_names(discipline)) {
+        for d in names(discipline) {
             let rk = key(id, d, k);
             if self.wait(self.kv.get(&self.records, &rk)).map_err(backend)?.is_some() {
                 self.wait(self.kv.delete(&self.records, &rk)).map_err(backend)?;

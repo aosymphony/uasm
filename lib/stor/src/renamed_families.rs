@@ -39,6 +39,16 @@ pub fn old_names(family: &str) -> impl Iterator<Item = &'static str> + '_ {
     RENAMED.iter().filter(move |(_, new)| *new == family).map(|(old, _)| *old)
 }
 
+/// The family's name today and, after it, the names it had before.
+pub fn names(family: &str) -> Vec<&str> {
+    let now = current(family);
+    let mut all = vec![now];
+    for old in old_names(now) {
+        all.push(old);
+    }
+    all
+}
+
 /// [`current`], owned.
 pub fn current_owned(family: &str) -> String {
     current(family).to_string()

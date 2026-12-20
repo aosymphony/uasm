@@ -362,7 +362,7 @@ impl UasmStore {
     /// ([`renamed_families`]) is found under the name of today.
     pub fn by_code(&self, namespace: &str, code: &str) -> AssetResult<Option<Asset>> {
         let namespace = renamed_families::current(namespace);
-        for ns in std::iter::once(namespace).chain(renamed_families::old_names(namespace)) {
+        for ns in renamed_families::names(namespace) {
             if let Some(a) = self.asset_by_identity(&IdentityKey::Code { namespace: ns.into(), code: code.into() })? {
                 return Ok(Some(a));
             }
