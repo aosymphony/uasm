@@ -29,7 +29,7 @@ aoex uasm merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 
 ## What is not scheduled
 
-- `migrate` takes in pasm's register or icam's store once; a second real run writes nothing.
+- `migrate` takes in pasm's register or icam's store; a real run over an unchanged source writes nothing, and a further run from pasm brings its assets up to date.
 - `merge` runs as a dry run unless `--dry-run false`: a scheduled merge that should write says so.
 
 ## Starting on an event

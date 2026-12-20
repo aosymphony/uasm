@@ -58,6 +58,6 @@ kind: reference
 | file | written by | read by |
 |---|---|---|
 | `$AO_DATA/uasm/uasm.redb` (or `$AO_UASM_STORAGE_REGISTER`, or `--store`) | the changing verbs | every verb |
-| pasm's `assets.json` | pasm | `migrate --from pasm` (only read) |
+| pasm's register file | pasm | `migrate --from pasm` (only read) |
 | icam's `icam.redb` | icam | `migrate --from icam` (a copy is opened) |
 | `$AO_DATA/uasm/msgs/` | the message handler | the message views |

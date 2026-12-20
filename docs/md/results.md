@@ -15,7 +15,7 @@ topic: results
 | `set facet` | **the facet** of one asset, merged | the store |
 | `merge --dry-run false` | **the united assets**: the one known longest keeps its id, every key stays as an alias | the store |
 | `migrate --real true` | **pasm's register or icam's store, taken in** | the store |
-| `merge`, `migrate` (dry run, the default) | **the report**: read, would write, already present, merged, conflicts | stdout |
+| `merge`, `migrate` (dry run, the default) | **the report**: read, would write, would update, already present, merged, conflicts | stdout |
 | `show`, `list`, `classes`, `stats` | **the answer** | stdout (`--output json\|text`) |
 
 - The store: `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`, or `--store` ([`configs.md`](configs.md)).

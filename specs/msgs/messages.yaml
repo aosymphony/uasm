@@ -68,10 +68,10 @@ messages:
     text: "no two assets are one by the estate's rules — nothing to merge"
   1030:
     severity: I
-    text: "migration from {from} ({source}), dry run: read {read}, would write {would_write}, already present {already_present}, merged {merged}, conflicts {conflicts} — nothing changed"
+    text: "migration from {from} ({source}), dry run: read {read}, would write {would_write}, would update {would_update}, already present {already_present}, merged {merged}, conflicts {conflicts} — nothing changed"
   1031:
     severity: S
-    text: "migration from {from} ({source}): read {read}, written {written}, already present {already_present}, merged {merged}, conflicts {conflicts}"
+    text: "migration from {from} ({source}): read {read}, written {written}, updated {updated}, already present {already_present}, merged {merged}, conflicts {conflicts}"
   1032:
     severity: W
     text: "migration conflict: {conflict}"

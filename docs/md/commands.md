@@ -148,7 +148,12 @@ aoex uasm migrate --from pasm|icam --source PATH [--real true|false]
 - `--from pasm`: `--source` is pasm's register file.
 - `--from icam`: `--source` is icam's `icam.redb`.
 - `--real false` (the default) is a dry run (`UASM1030I`); `--real true` writes (`UASM1031S`).
-- A second real run writes nothing: what is there counts as `already_present`.
+- An asset the store holds as the source has it counts as `already_present` and is not written: a run over an unchanged source writes nothing.
+- A further run from pasm brings an asset taken in before up to date with what pasm says now.
+- The dry run counts such an asset as `would_update`, the real run as `updated`.
+- `read` is `would_write` plus `would_update` plus `already_present`.
+- Only the events the store does not hold yet are appended; no event is written twice.
+- A place, serial, manufacturer or model another family wrote stays, and pasm's value waits as a review; it is reported as a conflict.
 - The source is never changed.
 - Every merge with a stored asset is reported (`UASM1033I`), every conflict is a warning (`UASM1032W`).
 - A source that cannot be read is refused (`UASM1110E`).

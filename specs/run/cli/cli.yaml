@@ -263,10 +263,11 @@ commands:
     about_long: |-
       Take in the register of pasm or the store of icam.
 
-      A dry run unless `--real true`; idempotent (a second run writes
-      nothing); the source is never changed. An asset arriving with
-      the serial of one already held is merged with it; the one known
-      longest keeps its id.
+      A dry run unless `--real true`; the source is never changed. A
+      run over an unchanged source writes nothing; a further run from
+      pasm brings the assets taken in up to date with what pasm says
+      now. An asset arriving with the serial of one already held is
+      merged with it; the one known longest keeps its id.
     parameters:
       from:
         help: |-
@@ -280,7 +281,7 @@ commands:
         - icam
       source:
         help: |-
-          The source: pasm's `assets.json`, or icam's `icam.redb`;
+          The source: pasm's register file, or icam's `icam.redb`;
           it is only read
         type: path
         value: SOURCE

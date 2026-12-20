@@ -94,7 +94,8 @@ kind: overview
 - `migrate --from pasm` takes in pasm's register file.
 - `migrate --from icam` takes in icam's store.
 - A migration is a dry run unless `--real true`.
-- A migration is idempotent: a second real run writes nothing.
+- A migration is repeatable: a real run over an unchanged source writes nothing.
+- A further `migrate --from pasm` brings the assets taken in before up to date with what pasm says now.
 - A migration never changes its source.
 - An asset arriving with an identity the store already holds is merged with the stored asset; the one known longest keeps its id.
 

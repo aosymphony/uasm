@@ -4,11 +4,14 @@
 # real run writes each asset under its pasm code with its serial, its
 # physical facet and its events, a second real run writes nothing, and the
 # source file is the same byte for byte afterwards. The register is a copy
-# of the suite's fixture.
+# of the suite's fixture. pasm then goes on working in a register of its
+# own: a further run brings the asset taken in up to date (the new event
+# once, the place), and a third run writes nothing.
 name: migrate-pasm
 description: |-
   Scenario: the pasm register migrated — dry run, real run, a second run
-  that writes nothing, the source untouched.
+  that writes nothing, the source untouched; pasm changes an asset, a
+  further run brings it up to date, a third writes nothing.
 runner: shell
 variables:
   STORE: ''       # the store this scenario writes. Required.
@@ -56,6 +59,7 @@ tasks:
     aoex uasm migrate --from pasm --source "${SCRATCH}"/assets.json --real true --store "${STORE}"
     > "${SCRATCH}"/again.json
     && aoex util assert --file "${SCRATCH}"/again.json --path written --eq 0
+    && aoex util assert --file "${SCRATCH}"/again.json --path updated --eq 0
     && aoex util assert --file "${SCRATCH}"/again.json --path already_present --eq 3
     && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s.json
     && aoex util assert --file "${SCRATCH}"/s.json --path assets --eq 3
@@ -72,6 +76,39 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/own-asset.json --path asset.facets.physical.manufacturer --eq KSB
     && aoex util assert --file "${SCRATCH}"/own-asset.json --path asset.facets.physical.model --eq "CP 80"
     && aoex util assert --file "${SCRATCH}"/own-asset.json --path events.1.what --eq criticality-set
+    && aoex util assert --file "${SCRATCH}"/own-asset.json --path events --len 3
+- name: pasm-changes-the-asset-and-a-further-run-follows
+  command: >-
+    aoex pasm move asset --code P-1 --to "hall 2" --date 2022-05-01 --store "${SCRATCH}"/own.json > /dev/null
+    && cp "${SCRATCH}"/own.json "${SCRATCH}"/own.orig
+    && aoex uasm migrate --from pasm --source "${SCRATCH}"/own.json --store "${SCRATCH}"/own.redb
+    > "${SCRATCH}"/own-dry.json
+    && aoex util assert --file "${SCRATCH}"/own-dry.json --path would_write --eq 0
+    && aoex util assert --file "${SCRATCH}"/own-dry.json --path would_update --eq 1
+    && aoex util assert --file "${SCRATCH}"/own-dry.json --path updated --eq 0
+    && aoex uasm show --code pasm:P-1 --store "${SCRATCH}"/own.redb > "${SCRATCH}"/own-still.json
+    && aoex util assert --file "${SCRATCH}"/own-still.json --path events --len 3
+    && aoex uasm migrate --from pasm --source "${SCRATCH}"/own.json --real true --store "${SCRATCH}"/own.redb
+    > "${SCRATCH}"/own-real.json
+    && aoex util assert --file "${SCRATCH}"/own-real.json --path written --eq 0
+    && aoex util assert --file "${SCRATCH}"/own-real.json --path updated --eq 1
+    && aoex util assert --file "${SCRATCH}"/own-real.json --path already_present --eq 0
+    && aoex uasm show --code pasm:P-1 --store "${SCRATCH}"/own.redb > "${SCRATCH}"/own-moved.json
+    && aoex util assert --file "${SCRATCH}"/own-moved.json --path asset.facets.physical.place --eq "hall 2"
+    && aoex util assert --file "${SCRATCH}"/own-moved.json --path asset.facets.physical.model --eq "CP 80"
+    && aoex util assert --file "${SCRATCH}"/own-moved.json --path events --len 5
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; p=[x for x in e if x["family"]=="pasm"]; m=[x for x in p if x["what"]=="moved"]; sys.exit(not (sorted(x["data"]["n"] for x in p)==[0,1,2] and len(m)==1 and m[0]["data"]["to"]=="hall 2" and [x["what"] for x in e if x["family"]=="uasm"]==["migrated","refreshed"]))' "${SCRATCH}"/own-moved.json
+    && cmp "${SCRATCH}"/own.json "${SCRATCH}"/own.orig
+- name: a-third-run-writes-nothing
+  command: >-
+    aoex uasm migrate --from pasm --source "${SCRATCH}"/own.json --real true --store "${SCRATCH}"/own.redb
+    > "${SCRATCH}"/own-third.json
+    && aoex util assert --file "${SCRATCH}"/own-third.json --path written --eq 0
+    && aoex util assert --file "${SCRATCH}"/own-third.json --path updated --eq 0
+    && aoex util assert --file "${SCRATCH}"/own-third.json --path already_present --eq 1
+    && aoex uasm show --code pasm:P-1 --store "${SCRATCH}"/own.redb > "${SCRATCH}"/own-third-asset.json
+    && aoex util assert --file "${SCRATCH}"/own-third-asset.json --path events --len 5
+    && aoex util assert --file "${SCRATCH}"/own-third-asset.json --path asset.facets.physical.place --eq "hall 2"
 - name: a-source-that-is-no-register-is-refused
   command: >-
     printf '[1, 2]\n' > "${SCRATCH}"/bad.json;
@@ -88,4 +125,10 @@ edges:
 - from: a-second-run-writes-nothing
   to: the-source-is-untouched
 - from: the-source-is-untouched
+  to: the-maker-and-a-later-event-come-along
+- from: the-maker-and-a-later-event-come-along
+  to: pasm-changes-the-asset-and-a-further-run-follows
+- from: pasm-changes-the-asset-and-a-further-run-follows
+  to: a-third-run-writes-nothing
+- from: a-third-run-writes-nothing
   to: a-source-that-is-no-register-is-refused

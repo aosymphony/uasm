@@ -144,7 +144,31 @@ kind: architecture
 - pasm's events are copied in order, family `pasm`, each at its own date.
 - A `migrated` event keeps the stewardship fields: owner, cost (minor units), life, supplier, state, criticality, manufacturer, model, attributes.
 - pasm's record (`pasm`/code: the asset without its events) is written beside the asset, and each pasm event carries `code` and `n`, so pasm reads the register back.
-- An asset whose code is already in the store is `already_present`.
+- An event's account (`by`) is the one pasm recorded; an event pasm recorded without an account has none, whoever runs the migration.
+- A pasm asset that does not repeat its code is named by its key in the register file.
+
+#### A further run from pasm
+
+- pasm keeps its register and goes on working in it; a further run brings the assets taken in before up to date.
+- The asset is found by its key `Code{pasm, code}`, also where a merge made it part of another asset.
+- An asset whose stored record `pasm`/code equals what pasm says now, and whose events the store all holds, is `already_present`: nothing of it is written.
+- Any other asset the store holds is `would_update` in a dry run and `updated` in a real run.
+- The events the store holds are counted by their `n`; only the events after them are appended, each with its `code`, its `n` and its account.
+- An event the store holds is never written again and never changed.
+- pasm's record is replaced by what pasm says now.
+- The name and the class follow where the store still says what pasm said at the last run; with the class goes the kind derived from it.
+- A name or class another family set stays; the run reports it as a conflict when pasm changes its own.
+- The attributes (the asset's meta) follow where the store still holds pasm's.
+- The body fields of the physical facet (manufacturer, model, serial, place) pass the guard of section 5a with pasm as the feeder.
+- A stored body value is pasm's own where it is what pasm said at the last run: the new value replaces it, and a value pasm took back is emptied.
+- A body value another family wrote stays, pasm's value is queued as a review, and the run reports it as a conflict.
+- A serial or manufacturer that changed makes the new `Serial{manufacturer, serial}` an alias; the earlier one stays an alias.
+- An asset already in the store under the new serial is merged as in a first run.
+- Every other facet, the mass, the power and the meters of the physical facet, the evidence, keys, sightings, tags, relationships, other families' records and all events stay as they are.
+- A `refreshed` event (family `uasm`) names every changed field with its value before and after (`changed.name`, `changed.class`, `changed.attrs`, `changed.physical.<field>`); a run that only appends events and replaces the record appends none.
+- A source that holds fewer events of an asset than the store is reported as a conflict; no event is removed.
+- The dry run takes the same path over a staging view and reports what the real run does.
+- No run starts by itself: an asset is as current as the last `migrate --from pasm --real true`.
 
 ### From icam
 

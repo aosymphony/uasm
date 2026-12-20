@@ -173,9 +173,11 @@ enum Cmd {
     Merge(MergeArgs),
     /// Take in the register of pasm or the store of icam.
     ///
-    /// A dry run unless `--real true`; idempotent (a second run writes
-    /// nothing); the source is never changed. An asset arriving with the
-    /// serial of one already held is merged with it; the one known longest keeps its id.
+    /// A dry run unless `--real true`; the source is never changed. A run
+    /// over an unchanged source writes nothing; a further run from pasm
+    /// brings the assets taken in up to date with what pasm says now. An
+    /// asset arriving with the serial of one already held is merged with
+    /// it; the one known longest keeps its id.
     Migrate(MigrateArgs),
     /// What the store holds: assets, relationships, aliases, events, gaps.
     Stats(StatsArgs),
@@ -362,7 +364,7 @@ struct MigrateArgs {
     /// Where from: `pasm` (its register file) or `icam` (its store)
     #[arg(long, value_name = "FROM", value_parser = ["pasm", "icam"])]
     from: String,
-    /// The source: pasm's `assets.json`, or icam's `icam.redb`; it is
+    /// The source: pasm's register file, or icam's `icam.redb`; it is
     /// only read
     #[arg(long, value_name = "SOURCE", value_parser = path_or_empty)]
     source: PathBuf,
@@ -701,6 +703,8 @@ fn migrate(a: MigrateArgs) {
         ("read", n(r.read)),
         ("would_write", n(r.would_write)),
         ("written", n(r.written)),
+        ("would_update", n(r.would_update)),
+        ("updated", n(r.updated)),
         ("already_present", n(r.already_present)),
         ("merged", n(r.merged.len())),
         ("conflicts", n(r.conflicts.len())),
@@ -708,12 +712,14 @@ fn migrate(a: MigrateArgs) {
     let params: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
     msg(if a.real { 1031 } else { 1030 }, &params);
     let text = format!(
-        "{} from {}: read {}, {} {}, already present {}, merged {}, conflicts {}",
+        "{} from {}: read {}, {} {}, {} {}, already present {}, merged {}, conflicts {}",
         if a.real { "migrated" } else { "dry run" },
         r.from,
         r.read,
         if a.real { "written" } else { "would write" },
         if a.real { r.written } else { r.would_write },
+        if a.real { "updated" } else { "would update" },
+        if a.real { r.updated } else { r.would_update },
         r.already_present,
         r.merged.len(),
         r.conflicts.len()

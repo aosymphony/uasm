@@ -1,20 +1,24 @@
 # AO workflow — scenario: pasm-and-discovery
 #
 # Two families, one register. pasm acquires a CT scanner with its serial
-# on the nameplate; discovery ingests the scanner's console with the same
-# serial read over SNMP; `merge` unites them. Afterwards uasm shows one
-# asset with the physical facet and the discovered ones and both
-# histories, and pasm still values the scanner. A register taken in by
-# `migrate --from pasm` reads back in pasm as it was. Needs the sibling plugin
-# aoex-pasm (skipped when it is not built).
+# on the nameplate in its own register, and `migrate --from pasm` takes it
+# in; discovery ingests the scanner's console with the same serial read
+# over SNMP; `merge` unites them. Afterwards uasm shows one asset with the
+# physical facet and the discovered ones and both histories, and pasm
+# still values the scanner. pasm then moves the scanner: a further
+# `migrate --from pasm` brings the asset up to date and keeps what
+# discovery fed in, and a third run writes nothing. The way back: pasm
+# takes its assets in from the asset register as they are. Needs the
+# sibling plugin aoex-pasm (skipped when it is not built).
 name: pasm-and-discovery
 description: |-
-  Scenario: pasm and discovery write into one register — acquired,
-  discovered, merged by serial, shown whole, still valued by pasm.
+  Scenario: pasm's scanner taken in, its console discovered, merged by
+  serial, shown whole, still valued by pasm, brought up to date after
+  pasm moved it, and read back by pasm.
 runner: shell
 variables:
   STORE: ''       # the asset register this scenario writes. Required.
-  SCRATCH: ''     # captured reports and errors. Required.
+  SCRATCH: ''     # pasm's register, captured reports and errors. Required.
   FIXTURES: ''    # the suite's fixture files. Required.
 sandbox:
   env:
@@ -28,9 +32,14 @@ tasks:
   command: >-
     aoex pasm acquire asset --code CT-01 --name "CT scanner" --class ct-scanner
     --date 2021-02-01 --cost 1200000 --life-years 8 --serial CT-4711
-    --attributes manufacturer=Siemens --place radiology --owner CC-RAD --store "${STORE}" > /dev/null
+    --attributes manufacturer=Siemens --place radiology --owner CC-RAD --store "${SCRATCH}"/pasm.json > /dev/null
     && aoex pasm state asset --code CT-01 --state in-service --date 2021-03-01
-    --reason accepted --store "${STORE}" > /dev/null
+    --reason accepted --store "${SCRATCH}"/pasm.json > /dev/null
+- name: the-register-takes-it-in
+  command: >-
+    aoex uasm migrate --from pasm --source "${SCRATCH}"/pasm.json --real true --store "${STORE}"
+    > "${SCRATCH}"/in.json
+    && aoex util assert --file "${SCRATCH}"/in.json --path written --eq 1
 - name: discovery-finds-its-console
   command: >-
     aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/ct-console.json > /dev/null
@@ -52,25 +61,47 @@ tasks:
     && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; w=[(x["family"], x["what"]) for x in e]; sys.exit(not (("pasm","acquired") in w and ("pasm","state-changed") in w and any(x["family"]=="disc" and "asset" in x for x in e)))' "${SCRATCH}"/ct.json
 - name: pasm-still-values-it
   command: >-
-    aoex pasm value --code CT-01 --at 2025-02-01 --store "${STORE}" > "${SCRATCH}"/value.json
+    aoex pasm value --code CT-01 --at 2025-02-01 --store "${SCRATCH}"/pasm.json > "${SCRATCH}"/value.json
     && aoex util assert --file "${SCRATCH}"/value.json --path code --eq CT-01
     && aoex util assert --file "${SCRATCH}"/value.json --path value --eq 600000.00
-    && aoex pasm show --code CT-01 --store "${STORE}" > "${SCRATCH}"/pasm.json
-    && aoex util assert --file "${SCRATCH}"/pasm.json --path state --eq in-service
-    && aoex util assert --file "${SCRATCH}"/pasm.json --path events --len 2
-- name: a-migrated-register-is-pasms
+    && aoex pasm show --code CT-01 --store "${SCRATCH}"/pasm.json > "${SCRATCH}"/pasm-ct.json
+    && aoex util assert --file "${SCRATCH}"/pasm-ct.json --path state --eq in-service
+    && aoex util assert --file "${SCRATCH}"/pasm-ct.json --path events --len 2
+- name: a-further-run-follows-pasm-and-keeps-what-discovery-fed
   command: >-
-    aoex uasm migrate --from pasm --source "${FIXTURES}"/pasm-assets.json --real true
-    --store "${SCRATCH}"/migrated.redb > /dev/null
-    && aoex pasm show --code PMP-01 --store "${SCRATCH}"/migrated.redb > "${SCRATCH}"/pmp.json
-    && aoex util assert --file "${SCRATCH}"/pmp.json --path owner --eq CC-42
-    && aoex util assert --file "${SCRATCH}"/pmp.json --path state --eq in-service
-    && aoex util assert --file "${SCRATCH}"/pmp.json --path events --len 3
-    && aoex util assert --file "${SCRATCH}"/pmp.json --path attrs.rating --eq 15kW
-    && aoex pasm book --at 2026-01-01 --store "${SCRATCH}"/migrated.redb > "${SCRATCH}"/book.json
-    && aoex util assert --file "${SCRATCH}"/book.json --path assets --eq 3
+    aoex pasm move asset --code CT-01 --to "radiology 2" --date 2022-01-01 --store "${SCRATCH}"/pasm.json > /dev/null
+    && aoex uasm migrate --from pasm --source "${SCRATCH}"/pasm.json --real true --store "${STORE}"
+    > "${SCRATCH}"/follow.json
+    && aoex util assert --file "${SCRATCH}"/follow.json --path written --eq 0
+    && aoex util assert --file "${SCRATCH}"/follow.json --path updated --eq 1
+    && aoex util assert --file "${SCRATCH}"/follow.json --path conflicts --len 0
+    && aoex uasm show --code pasm:CT-01 --store "${STORE}" > "${SCRATCH}"/ct2.json
+    && aoex util assert --file "${SCRATCH}"/ct2.json --path asset.facets.physical.place --eq "radiology 2"
+    && aoex util assert --file "${SCRATCH}"/ct2.json --path asset.facets.compute.memory_mb --eq 65536
+    && aoex util assert --file "${SCRATCH}"/ct2.json --path asset.facets.connectivity.interfaces.0.protocol --eq dicom
+    && python3 -c 'import json,sys; a,b=[json.load(open(f)) for f in sys.argv[1:3]]; k=lambda d: sorted(json.dumps(x, sort_keys=True) for x in d["asset"]["aliases"]); n=[x["data"]["n"] for x in b["events"] if x["family"]=="pasm" and "n" in x["data"]]; sys.exit(not (k(a)==k(b) and sorted(n)==[0,1,2] and len(b["events"])==len(a["events"])+2 and any(x["family"]=="disc" for x in b["events"])))' "${SCRATCH}"/ct.json "${SCRATCH}"/ct2.json
+    && aoex uasm migrate --from pasm --source "${SCRATCH}"/pasm.json --real true --store "${STORE}"
+    > "${SCRATCH}"/third.json
+    && aoex util assert --file "${SCRATCH}"/third.json --path updated --eq 0
+    && aoex util assert --file "${SCRATCH}"/third.json --path already_present --eq 1
+    && aoex uasm stats --store "${STORE}" > "${SCRATCH}"/s2.json
+    && aoex util assert --file "${SCRATCH}"/s2.json --path assets --eq 1
+- name: pasm-reads-its-assets-back
+  command: >-
+    aoex pasm migrate assets --source "${STORE}" --store "${SCRATCH}"/back.json > "${SCRATCH}"/back-in.json
+    && aoex util assert --file "${SCRATCH}"/back-in.json --path taken.0 --eq CT-01
+    && aoex pasm show --code CT-01 --store "${SCRATCH}"/back.json > "${SCRATCH}"/back-ct.json
+    && aoex util assert --file "${SCRATCH}"/back-ct.json --path owner --eq CC-RAD
+    && aoex util assert --file "${SCRATCH}"/back-ct.json --path place --eq "radiology 2"
+    && aoex util assert --file "${SCRATCH}"/back-ct.json --path state --eq in-service
+    && aoex util assert --file "${SCRATCH}"/back-ct.json --path manufacturer --eq Siemens
+    && aoex util assert --file "${SCRATCH}"/back-ct.json --path events --len 3
+    && aoex pasm value --code CT-01 --at 2025-02-01 --store "${SCRATCH}"/back.json > "${SCRATCH}"/back-value.json
+    && aoex util assert --file "${SCRATCH}"/back-value.json --path value --eq 600000.00
 edges:
 - from: pasm-acquires-the-scanner
+  to: the-register-takes-it-in
+- from: the-register-takes-it-in
   to: discovery-finds-its-console
 - from: discovery-finds-its-console
   to: one-asset-by-serial
@@ -79,4 +110,6 @@ edges:
 - from: both-facets-and-both-histories
   to: pasm-still-values-it
 - from: pasm-still-values-it
-  to: a-migrated-register-is-pasms
+  to: a-further-run-follows-pasm-and-keeps-what-discovery-fed
+- from: a-further-run-follows-pasm-and-keeps-what-discovery-fed
+  to: pasm-reads-its-assets-back

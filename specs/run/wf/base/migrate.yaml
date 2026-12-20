@@ -1,7 +1,8 @@
 # AO workflow template — uasm/migrate
 #
 # Take in pasm's register file or icam's store. A dry run unless REAL is
-# true; idempotent (a second run writes nothing); the source is only read.
+# true; repeatable (a run over an unchanged source writes nothing, a
+# further run from pasm brings its assets up to date); the source is only read.
 # An asset arriving with the serial of one already held is merged with it; the one known longest keeps its id.
 name: migrate
 kind: atomic
@@ -17,7 +18,7 @@ variables:
   WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
   FROM: ''                    # pasm | icam
-  SOURCE: ''                  # pasm's assets.json, or icam's icam.redb — only read
+  SOURCE: ''                  # pasm's register file, or icam's icam.redb — only read
   REAL: 'false'               # true = write; false = a dry run that reports and changes nothing
   STORE: ''                   # the store; empty = $AO_UASM_STORAGE_REGISTER, else $AO_DATA/uasm/uasm.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
