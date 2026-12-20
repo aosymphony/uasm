@@ -1,24 +1,29 @@
 # AO workflow — scenario: pasm-and-discovery
 #
-# Two families, one register. pasm acquires a CT scanner with its serial
-# on the nameplate; discovery ingests the scanner's console with the same
-# serial read over SNMP; `merge` unites them. Afterwards uasm shows one
-# asset with the physical facet and the discovered ones and both
-# histories, and pasm still values the scanner. A register taken in by
-# `migrate --from pasm` reads back in pasm as it was. Needs the sibling plugin
-# aoex-pasm (skipped when it is not built).
+# Two families, two registers. pasm acquires a CT scanner, with the serial
+# of its nameplate, in its own register file; `migrate --from pasm` takes it
+# into the asset register of uasm. Discovery ingests the scanner's console with
+# the same serial read over SNMP; `merge` unites them. Afterwards uasm shows one
+# asset with the physical facet and the discovered ones and both histories,
+# and pasm still values the scanner from its own file. Assets an earlier pasm
+# kept in the register of uasm go into pasm's file with `pasm migrate assets`,
+# each as it was. Needs the sibling plugin aoex-pasm (skipped when it is not
+# built).
 name: pasm-and-discovery
 description: |-
-  Scenario: pasm and discovery write into one register — acquired,
-  discovered, merged by serial, shown whole, still valued by pasm.
+  Scenario: an asset of pasm's own register and its discovered console —
+  taken into the asset register, discovered, merged by serial, shown whole,
+  still valued by pasm; assets kept there earlier go back into pasm's file.
 runner: shell
 variables:
   STORE: ''       # the asset register this scenario writes. Required.
+  OWN_REGISTER: ''  # pasm's own register file. Required.
   SCRATCH: ''     # captured reports and errors. Required.
   FIXTURES: ''    # the suite's fixture files. Required.
 sandbox:
   env:
     STORE: '$CASE_TMP/uasm.redb'
+    OWN_REGISTER: '$CASE_TMP/register.json'
     UASM_COMPILED: '1'
     PASM_COMPILED: '1'
     AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
@@ -28,9 +33,13 @@ tasks:
   command: >-
     aoex pasm acquire asset --code CT-01 --name "CT scanner" --class ct-scanner
     --date 2021-02-01 --cost 1200000 --life-years 8 --serial CT-4711
-    --attributes manufacturer=Siemens --place radiology --owner CC-RAD --store "${STORE}" > /dev/null
+    --attributes manufacturer=Siemens --place radiology --owner CC-RAD --store "${OWN_REGISTER}" > /dev/null
     && aoex pasm state asset --code CT-01 --state in-service --date 2021-03-01
-    --reason accepted --store "${STORE}" > /dev/null
+    --reason accepted --store "${OWN_REGISTER}" > /dev/null
+- name: the-asset-register-takes-it-in
+  command: >-
+    aoex uasm migrate --from pasm --source "${OWN_REGISTER}" --real true --store "${STORE}" > "${SCRATCH}"/in.json
+    && aoex util assert --file "${SCRATCH}"/in.json --path written --eq 1
 - name: discovery-finds-its-console
   command: >-
     aoex uasm ingest --store "${STORE}" --files "${FIXTURES}"/ct-console.json > /dev/null
@@ -52,25 +61,29 @@ tasks:
     && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; w=[(x["family"], x["what"]) for x in e]; sys.exit(not (("pasm","acquired") in w and ("pasm","state-changed") in w and any(x["family"]=="disc" and "asset" in x for x in e)))' "${SCRATCH}"/ct.json
 - name: pasm-still-values-it
   command: >-
-    aoex pasm value --code CT-01 --at 2025-02-01 --store "${STORE}" > "${SCRATCH}"/value.json
+    aoex pasm value --code CT-01 --at 2025-02-01 --store "${OWN_REGISTER}" > "${SCRATCH}"/value.json
     && aoex util assert --file "${SCRATCH}"/value.json --path code --eq CT-01
     && aoex util assert --file "${SCRATCH}"/value.json --path value --eq 600000.00
-    && aoex pasm show --code CT-01 --store "${STORE}" > "${SCRATCH}"/pasm.json
+    && aoex pasm show --code CT-01 --store "${OWN_REGISTER}" > "${SCRATCH}"/pasm.json
     && aoex util assert --file "${SCRATCH}"/pasm.json --path state --eq in-service
     && aoex util assert --file "${SCRATCH}"/pasm.json --path events --len 2
-- name: a-migrated-register-is-pasms
+- name: pasm-takes-its-earlier-assets-back
   command: >-
     aoex uasm migrate --from pasm --source "${FIXTURES}"/pasm-assets.json --real true
     --store "${SCRATCH}"/migrated.redb > /dev/null
-    && aoex pasm show --code PMP-01 --store "${SCRATCH}"/migrated.redb > "${SCRATCH}"/pmp.json
+    && aoex pasm migrate assets --source "${SCRATCH}"/migrated.redb --store "${SCRATCH}"/taken.json > "${SCRATCH}"/taken-in.json
+    && aoex util assert --file "${SCRATCH}"/taken-in.json --path taken --len 3
+    && aoex pasm show --code PMP-01 --store "${SCRATCH}"/taken.json > "${SCRATCH}"/pmp.json
     && aoex util assert --file "${SCRATCH}"/pmp.json --path owner --eq CC-42
     && aoex util assert --file "${SCRATCH}"/pmp.json --path state --eq in-service
     && aoex util assert --file "${SCRATCH}"/pmp.json --path events --len 3
     && aoex util assert --file "${SCRATCH}"/pmp.json --path attrs.rating --eq 15kW
-    && aoex pasm book --at 2026-01-01 --store "${SCRATCH}"/migrated.redb > "${SCRATCH}"/book.json
+    && aoex pasm book --at 2026-01-01 --store "${SCRATCH}"/taken.json > "${SCRATCH}"/book.json
     && aoex util assert --file "${SCRATCH}"/book.json --path assets --eq 3
 edges:
 - from: pasm-acquires-the-scanner
+  to: the-asset-register-takes-it-in
+- from: the-asset-register-takes-it-in
   to: discovery-finds-its-console
 - from: discovery-finds-its-console
   to: one-asset-by-serial
@@ -79,4 +92,4 @@ edges:
 - from: both-facets-and-both-histories
   to: pasm-still-values-it
 - from: pasm-still-values-it
-  to: a-migrated-register-is-pasms
+  to: pasm-takes-its-earlier-assets-back
