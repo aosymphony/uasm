@@ -33,6 +33,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: show"
-aoex uasm show --id "${ID}" --code "${CODE}" --serial "${SERIAL}" --store "${STORE}" --output "${OUTPUT}"
+aoex asum show --id "${ID}" --code "${CODE}" --serial "${SERIAL}" --store "${STORE}" --output "${OUTPUT}"
 
 log "show complete."

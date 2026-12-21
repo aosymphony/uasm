@@ -1,12 +1,12 @@
 .ie \n(.g .ds Aq \(aq
 .el .ds Aq '
-.TH aoex-uasm 1  "aoex-uasm 1.0.0" 
+.TH aoex-asum 1  "aoex-asum 1.0.0" 
 .SH NAME
-aoex\-uasm \- the uasm family CLI
+aoex\-asum \- the asum family CLI
 .SH SYNOPSIS
-\fBaoex\-uasm\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+\fBaoex\-asum\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-The family executor: the one asset register of the estate. An asset is anything of value; what it is made of is its facets (physical, compute, software, connectivity, data, autonomy), and what it is called is its class. Every change of an asset is an event, and nothing in the log is edited or deleted. pasm and icam feed the register; discovery streams into it.
+The family executor: the one asset register of the estate. An asset is anything of value; what it is made of is its facets (physical, compute, software, connectivity, data, autonomy), and what it is called is its class. Every change of an asset is an event, and nothing in the log is edited or deleted. aspm and asim feed the register; discovery streams into it.
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
@@ -16,37 +16,37 @@ Print help (see a summary with \*(Aq\-h\*(Aq)
 Print version
 .SH SUBCOMMANDS
 .TP
-aoex\-uasm\-ingest(1)
+aoex\-asum\-ingest(1)
 Ingest discovery output into the register
 .TP
-aoex\-uasm\-show(1)
+aoex\-asum\-show(1)
 One asset, whole: its class, its facets, its gaps and its history
 .TP
-aoex\-uasm\-list(1)
+aoex\-asum\-list(1)
 The register, or the part of it with a facet, of a class, or with gaps
 .TP
-aoex\-uasm\-set(1)
+aoex\-asum\-set(1)
 Set: facet (write what an asset is made of)
 .TP
-aoex\-uasm\-classes(1)
+aoex\-asum\-classes(1)
 The built\-in class catalogue: each class and the facets it expects
 .TP
-aoex\-uasm\-merge(1)
+aoex\-asum\-merge(1)
 Unite the assets that are one by the estate\*(Aqs rules
 .TP
-aoex\-uasm\-migrate(1)
-Take in the register of pasm or the store of icam
+aoex\-asum\-migrate(1)
+Take in the register of aspm or the store of asim
 .TP
-aoex\-uasm\-stats(1)
+aoex\-asum\-stats(1)
 What the store holds: assets, relationships, aliases, events, gaps
 .TP
-aoex\-uasm\-get(1)
+aoex\-asum\-get(1)
 Show the stored parameter policies (`get policy`)
 .TP
-aoex\-uasm\-delete(1)
+aoex\-asum\-delete(1)
 Delete a named policy (`delete policy`)
 .TP
-aoex\-uasm\-help(1)
+aoex\-asum\-help(1)
 Print this message or the help of the given subcommand(s)
 .SH VERSION
 v1.0.0

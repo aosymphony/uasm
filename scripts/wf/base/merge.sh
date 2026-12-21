@@ -29,6 +29,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: merge"
-aoex uasm merge --dry-run "${DRY_RUN}" --store "${STORE}" --output "${OUTPUT}"
+aoex asum merge --dry-run "${DRY_RUN}" --store "${STORE}" --output "${OUTPUT}"
 
 log "merge complete."

@@ -19,7 +19,7 @@ WORKFLOW="${WORKFLOW:-wfen}"
 WORKLOAD="${WORKLOAD:-wlen}"
 SET="${SET:-}"
 JSON="${JSON:-}"
-FAMILY="${FAMILY:-uasm}"
+FAMILY="${FAMILY:-asum}"
 CONFIDENCE="${CONFIDENCE:-1}"
 STORE="${STORE:-}"
 OUTPUT="${OUTPUT:-json}"
@@ -46,6 +46,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: facet"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex uasm set facet --id "${ID}" --facet "${FACET}" --set "${SET}" --json "${JSON}" --family "${FAMILY}" --confidence "${CONFIDENCE}" --store "${STORE}" --output "${OUTPUT}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex asum set facet --id "${ID}" --facet "${FACET}" --set "${SET}" --json "${JSON}" --family "${FAMILY}" --confidence "${CONFIDENCE}" --store "${STORE}" --output "${OUTPUT}"
 
 log "set facet complete."

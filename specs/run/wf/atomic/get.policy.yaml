@@ -18,5 +18,5 @@ variables:
 tasks:
 - name: policy
   command: >-
-    aoex uasm get policy --name "${NAME}" --command "${COMMAND}"
+    aoex asum get policy --name "${NAME}" --command "${COMMAND}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

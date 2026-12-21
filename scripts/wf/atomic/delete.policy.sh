@@ -36,6 +36,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: policy"
-${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex uasm delete policy --name "${NAME}" --command "${COMMAND}" --confirm "${CONFIRM}" --dry-run "${DRY_RUN}"
+${TIME_LIMIT:+timeout ${TIME_LIMIT}} aoex asum delete policy --name "${NAME}" --command "${COMMAND}" --confirm "${CONFIRM}" --dry-run "${DRY_RUN}"
 
 log "delete policy complete."

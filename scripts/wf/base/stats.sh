@@ -27,6 +27,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: stats"
-aoex uasm stats --store "${STORE}" --output "${OUTPUT}"
+aoex asum stats --store "${STORE}" --output "${OUTPUT}"
 
 log "stats complete."

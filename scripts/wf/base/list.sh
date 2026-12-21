@@ -35,6 +35,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: list"
-aoex uasm list --facet "${FACET}" --class "${CLASS}" --gaps "${GAPS}" --stale "${STALE}" --store "${STORE}" --output "${OUTPUT}"
+aoex asum list --facet "${FACET}" --class "${CLASS}" --gaps "${GAPS}" --stale "${STALE}" --store "${STORE}" --output "${OUTPUT}"
 
 log "list complete."

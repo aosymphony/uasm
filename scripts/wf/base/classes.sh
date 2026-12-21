@@ -25,6 +25,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: classes"
-aoex uasm classes --output "${OUTPUT}"
+aoex asum classes --output "${OUTPUT}"
 
 log "classes complete."

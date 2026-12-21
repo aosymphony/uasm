@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # migrate.sh — standalone shell form of ../../../specs/run/wf/base/migrate.yaml.
-# Take in the register of pasm or the store of icam
+# Take in the register of aspm or the store of asim
 # 1 step(s).
 # Required (export as environment variables): FROM, SOURCE
 # Optional (--flag, or environment variable): --workflow, --workload,
@@ -33,6 +33,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: migrate"
-aoex uasm migrate --from "${FROM}" --source "${SOURCE}" --real "${REAL}" --store "${STORE}" --output "${OUTPUT}"
+aoex asum migrate --from "${FROM}" --source "${SOURCE}" --real "${REAL}" --store "${STORE}" --output "${OUTPUT}"
 
 log "migrate complete."

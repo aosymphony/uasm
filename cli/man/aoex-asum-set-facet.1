@@ -21,14 +21,14 @@ A value, `key=value`; repeat it; a dotted key reaches inside (`meters.hours=120`
 \fB\-\-json\fR \fI<JSON>\fR [default: ]
 The values as one JSON object in the facet\*(Aqs own shape, merged with the `\-\-set` values (a `\-\-set` value wins); empty = the `\-\-set` values alone
 .TP
-\fB\-\-family\fR \fI<FAMILY>\fR [default: uasm]
+\fB\-\-family\fR \fI<FAMILY>\fR [default: asum]
 The family the write is evidence from
 .TP
 \fB\-\-confidence\fR \fI<CONFIDENCE>\fR [default: 1]
 How sure the evidence is, 0.0–1.0
 .TP
 \fB\-\-store\fR \fI<STORE>\fR
-The store — one redb file. Empty = `$AO_UASM_STORAGE_REGISTER`, else the family\*(Aqs store under the data root (`$AO_DATA/uasm/uasm.redb`)
+The store — one redb file. Empty = `$AO_ASUM_STORAGE_REGISTER`, else the family\*(Aqs store under the data root (`$AO_DATA/asum/asum.redb`)
 .TP
 \fB\-\-output\fR \fI<OUTPUT>\fR [default: json]
 How the verb answers on stdout: `json` (default) or `text` (one readable line per row)

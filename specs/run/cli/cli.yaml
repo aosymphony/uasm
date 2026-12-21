@@ -1,13 +1,13 @@
-family: uasm
-binary: aoex-uasm
-about: the uasm family CLI
+family: asum
+binary: aoex-asum
+about: the asum family CLI
 about_long: |-
   The family executor: the one asset register of the estate. An
   asset is anything of value; what it is made of is its facets
   (physical, compute, software, connectivity, data, autonomy), and
   what it is called is its class. Every change of an asset is an
-  event, and nothing in the log is edited or deleted. pasm and
-  icam feed the register; discovery streams into it.
+  event, and nothing in the log is edited or deleted. aspm and
+  asim feed the register; discovery streams into it.
 commands:
   classes:
     about: |-
@@ -17,8 +17,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true
@@ -110,14 +110,6 @@ commands:
               the command
             type: string
             value: COMMAND
-          json:
-            help: |-
-              `--output json` in its former spelling (still taken)
-            value: JSON
-            hidden: true
-            possible_values:
-            - 'true'
-            - 'false'
   ingest:
     about: Ingest discovery output into the register
     about_long: |-
@@ -147,8 +139,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true
@@ -201,8 +193,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true
@@ -223,7 +215,7 @@ commands:
       Unite the assets that are one by the estate's rules.
 
       Without rules of its own the estate has one: the same serial
-      number, on a nameplate and in discovery. `aoex icam import
+      number, on a nameplate and in discovery. `aoex asim import
       rules` names other keys. The asset the register has known
       longest keeps its id; every key stays as an alias. `--dry-run
       true` (the default) reports what would be merged and changes
@@ -242,8 +234,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true
@@ -259,29 +251,26 @@ commands:
         - text
         global: true
   migrate:
-    about: Take in the register of pasm or the store of icam
+    about: Take in the register of aspm or the store of asim
     about_long: |-
-      Take in the register of pasm or the store of icam.
+      Take in the register of aspm or the store of asim.
 
       A dry run unless `--real true`; the source is never changed. A
       run over an unchanged source writes nothing; a further run from
-      pasm brings the assets taken in up to date with what pasm says
+      aspm brings the assets taken in up to date with what aspm says
       now. An asset arriving with the serial of one already held is
       merged with it; the one known longest keeps its id.
     parameters:
       from:
         help: |-
-          Where from: `pasm` (its register file) or `icam` (its
+          Where from: `aspm` (its register file) or `asim` (its
           store)
-        type: enum
+        type: string
         value: FROM
         required: true
-        possible_values:
-        - pasm
-        - icam
       source:
         help: |-
-          The source: pasm's register file, or icam's `icam.redb`;
+          The source: aspm's register file, or asim's `asim.redb`;
           it is only read
         type: path
         value: SOURCE
@@ -299,8 +288,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true
@@ -359,7 +348,7 @@ commands:
               The family the write is evidence from
             type: string
             value: FAMILY
-            default: uasm
+            default: asum
           confidence:
             help: |-
               How sure the evidence is, 0.0–1.0
@@ -369,8 +358,8 @@ commands:
           store:
             help: |-
               The store — one redb file. Empty =
-              `$AO_UASM_STORAGE_REGISTER`, else the family's store
-              under the data root (`$AO_DATA/uasm/uasm.redb`)
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
             type: path
             value: STORE
             global: true
@@ -467,7 +456,7 @@ commands:
             - store
             - output
           migrate:
-            about: Take in the register of pasm or the store of icam
+            about: Take in the register of aspm or the store of asim
             parameters:
             - from
             - real
@@ -516,7 +505,7 @@ commands:
         value: ID
       code:
         help: |-
-          A register code: `namespace:code` (`pasm:PMP-01`)
+          A register code: `namespace:code` (`aspm:PMP-01`)
         type: string
         value: CODE
       serial:
@@ -527,8 +516,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true
@@ -555,8 +544,8 @@ commands:
       store:
         help: |-
           The store — one redb file. Empty =
-          `$AO_UASM_STORAGE_REGISTER`, else the family's store
-          under the data root (`$AO_DATA/uasm/uasm.redb`)
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
         type: path
         value: STORE
         global: true

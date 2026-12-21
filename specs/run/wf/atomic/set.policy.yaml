@@ -23,5 +23,5 @@ variables:
 tasks:
 - name: policy
   command: >-
-    aoex uasm set policy --command "${COMMAND}" --name "${NAME}" --dry-run "${DRY_RUN}" --description "${DESCRIPTION}"
+    aoex asum set policy --command "${COMMAND}" --name "${NAME}" --dry-run "${DRY_RUN}" --description "${DESCRIPTION}"
   constraints: {time: '${TIME_LIMIT}', memory: '${MEMORY_LIMIT}'}

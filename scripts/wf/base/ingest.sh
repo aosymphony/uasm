@@ -32,6 +32,6 @@ done
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
 
 log "Step 1/1: ingest"
-aoex uasm ingest --family "${FAMILY}" --store "${STORE}" --output "${OUTPUT}" --files ${FILES}
+aoex asum ingest --family "${FAMILY}" --store "${STORE}" --output "${OUTPUT}" --files ${FILES}
 
 log "ingest complete."
