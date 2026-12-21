@@ -1,8 +1,8 @@
 //! Per-discipline records: what a feeding family keeps about an asset
 //! that is neither a facet nor an event.
 //!
-//! pasm keeps its property record here (owner, criticality, state, the
-//! site's attributes), under the discipline `pasm` and the asset's pasm
+//! aspm keeps its property record here (owner, criticality, state, the
+//! site's attributes), under the discipline `aspm` and the asset's aspm
 //! code.
 //! plnt keeps its asset record here (the asset as the plant knows it:
 //! its links to the plant's positions, locations and assemblies, its
@@ -26,7 +26,7 @@ use ifas_entity::{AssetId, AssetResult};
 use serde_json::Value;
 
 use crate::renamed_families::{current, names, old_names};
-use crate::{backend, UasmStore};
+use crate::{backend, AsumStore};
 
 fn key(id: &AssetId, discipline: &str, k: &str) -> Vec<u8> {
     let mut out = id.0.to_vec();
@@ -51,7 +51,7 @@ fn split(raw: &[u8]) -> Option<(AssetId, String, String)> {
     ))
 }
 
-impl UasmStore {
+impl AsumStore {
     /// Write the record `discipline`/`k` of asset `id` (replacing it).
     pub fn put_record(&self, id: &AssetId, discipline: &str, k: &str, value: &Value) -> AssetResult<()> {
         let bytes = serde_json::to_vec(value).map_err(backend)?;
@@ -155,16 +155,16 @@ mod tests {
         let (aid, bid) = (a.id, b.id);
         s.put_asset(a).unwrap();
         s.put_asset(b).unwrap();
-        s.put_record(&aid, "pasm", "A", &json!({ "owner": "CC-1" })).unwrap();
-        s.put_record(&bid, "pasm", "B", &json!({ "owner": "CC-2" })).unwrap();
+        s.put_record(&aid, "aspm", "A", &json!({ "owner": "CC-1" })).unwrap();
+        s.put_record(&bid, "aspm", "B", &json!({ "owner": "CC-2" })).unwrap();
         s.put_record(&bid, "other", "B", &json!(1)).unwrap();
-        assert_eq!(s.records_of("pasm").unwrap().len(), 2);
-        assert_eq!(s.record(&aid, "pasm", "A").unwrap().unwrap()["owner"], "CC-1");
+        assert_eq!(s.records_of("aspm").unwrap().len(), 2);
+        assert_eq!(s.record(&aid, "aspm", "A").unwrap().unwrap()["owner"], "CC-1");
         s.merge_into(&aid, &bid).unwrap();
         let on_a = s.records_on(&aid).unwrap();
         assert_eq!(on_a.len(), 3, "the absorbed asset's records moved: {on_a:?}");
         assert!(s.records_on(&bid).unwrap().is_empty());
-        assert!(s.records_of("pasm").unwrap().iter().all(|(id, _, _)| *id == aid));
+        assert!(s.records_of("aspm").unwrap().iter().all(|(id, _, _)| *id == aid));
     }
 
     #[test]
@@ -174,7 +174,7 @@ mod tests {
         let id = a.id;
         s.put_asset(a).unwrap();
         s.put_record(&id, "plnt", "D", &json!({ "name": "pump" })).unwrap();
-        s.put_record(&id, "pasm", "D", &json!({ "owner": "CC-1" })).unwrap();
+        s.put_record(&id, "aspm", "D", &json!({ "owner": "CC-1" })).unwrap();
         assert!(s.delete_record(&id, "plnt", "D").unwrap());
         assert!(!s.delete_record(&id, "plnt", "D").unwrap(), "a second delete finds none");
         assert!(s.record(&id, "plnt", "D").unwrap().is_none());
@@ -187,10 +187,10 @@ mod tests {
         let s = store();
         let a = thing("N");
         let id = a.id;
-        let r: crate::UasmResult<()> = s.atomically(|v| {
+        let r: crate::AsumResult<()> = s.atomically(|v| {
             v.put_asset(a)?;
             v.set_class(&id, "pump")?;
-            Err(crate::UasmError::NotFound("stop".into()))
+            Err(crate::AsumError::NotFound("stop".into()))
         });
         assert!(r.is_err());
         assert!(s.get_asset(&id).unwrap().is_none(), "the failed outer call leaves nothing, the inner class neither");

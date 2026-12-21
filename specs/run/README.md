@@ -1,6 +1,6 @@
-# uasm — the CLI surface and the workflows
+# asum — the CLI surface and the workflows
 
-What `aoex uasm` can do, declared two ways:
+What `aoex asum` can do, declared two ways:
 
 | dir | holds | consumed by |
 |---|---|---|

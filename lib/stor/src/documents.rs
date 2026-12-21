@@ -7,7 +7,7 @@ use ifas_entity::AssetResult;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-use crate::{backend, UasmStore};
+use crate::{backend, AsumStore};
 
 fn key(kind: &str, id: &str) -> Vec<u8> {
     let mut k = kind.as_bytes().to_vec();
@@ -16,7 +16,7 @@ fn key(kind: &str, id: &str) -> Vec<u8> {
     k
 }
 
-impl UasmStore {
+impl AsumStore {
     pub(crate) fn put_document<T: Serialize>(&self, kind: &str, id: &str, doc: &T) -> AssetResult<()> {
         let b = serde_json::to_vec(doc).map_err(backend)?;
         self.wait(self.kv.put(&self.documents, &key(kind, id), &b)).map_err(backend)

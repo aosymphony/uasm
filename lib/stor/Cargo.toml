@@ -1,14 +1,14 @@
 [package]
-name         = "uasm-lib-stor"
+name         = "asum-lib-stor"
 version      = { workspace = true }
 edition      = { workspace = true }
-description  = "AO UASM — the one asset register: the production fndn AssetStore over redb kv and the graph store, the facets and classes of every asset, an append-only event log per asset, merge by serial, and the migration of the pasm and icam registers"
+description  = "AO ASUM — the one asset register: the production fndn AssetStore over redb kv and the graph store, the facets and classes of every asset, an append-only event log per asset, merge by serial, and the migration of the aspm and asim registers"
 authors      = { workspace = true }
 license      = { workspace = true }
 rust-version = { workspace = true }
 
 [lib]
-name = "uasm_stor"
+name = "asum_stor"
 path = "src/lib.rs"
 
 [dependencies]
@@ -17,9 +17,9 @@ fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.69" }
 fndn-asset-entity.workspace = true
 fndn-kv-stor-prs.workspace = true
 fndn-kv-embedded.workspace = true
-icaf-lib-graph-stor-prs.workspace = true
-icaf-lib-asset.workspace = true
-icaf-lib-stor-prs.workspace = true
+asfm-lib-graph-stor-prs.workspace = true
+asfm-lib-asset.workspace = true
+asfm-lib-stor-prs.workspace = true
 icsf-lib-configuration.workspace = true
 icsf-lib-stor-prs.workspace = true
 async-trait.workspace = true

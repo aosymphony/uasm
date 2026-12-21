@@ -1,10 +1,10 @@
-# uasm — the CLI surface spec
+# asum — the CLI surface spec
 
 `cli.yaml` is the machine-readable projection of this family's clap
 tree: every command at every level, every parameter with help, type,
 default, env and possible values.
 
-GENERATED — `aoex uasm gen-specs-cli` dumps the live clap tree. The
+GENERATED — `aoex asum gen-specs-cli` dumps the live clap tree. The
 Rust source is the single definition; regenerate after any surface
 change, exactly as with man pages. Editing it by hand is overwritten on
 the next regeneration.

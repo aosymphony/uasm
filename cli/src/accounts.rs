@@ -21,7 +21,7 @@ use usrl_lib::gate::Gate;
 pub use usrl_lib::gate::{Caller, Refused};
 
 /// The family's gate.
-pub const GATE: Gate = Gate::strict("uasm");
+pub const GATE: Gate = Gate::strict("asum");
 
 /// THE PERMISSION a changing verb needs: which roles grant it is the
 /// estate's roles file (`aoex usrm role define`).

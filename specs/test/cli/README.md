@@ -1,4 +1,4 @@
-# uasm — the CLI scenario suite
+# asum — the CLI scenario suite
 
 `scenarios.tab` is the table: one row per scenario, with its tier
 (single command, or a journey). `scripts/aoex.sh test cli all` executes them, one sandbox

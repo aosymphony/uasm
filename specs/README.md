@@ -1,4 +1,4 @@
-# uasm — the declarative trees
+# asum — the declarative trees
 
 `specs/` is what this family DECLARES, as data: what it runs, how it
 deploys, and what tests it. Code lives in `lib/` and `cli/`; the entry

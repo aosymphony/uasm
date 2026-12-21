@@ -1,9 +1,9 @@
 //! Merge by serial: the serial number is the natural join.
 //!
-//! The same CT scanner shows up as a serial on pasm's nameplate and as an
+//! The same CT scanner shows up as a serial on aspm's nameplate and as an
 //! SMBIOS or SNMP serial in discovery.
 //! Assets that carry the same `Serial` identity (as their primary key or
-//! as an alias) are one asset: [`UasmStore::merge_by_serial`] unites them
+//! as an alias) are one asset: [`AsumStore::merge_by_serial`] unites them
 //! with the store's `merge_identities`, and every key stays as an alias.
 //!
 //! The asset that keeps its id is the one the register has known longest
@@ -17,7 +17,7 @@ use ifas_entity::{Asset, AssetId, IdentityKey};
 use serde::{Deserialize, Serialize};
 
 use crate::rules::Rules;
-use crate::{UasmResult, UasmStore};
+use crate::{AsumResult, AsumStore};
 
 /// One set of assets that are one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -108,25 +108,25 @@ pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, Vec<Asset>
     out
 }
 
-impl UasmStore {
+impl AsumStore {
     /// Unite every set of assets that share a serial. `dry_run` computes
     /// exactly what a real run would merge, with its conflicts, and
     /// writes nothing. A real run is one write transaction.
-    pub fn merge_by_serial(&self, dry_run: bool) -> UasmResult<Vec<MergeGroup>> {
+    pub fn merge_by_serial(&self, dry_run: bool) -> AsumResult<Vec<MergeGroup>> {
         self.staged(!dry_run, |v| v.merge_by_serial_in())
     }
 
     /// The same by the estate's own identify rules ([`crate::rules`];
     /// without any, by serial).
-    pub fn merge_by_rules(&self, dry_run: bool) -> UasmResult<Vec<MergeGroup>> {
+    pub fn merge_by_rules(&self, dry_run: bool) -> AsumResult<Vec<MergeGroup>> {
         self.staged(!dry_run, |v| v.merge_in(&v.rules()?))
     }
 
-    pub(crate) fn merge_by_serial_in(&self) -> UasmResult<Vec<MergeGroup>> {
+    pub(crate) fn merge_by_serial_in(&self) -> AsumResult<Vec<MergeGroup>> {
         self.merge_in(&Rules::default())
     }
 
-    fn merge_in(&self, rules: &Rules) -> UasmResult<Vec<MergeGroup>> {
+    fn merge_in(&self, rules: &Rules) -> AsumResult<Vec<MergeGroup>> {
         let assets = self.all_assets()?;
         let mut out = Vec::new();
         for (serial, group) in groups(rules, &assets) {
@@ -165,7 +165,7 @@ mod tests {
         plate.add_alias(IdentityKey::Serial { manufacturer: "Siemens".into(), serial: "CT-4711".into() });
         let pid = plate.id;
         s.put_asset(plate).unwrap();
-        s.set_facet(&pid, FacetKind::Physical, json!({ "manufacturer": "Siemens", "serial": "CT-4711", "place": "radiology" }), FacetEvidence::new("pasm", 1.0)).unwrap();
+        s.set_facet(&pid, FacetKind::Physical, json!({ "manufacturer": "Siemens", "serial": "CT-4711", "place": "radiology" }), FacetEvidence::new("aspm", 1.0)).unwrap();
         // discovery: the same serial read over SNMP, a later first sighting
         std::thread::sleep(std::time::Duration::from_millis(5));
         let mut seen = host("ct.example.com", "ct console");

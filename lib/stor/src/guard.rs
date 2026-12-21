@@ -1,7 +1,7 @@
 //! THE GUARD: a feeder never silently overwrites what another family said
 //! an asset IS and WHERE it is.
 //!
-//! Every write of an asset through [`UasmStore::put_asset`] (ingest, a
+//! Every write of an asset through [`AsumStore::put_asset`] (ingest, a
 //! migration, a feeding family's own write path) passes the guard before
 //! the facets are merged. For the body fields of a facet ([`GUARDED`]:
 //! manufacturer, model, serial, place, mass) a value that CONTRADICTS the
@@ -13,7 +13,7 @@
 //!   contradicting value, not again while that review is open;
 //! - a value a person decided to keep against exactly this incoming value
 //!   (a review `kept`) is held back again without a new review;
-//! - a person decides with [`UasmStore::decide_review`]: take the incoming
+//! - a person decides with [`AsumStore::decide_review`]: take the incoming
 //!   value (written with the evidence family `review`) or keep the stored
 //!   one.
 //!
@@ -44,7 +44,7 @@ use ifas_entity::{Asset, AssetId, AssetResult, FacetEvidence, FacetKind};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{backend, UasmError, UasmResult, UasmStore};
+use crate::{backend, AsumError, AsumResult, AsumStore};
 
 /// The register discipline of the review queue.
 pub const REVIEW_DISCIPLINE: &str = "review";
@@ -192,7 +192,7 @@ fn now() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-impl UasmStore {
+impl AsumStore {
     /// The review of `key` on `id`: the queue's record, else the legacy
     /// discipline's.
     fn review_record(&self, id: &AssetId, key: &str) -> AssetResult<Option<Review>> {
@@ -388,8 +388,8 @@ impl UasmStore {
     /// value is not asked again. Appends a [`DECIDED_EVENT`] naming `by`.
     /// The asset is named by its hex id or a unique prefix of it; the field
     /// as `<facet>.<field>`. All or nothing.
-    pub fn decide_review(&self, asset: &str, field: &str, take: bool, by: &str) -> UasmResult<Review> {
-        let refused = |reason: String| UasmError::BadFacet { facet: field.trim().to_string(), reason };
+    pub fn decide_review(&self, asset: &str, field: &str, take: bool, by: &str) -> AsumResult<Review> {
+        let refused = |reason: String| AsumError::BadFacet { facet: field.trim().to_string(), reason };
         let key = field.trim().to_string();
         let (facet, fname) = key.split_once('.').ok_or_else(|| refused("name it as <facet>.<field>, e.g. physical.place".to_string()))?;
         let kind = FacetKind::parse(facet).ok_or_else(|| refused(format!("{facet} is no facet")))?;
@@ -405,7 +405,7 @@ impl UasmStore {
             }
         }
         let (id, mut r) = match hits.len() {
-            0 => return Err(UasmError::NotFound(format!("review of {key} on an asset {asset}"))),
+            0 => return Err(AsumError::NotFound(format!("review of {key} on an asset {asset}"))),
             1 => hits.into_iter().next().unwrap(),
             n => return Err(refused(format!("{n} assets start with {asset}: give more of the id"))),
         };
@@ -458,7 +458,7 @@ mod tests {
         a
     }
 
-    fn place_of(s: &UasmStore, id: &AssetId) -> String {
+    fn place_of(s: &AsumStore, id: &AssetId) -> String {
         s.get_asset(id).unwrap().unwrap().facets.physical.unwrap().place
     }
 
@@ -466,8 +466,8 @@ mod tests {
     #[test]
     fn a_second_feeder_never_overwrites_the_first_ones_place() {
         let s = store();
-        // pasm registers the pump in hall 1
-        let a = sighting_of("P1", body("pasm", "hall 1", "SN-1"));
+        // aspm registers the pump in hall 1
+        let a = sighting_of("P1", body("aspm", "hall 1", "SN-1"));
         let id = a.id;
         s.put_asset(a).unwrap();
         // plnt, a second feeder, says hall 2: held, queued, an event
@@ -476,10 +476,10 @@ mod tests {
         let r = s.reviews(false).unwrap();
         assert_eq!(r.len(), 1, "{r:?}");
         assert_eq!((r[0].field.as_str(), r[0].stored.clone(), r[0].discovered.clone()), ("place", json!("hall 1"), json!("hall 2")));
-        assert_eq!(r[0].stored_by, vec!["pasm"]);
+        assert_eq!(r[0].stored_by, vec!["aspm"]);
         assert_eq!(r[0].family, vec!["plnt"]);
         assert_eq!(r[0].source, "plnt://feed", "the facet evidence's source");
-        let conflicts = |s: &UasmStore| s.events(&id).unwrap().iter().filter(|e| e.what == CONFLICT_EVENT).count();
+        let conflicts = |s: &AsumStore| s.events(&id).unwrap().iter().filter(|e| e.what == CONFLICT_EVENT).count();
         assert_eq!(conflicts(&s), 1);
         // the same value again: still one review, no second event
         s.put_asset(sighting_of("P1", body("plnt", "hall 2", "SN-1"))).unwrap();
@@ -508,15 +508,15 @@ mod tests {
         let a = sighting_of("P2", body("plnt", "hall 1", "SN-2"));
         let id = a.id;
         s.put_asset(a).unwrap();
-        // pasm adds the mass: the facet now carries both families
-        s.set_facet(&id, FacetKind::Physical, json!({ "mass_kg": 80.0 }), FacetEvidence::new("pasm", 1.0)).unwrap();
+        // aspm adds the mass: the facet now carries both families
+        s.set_facet(&id, FacetKind::Physical, json!({ "mass_kg": 80.0 }), FacetEvidence::new("aspm", 1.0)).unwrap();
         // plnt moves it: its own place (the writer record), no review
         let mut moved = body("plnt", "hall 2", "SN-2");
         moved.physical.as_mut().unwrap().power_w = Some(500.0);
         s.put_asset(sighting_of("P2", moved)).unwrap();
         assert_eq!(place_of(&s, &id), "hall 2");
         assert!(s.reviews(true).unwrap().is_empty());
-        // but plnt's other mass is pasm's to say
+        // but plnt's other mass is aspm's to say
         let mut heavier = body("plnt", "hall 2", "SN-2");
         heavier.physical.as_mut().unwrap().mass_kg = Some(95.0);
         heavier.physical.as_mut().unwrap().power_w = Some(650.0);
@@ -533,7 +533,7 @@ mod tests {
         let a = sighting_of("P3", body("disc", "rack A", "SN-3"));
         let id = a.id;
         s.put_asset(a).unwrap();
-        s.set_facet(&id, FacetKind::Physical, json!({ "model": "Etanorm" }), FacetEvidence::new("pasm", 1.0)).unwrap();
+        s.set_facet(&id, FacetKind::Physical, json!({ "model": "Etanorm" }), FacetEvidence::new("aspm", 1.0)).unwrap();
         // writer records gone (a register from before them): the evidence
         // rule alone would hold disc's new rack — the feeder says it is its own
         s.delete_record(&id, WRITER_DISCIPLINE, "physical.place").unwrap();
@@ -541,7 +541,7 @@ mod tests {
         let g = s.put_asset_fed(sighting_of("P3", body("disc", "rack B", "SN-3")), &feed).unwrap();
         assert!(g.held.is_empty(), "{g:?}");
         assert_eq!(place_of(&s, &id), "rack B");
-        // the model is pasm's: held, with the per-field source and collector
+        // the model is aspm's: held, with the per-field source and collector
         let mut other = body("disc", "rack B", "SN-3");
         other.physical.as_mut().unwrap().model = "Etabloc".into();
         let feed = Feed { collector: "redfish".into(), sources: [("physical.model".to_string(), "https://bmc/redfish/v1/Chassis/1#/Model".to_string())].into(), ..Default::default() };
@@ -555,11 +555,11 @@ mod tests {
     #[test]
     fn a_legacy_review_is_listed_and_decided() {
         let s = store();
-        let a = sighting_of("P4", body("pasm", "hall 1", "SN-4"));
+        let a = sighting_of("P4", body("aspm", "hall 1", "SN-4"));
         let id = a.id;
         s.put_asset(a).unwrap();
         let old = json!({ "asset": id.to_hex(), "name": "P4", "facet": "physical", "field": "place", "stored": "hall 1",
-            "stored_by": ["pasm"], "discovered": "hall 9", "source": "https://bmc#/Location", "confidence": 0.6,
+            "stored_by": ["aspm"], "discovered": "hall 9", "source": "https://bmc#/Location", "confidence": 0.6,
             "collector": "redfish", "at": "2026-12-06T04:00:00Z", "state": "open" });
         s.put_record(&id, LEGACY_REVIEW_DISCIPLINE, "physical.place", &old).unwrap();
         let r = s.reviews(false).unwrap();

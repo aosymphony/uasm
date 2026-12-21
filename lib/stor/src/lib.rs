@@ -1,6 +1,6 @@
-//! # uasm-lib-stor — the one asset register
+//! # asum-lib-stor — the one asset register
 //!
-//! The store started as a copy of `icam-lib-stor-prs` (icam's OneStore)
+//! The store started as a copy of `asim-lib-stor-prs` (asim's OneStore)
 //! and keeps its behaviour and its tests.
 //! It is the production [`AssetStore`] backend: full fndn `Asset`s and
 //! `Relationship`s persisted over the KvStore surface (embedded redb or
@@ -11,7 +11,7 @@
 //!
 //! - the **CI record** (icsf): `Ci::from_asset` upserted into the CMDB
 //!   graph (`cmdb.*` column families), so impact analysis works at once;
-//! - the **register record** (icaf): `ManagedAsset::for_asset` adopted
+//! - the **register record** (asfm): `ManagedAsset::for_asset` adopted
 //!   into the register only if absent, so re-discovery never resets a
 //!   lifecycle.
 //!
@@ -19,28 +19,28 @@
 //! (`Asset.facets`: physical, compute, software, connectivity, data,
 //! autonomy). The CI record and the register record are records.
 //!
-//! What uasm adds to the copied store:
+//! What asum adds to the copied store:
 //!
 //! - an append-only **event log** per asset ([`events`]), in its own
 //!   column family `uasm.events`; nothing in it is ever edited or deleted;
-//! - facets and classes: [`UasmStore::set_facet`], [`UasmStore::set_class`]
-//!   and [`UasmStore::gaps`] ([`facets`]);
+//! - facets and classes: [`AsumStore::set_facet`], [`AsumStore::set_class`]
+//!   and [`AsumStore::gaps`] ([`facets`]);
 //! - lookup by register code and by serial through the identity index
-//!   ([`UasmStore::by_code`], [`UasmStore::by_serial`]);
-//! - [`UasmStore::merge_by_serial`] ([`merge`]): assets that share a
+//!   ([`AsumStore::by_code`], [`AsumStore::by_serial`]);
+//! - [`AsumStore::merge_by_serial`] ([`merge`]): assets that share a
 //!   serial become one;
 //! - contracts, warranties and leases over assets ([`contracts`]), what
 //!   assets cost and are worth ([`costs`]);
 //! - owner, lifecycle and the audit of the register against discovery
 //!   ([`manage`]);
-//! - the migration of the pasm register and the icam store ([`migrate`]).
+//! - the migration of the aspm register and the asim store ([`migrate`]).
 //!
 //! Column-family groups in one file: `iasp.assets` (raw records),
 //! `iasp.identity` (identity index), `iasp.rels` (relationships),
 //! `cmdb.*` (CI records), `iasf.assets` (register records),
 //! `uasm.events` (the event log) and `uasm.records` (the records a
 //! feeding family keeps, see [`records`]).
-//! The `iasp.*` names are kept, so an icam store reads as a uasm store.
+//! The `iasp.*` names are kept, so an asim store reads as a asum store.
 //!
 //! The trait is synchronous; an internal current-thread tokio runtime
 //! bridges to the async kv and graph layers.
@@ -48,14 +48,14 @@
 #![forbid(unsafe_code)]
 
 use fndn_kv_stor_prs::{ColumnFamily, KvStore, ScanRange};
-use icaf_asset::ManagedAsset;
+use asfm_asset::ManagedAsset;
 use ifas_entity::store::AssetStore;
 use ifas_entity::{
     Asset, AssetError, AssetId, AssetQuery, AssetResult, IdentityKey, IoDirection, Relationship,
     RelationshipKind, StoreStats, TraversalQuery,
 };
-use icaf_graph_stor_prs::GraphStore;
-use icaf_stor_prs::AssetRegisterStore;
+use asfm_graph_stor_prs::GraphStore;
+use asfm_stor_prs::AssetRegisterStore;
 use icsf_configuration::Ci;
 use icsf_stor_prs::CmdbStore;
 use parking_lot::Mutex;
@@ -85,7 +85,7 @@ mod prim_roots_diff;
 /// feeding families.
 pub use ifas_entity;
 /// How an asset leaves: the request and the record of a disposal.
-pub use icaf_stor_prs::disposal;
+pub use asfm_stor_prs::disposal;
 pub use events::AssetEvent;
 pub use facets::{merge_json, AssetGap};
 pub use guard::{Feed, Guarded, Review};
@@ -93,9 +93,9 @@ pub use manage::{Act, Audit, AuditRow};
 pub use merge::MergeGroup;
 pub use migrate::MigrationReport;
 
-/// Why a uasm operation said no.
+/// Why a asum operation said no.
 #[derive(Debug, thiserror::Error)]
-pub enum UasmError {
+pub enum AsumError {
     #[error(transparent)]
     Asset(#[from] AssetError),
     /// No asset answers to the key.
@@ -112,7 +112,7 @@ pub enum UasmError {
     Source { path: String, reason: String },
 }
 
-pub type UasmResult<T> = Result<T, UasmError>;
+pub type AsumResult<T> = Result<T, AsumError>;
 
 pub(crate) fn backend<E: std::fmt::Display>(e: E) -> AssetError {
     AssetError::Backend(e.to_string())
@@ -134,15 +134,15 @@ fn dispose_runtime(rt: tokio::runtime::Runtime) {
 }
 
 /// The family's settings file under `$AO_HOME`: where `aoex cfgs set key
-/// uasm.storage.register …` writes (the catalogue `specs/configs/settings.yaml`).
-pub const SETTINGS_FILE: &str = "config/uasm/uasm.env";
+/// asum.storage.register …` writes (the catalogue `specs/configs/settings.yaml`).
+pub const SETTINGS_FILE: &str = "config/asum/asum.env";
 
-/// The store a caller opens by default: `$AO_UASM_STORAGE_REGISTER` (the environment,
-/// else its line in `$AO_HOME/config/uasm/uasm.env`), else
-/// `$AO_DATA/uasm/uasm.redb` (`fndn_prim::place`: an unset `$AO_DATA` reads as `/dat/ao`, under a test as its scratch).
+/// The store a caller opens by default: `$AO_ASUM_STORAGE_REGISTER` (the environment,
+/// else its line in `$AO_HOME/config/asum/asum.env`), else
+/// `$AO_DATA/asum/asum.redb` (`fndn_prim::place`: an unset `$AO_DATA` reads as `/dat/ao`, under a test as its scratch).
 /// Nothing in this library calls it on its own: a caller asks for it.
 pub fn default_path() -> PathBuf {
-    let k = "AO_UASM_STORAGE_REGISTER";
+    let k = "AO_ASUM_STORAGE_REGISTER";
     let named = std::env::var(k).ok().filter(|v| !v.is_empty()).or_else(|| {
         let home = fndn_prim::place::home_given(&|k| std::env::var(k).ok())?;
         env_file_value(&PathBuf::from(home).join(SETTINGS_FILE), k)
@@ -151,7 +151,7 @@ pub fn default_path() -> PathBuf {
         Some(v) => PathBuf::from(v),
         None => {
             let data = fndn_prim::place::Roots::now().data().to_string_lossy().into_owned();
-            PathBuf::from(data).join("uasm").join("uasm.redb")
+            PathBuf::from(data).join("asum").join("asum.redb")
         }
     }
 }
@@ -173,7 +173,7 @@ pub(crate) struct Writer {
 }
 
 /// The one asset register.
-pub struct UasmStore {
+pub struct AsumStore {
     pub(crate) kv: Arc<dyn KvStore>,
     /// Raw `Asset` records: AssetId → JSON.
     assets: ColumnFamily,
@@ -192,7 +192,7 @@ pub struct UasmStore {
     pub(crate) records: ColumnFamily,
     /// The register's own documents: kind ‖ 0 ‖ id → JSON ([`documents`]).
     pub(crate) documents: ColumnFamily,
-    /// `true` for a staging view: a nested [`UasmStore::atomically`] runs
+    /// `true` for a staging view: a nested [`AsumStore::atomically`] runs
     /// inside the transaction it is already in.
     in_txn: bool,
     /// `Some` for the store's whole life; taken by `Drop` so the
@@ -200,7 +200,7 @@ pub struct UasmStore {
     rt: Option<tokio::runtime::Runtime>,
 }
 
-impl Drop for UasmStore {
+impl Drop for AsumStore {
     fn drop(&mut self) {
         if let Some(rt) = self.rt.take() {
             dispose_runtime(rt);
@@ -208,7 +208,7 @@ impl Drop for UasmStore {
     }
 }
 
-impl UasmStore {
+impl AsumStore {
     /// Drive a store future to completion from EITHER context: plain
     /// sync callers use the internal runtime directly; callers already
     /// inside a (multi-thread) tokio runtime — e.g. ao-disc's async
@@ -248,7 +248,7 @@ impl UasmStore {
             cmdb,
             register,
             graph,
-            writer: Mutex::new(Writer { family: "uasm".into(), by: None }),
+            writer: Mutex::new(Writer { family: "asum".into(), by: None }),
             records,
             documents,
             in_txn: false,
@@ -280,7 +280,7 @@ impl UasmStore {
     }
 
     /// The family the events of the following writes name (`disc`,
-    /// `pasm`, `icam`, …). Default `uasm`.
+    /// `aspm`, `asim`, …). Default `asum`.
     pub fn set_family(&self, family: impl Into<String>) {
         self.writer.lock().family = family.into();
     }
@@ -299,15 +299,15 @@ impl UasmStore {
     pub(crate) fn staged<T>(
         &self,
         commit: bool,
-        f: impl FnOnce(&UasmStore) -> UasmResult<T>,
-    ) -> UasmResult<T> {
+        f: impl FnOnce(&AsumStore) -> AsumResult<T>,
+    ) -> AsumResult<T> {
         if self.in_txn {
             // already a staging view: the outer call commits or drops
             return f(self);
         }
         let overlay = Arc::new(staged::StagedKv::new(self.kv.clone()));
         let out = {
-            let mut view = UasmStore::new(overlay.clone())?;
+            let mut view = AsumStore::new(overlay.clone())?;
             view.in_txn = true;
             *view.writer.lock() = self.writer.lock().clone();
             f(&view)?
@@ -321,8 +321,8 @@ impl UasmStore {
     /// Run `f` as ONE write transaction: everything it writes through the
     /// store handed to it lands together, or nothing does. The facet,
     /// class, record and event calls may be used inside it. A feeder
-    /// (pasm, icam) writes a whole change of its own this way.
-    pub fn atomically<T>(&self, f: impl FnOnce(&UasmStore) -> UasmResult<T>) -> UasmResult<T> {
+    /// (aspm, asim) writes a whole change of its own this way.
+    pub fn atomically<T>(&self, f: impl FnOnce(&AsumStore) -> AsumResult<T>) -> AsumResult<T> {
         self.staged(true, f)
     }
 
@@ -350,12 +350,12 @@ impl UasmStore {
         });
         match r {
             Ok(()) => Ok((na, nr)),
-            Err(UasmError::Asset(e)) => Err(e),
+            Err(AsumError::Asset(e)) => Err(e),
             Err(e) => Err(backend(e)),
         }
     }
 
-    /// The asset a register code names (`pasm:PMP-01`).
+    /// The asset a register code names (`aspm:PMP-01`).
     ///
     /// The namespace of a register code is its family's name: a code that
     /// was written while the family had another name
@@ -371,7 +371,7 @@ impl UasmStore {
     }
 
     /// The asset a manufacturer's serial names. Two assets that carry the
-    /// same serial before [`UasmStore::merge_by_serial`] has united them:
+    /// same serial before [`AsumStore::merge_by_serial`] has united them:
     /// the index answers with the one written last.
     pub fn by_serial(&self, manufacturer: &str, serial: &str) -> AssetResult<Option<Asset>> {
         self.asset_by_identity(&IdentityKey::Serial {
@@ -512,7 +512,7 @@ impl UasmStore {
             self.wait(self.register.get(primary)).map_err(backend)?,
             self.wait(self.register.get(secondary)).map_err(backend)?,
         );
-        let unmanaged = |m: &ManagedAsset| m.lifecycle == icaf_asset::Lifecycle::Planned && m.owner.is_none();
+        let unmanaged = |m: &ManagedAsset| m.lifecycle == asfm_asset::Lifecycle::Planned && m.owner.is_none();
         if let Some(mut m) = ms.filter(|m| !unmanaged(m)) {
             if mp.as_ref().is_none_or(unmanaged) {
                 m.asset_id = *primary;
@@ -613,7 +613,7 @@ pub(crate) fn refresh_meta(record: &ifas_entity::AssetMeta, sighting: &ifas_enti
     Some((serde_json::from_value(Value::Object(have)).ok()?, fields))
 }
 
-impl UasmStore {
+impl AsumStore {
     /// The upsert under [`AssetStore::put_asset`], after the guard.
     pub(crate) fn upsert(&self, asset: Asset) -> AssetResult<()> {
         asset.primary_identity.validate()?;
@@ -637,7 +637,7 @@ impl UasmStore {
                 // events, its relationships, its CI and register records —
                 // and the key it had becomes an alias. A key that names
                 // another asset moves nothing: uniting two records is
-                // [`UasmStore::merge_into`]'s.
+                // [`AsumStore::merge_into`]'s.
                 if asset.primary_identity != existing.primary_identity
                     && asset.aliases.contains(&existing.primary_identity)
                     && self.asset_by_identity(&asset.primary_identity)?.is_none_or(|a| a.id == existing.id)
@@ -716,7 +716,7 @@ impl UasmStore {
     }
 }
 
-impl AssetStore for UasmStore {
+impl AssetStore for AsumStore {
     /// Every feeder's write passes THE GUARD ([`guard`]): a body field
     /// another family wrote is never overwritten by a contradicting value —
     /// the value is queued for review instead.
@@ -980,8 +980,8 @@ pub(crate) mod testutil {
         )
     }
 
-    pub fn store() -> UasmStore {
-        UasmStore::new(Arc::new(fndn_kv_stor_prs::mock::MockKvStore::new())).unwrap()
+    pub fn store() -> AsumStore {
+        AsumStore::new(Arc::new(fndn_kv_stor_prs::mock::MockKvStore::new())).unwrap()
     }
 }
 
@@ -989,7 +989,7 @@ pub(crate) mod testutil {
 mod tests {
     use super::testutil::*;
     use super::*;
-    use icaf_asset::Lifecycle;
+    use asfm_asset::Lifecycle;
 
     #[test]
     fn ingest_writes_both_records_and_merges_idempotently() {
@@ -1105,7 +1105,7 @@ mod tests {
     #[test]
     fn ingest_is_all_or_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        let s = UasmStore::open(dir.path().join("one.redb")).unwrap();
+        let s = AsumStore::open(dir.path().join("one.redb")).unwrap();
         let h = host("host.example.com", "host");
         let d = host("db.example.com", "db");
         let ghost = host("ghost.example.com", "ghost");
@@ -1160,7 +1160,7 @@ mod tests {
         let path = dir.path().join("one.redb");
         let (hid, did);
         {
-            let s = UasmStore::open(&path).unwrap();
+            let s = AsumStore::open(&path).unwrap();
             let h = host("host.example.com", "host");
             let d = host("db.example.com", "db");
             hid = h.id;
@@ -1170,7 +1170,7 @@ mod tests {
             s.put_relationship(Relationship::new(did, hid, RelationshipKind::HostedOn, sighting()))
                 .unwrap();
         }
-        let s = UasmStore::open(&path).unwrap();
+        let s = AsumStore::open(&path).unwrap();
         assert_eq!(s.stats().unwrap().asset_count, 2);
         assert_eq!(s.relationships_from(&did).unwrap().len(), 1);
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
@@ -1381,9 +1381,9 @@ mod tests {
     #[test]
     fn an_existing_store_takes_a_later_sightings_tags_and_meta() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("uasm.redb");
+        let path = dir.path().join("asum.redb");
         let (zid, did) = {
-            let s = UasmStore::open(&path).unwrap();
+            let s = AsumStore::open(&path).unwrap();
             let (z, d) = (zone("10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01", Some("cfg_prod")), device("z_esx01_array1", "0/1", Some(16_000)));
             let ids = (z.id, d.id);
             s.ingest(vec![z, d], vec![]).unwrap();
@@ -1395,11 +1395,11 @@ mod tests {
         };
         {
             // the zoning changed: a member more, another zoneset; the HBA left the zone
-            let s = UasmStore::open(&path).unwrap();
+            let s = AsumStore::open(&path).unwrap();
             let z = zone("10:00:00:90:fa:00:00:02,50:00:09:72:00:00:00:01,50:00:09:72:00:00:00:02", Some("cfg_2026"));
             s.ingest(vec![z, device("", "0/1", None)], vec![]).unwrap();
         }
-        let s = UasmStore::open(&path).unwrap();
+        let s = AsumStore::open(&path).unwrap();
         assert_eq!(s.stats().unwrap().asset_count, 2);
         let z = s.get_asset(&zid).unwrap().unwrap();
         assert!(z.tags.contains("fc.members=10:00:00:90:fa:00:00:02,50:00:09:72:00:00:00:01,50:00:09:72:00:00:00:02"), "{:?}", z.tags);
@@ -1446,19 +1446,19 @@ mod tests {
     fn an_existing_store_moves_its_record_to_the_new_key() {
         let key = |v: &str| IdentityKey::Opaque { namespace: "net-cisco-switch".into(), value: v.into() };
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("uasm.redb");
+        let path = dir.path().join("asum.redb");
         let id = {
-            let s = UasmStore::open(&path).unwrap();
+            let s = AsumStore::open(&path).unwrap();
             let old = switch(None);
             let id = old.id;
             s.ingest(vec![old], vec![]).unwrap();
             id
         };
         {
-            let s = UasmStore::open(&path).unwrap();
+            let s = AsumStore::open(&path).unwrap();
             s.ingest(vec![switch(Some("FOC2301X0AB"))], vec![]).unwrap();
         }
-        let s = UasmStore::open(&path).unwrap();
+        let s = AsumStore::open(&path).unwrap();
         assert_eq!(s.stats().unwrap().asset_count, 1);
         let a = s.asset_by_identity(&key("https://sw1.lab.example")).unwrap().expect("the old key still finds it");
         assert_eq!(a.id, id);
@@ -1473,12 +1473,12 @@ mod tests {
         let a = host("ct.example.com", "ct")
             .with_class("ct-scanner");
         let mut a = a;
-        a.add_alias(IdentityKey::Code { namespace: "pasm".into(), code: "CT-01".into() });
+        a.add_alias(IdentityKey::Code { namespace: "aspm".into(), code: "CT-01".into() });
         a.add_alias(IdentityKey::Serial { manufacturer: "Siemens".into(), serial: "ct-4711".into() });
         let id = a.id;
         s.put_asset(a).unwrap();
-        assert_eq!(s.by_code("pasm", "CT-01").unwrap().unwrap().id, id);
-        assert!(s.by_code("pasm", "ct-01").unwrap().is_none(), "a code keeps its case");
+        assert_eq!(s.by_code("aspm", "CT-01").unwrap().unwrap().id, id);
+        assert!(s.by_code("aspm", "ct-01").unwrap().is_none(), "a code keeps its case");
         assert_eq!(s.by_serial("siemens", "CT4711").unwrap().unwrap().id, id, "serial ignores case and dashes");
         let hex = id.to_hex();
         assert_eq!(s.by_id_prefix(&hex[..8].to_uppercase()).unwrap().len(), 1);
@@ -1487,24 +1487,24 @@ mod tests {
     #[test]
     fn the_default_store_is_under_the_data_root() {
         // one test owns the env vars (tests run in parallel threads)
-        std::env::remove_var("AO_UASM_STORAGE_REGISTER");
+        std::env::remove_var("AO_ASUM_STORAGE_REGISTER");
         std::env::remove_var("AO_HOME");
         std::env::set_var("AO_DATA", "/srv/aodata");
-        assert_eq!(default_path(), PathBuf::from("/srv/aodata/uasm/uasm.redb"));
-        std::env::set_var("AO_UASM_STORAGE_REGISTER", "/x/u.redb");
+        assert_eq!(default_path(), PathBuf::from("/srv/aodata/asum/asum.redb"));
+        std::env::set_var("AO_ASUM_STORAGE_REGISTER", "/x/u.redb");
         assert_eq!(default_path(), PathBuf::from("/x/u.redb"));
         // the settings file under AO_HOME, below the environment
         let home = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(home.path().join("config/uasm")).unwrap();
-        std::fs::write(home.path().join(SETTINGS_FILE), "# set by cfgs\nAO_UASM_STORAGE_REGISTER=\"/srv/reg.redb\"\n").unwrap();
+        std::fs::create_dir_all(home.path().join("config/asum")).unwrap();
+        std::fs::write(home.path().join(SETTINGS_FILE), "# set by cfgs\nAO_ASUM_STORAGE_REGISTER=\"/srv/reg.redb\"\n").unwrap();
         std::env::set_var("AO_HOME", home.path());
         assert_eq!(default_path(), PathBuf::from("/x/u.redb"), "the environment wins");
-        std::env::remove_var("AO_UASM_STORAGE_REGISTER");
+        std::env::remove_var("AO_ASUM_STORAGE_REGISTER");
         assert_eq!(default_path(), PathBuf::from("/srv/reg.redb"), "else the settings file");
         std::env::remove_var("AO_HOME");
         std::env::remove_var("AO_DATA");
         // unset: fndn_prim::place's AO_DATA — under a test its scratch, never the live /dat/ao
-        assert_eq!(default_path(), fndn_prim::place::Roots::now().data().join("uasm/uasm.redb"));
+        assert_eq!(default_path(), fndn_prim::place::Roots::now().data().join("asum/asum.redb"));
         assert!(!default_path().starts_with("/dat/ao"));
     }
 }

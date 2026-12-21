@@ -3,9 +3,9 @@ kind: reference
 topic: results
 ---
 
-# UASM results
+# ASUM results
 
-*What a run of AO Universal Asset Management leaves behind for a person, in the three classes of results: outputs, statuses and events. UASM declares no results of its own: it has no `specs/run/results.yaml`, and its cards carry no `results:`; what its commands leave is listed here.*
+*What a run of AO Universal Asset Management leaves behind for a person, in the three classes of results: outputs, statuses and events. ASUM declares no results of its own: it has no `specs/run/results.yaml`, and its cards carry no `results:`; what its commands leave is listed here.*
 
 ## Outputs
 
@@ -14,13 +14,13 @@ topic: results
 | `ingest` | **the assets and relationships**, each with its CI record and its register record | the store |
 | `set facet` | **the facet** of one asset, merged | the store |
 | `merge --dry-run false` | **the united assets**: the one known longest keeps its id, every key stays as an alias | the store |
-| `migrate --real true` | **pasm's register or icam's store, taken in** | the store |
+| `migrate --real true` | **aspm's register or asim's store, taken in** | the store |
 | `merge`, `migrate` (dry run, the default) | **the report**: read, would write, would update, already present, merged, conflicts | stdout |
 | `show`, `list`, `classes`, `stats` | **the answer** | stdout (`--output json\|text`) |
 
-- The store: `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb`, or `--store` ([`configs.md`](configs.md)).
+- The store: `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`, or `--store` ([`configs.md`](configs.md)).
 - Every write is one transaction: all of it lands, or none of it.
-- `aoex uasm list results` lists what the family's runs recorded; a run of a UASM card records no result unless a step registers one.
+- `aoex asum list results` lists what the family's runs recorded; a run of a ASUM card records no result unless a step registers one.
 
 ## Statuses
 
@@ -31,6 +31,6 @@ topic: results
 ## Events
 
 - **The event log** — every change of an asset is an event `{seq, at, family, what, data}`, append-only; `data.by` names the account.
-- The kinds: `created`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, and pasm's (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`).
-- `aoex uasm show` reads an asset's history, the events of the assets merged into it included.
-- Every run's messages (Results → Messages), each with its message id (`UASM<NNNN><S|I|W|E>`, catalogue `specs/msgs/messages.yaml`, 33 messages).
+- The kinds: `created`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, and aspm's (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`).
+- `aoex asum show` reads an asset's history, the events of the assets merged into it included.
+- Every run's messages (Results → Messages), each with its message id (`ASUM<NNNN><S|I|W|E>`, catalogue `specs/msgs/messages.yaml`, 33 messages).

@@ -1,15 +1,15 @@
-# UASM message catalog — the single source for the family's numbered
+# ASUM message catalog — the single source for the family's numbered
 # messages (ao-msgh doctrine: the catalog IS the implementation; producers
 # emit by NUMBER, never by literal text, so the wording can change without
 # touching code and can be translated through ao-lang).
 #
-# Message id: UASM<NNNN><severity>, e.g. UASM1001S.
+# Message id: ASUM<NNNN><severity>, e.g. ASUM1001S.
 #   severity: I info · W warning · E error · S success · T trace
 # Numbering blocks keep ids stable as the family grows:
 #   9001-9099  the store, the files, the account plane
 #   1000-1099  the register — what a verb did
 #   1100-1199  the register — what a verb refused, one per rule
-family: uasm
+family: asum
 
 messages:
   # ── the store and the files ───────────────────────────────────────

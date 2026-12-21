@@ -1,4 +1,4 @@
-# AO workflow template — uasm/show
+# AO workflow template — asum/show
 #
 # One asset, whole: its class, its facets, the facets its class expects and
 # it lacks, and its history — its own events and those of every asset
@@ -14,12 +14,12 @@ variables:
   WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
   ID: ''                      # the asset's id, or its first hex digits
-  CODE: ''                    # a register code: namespace:code (pasm:PMP-01)
+  CODE: ''                    # a register code: namespace:code (aspm:PMP-01)
   SERIAL: ''                  # a serial: manufacturer:serial (siemens:CT-4711)
-  STORE: ''                   # the store; empty = $AO_UASM_STORAGE_REGISTER, else $AO_DATA/uasm/uasm.redb
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: show
   command: >-
-    aoex uasm show --id "${ID}" --code "${CODE}" --serial "${SERIAL}"
+    aoex asum show --id "${ID}" --code "${CODE}" --serial "${SERIAL}"
     --store "${STORE}" --output "${OUTPUT}"

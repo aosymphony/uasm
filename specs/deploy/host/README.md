@@ -1,4 +1,4 @@
-# uasm — the host method
+# asum — the host method
 
 `repo.conf` carries this family's parameters for the shared host
 drivers in `ao/deploy/host` — FAMILY, the binaries to install, the man

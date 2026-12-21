@@ -10,7 +10,7 @@ use ifas_entity::{builtin_classes, Asset, AssetClass, AssetId, FacetEvidence, Fa
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{backend, UasmError, UasmResult, UasmStore};
+use crate::{backend, AsumError, AsumResult, AsumStore};
 
 /// An asset whose class expects facets it lacks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -114,9 +114,9 @@ pub fn gaps_of(asset: &Asset) -> Option<Vec<FacetKind>> {
     Some(class.expects.iter().copied().filter(|f| !asset.has_facet(*f)).collect())
 }
 
-impl UasmStore {
-    fn need(&self, id: &AssetId) -> UasmResult<Asset> {
-        self.read_asset(id)?.ok_or_else(|| UasmError::NotFound(id.to_hex()))
+impl AsumStore {
+    fn need(&self, id: &AssetId) -> AsumResult<Asset> {
+        self.read_asset(id)?.ok_or_else(|| AsumError::NotFound(id.to_hex()))
     }
 
     /// Merge `values` (a JSON object in the facet's own shape) into facet
@@ -124,12 +124,12 @@ impl UasmStore {
     /// `evidence` recorded on it. A physical facet that names a serial
     /// gives the asset the serial as an identity. Appends a `facet-set`
     /// event in the evidence's family. All or nothing.
-    pub fn set_facet(&self, id: &AssetId, kind: FacetKind, values: Value, evidence: FacetEvidence) -> UasmResult<Asset> {
+    pub fn set_facet(&self, id: &AssetId, kind: FacetKind, values: Value, evidence: FacetEvidence) -> AsumResult<Asset> {
         self.staged(true, |v| v.set_facet_in(id, kind, values, evidence))
     }
 
-    pub(crate) fn set_facet_in(&self, id: &AssetId, kind: FacetKind, values: Value, evidence: FacetEvidence) -> UasmResult<Asset> {
-        let bad = |reason: String| UasmError::BadFacet { facet: kind.as_str().into(), reason };
+    pub(crate) fn set_facet_in(&self, id: &AssetId, kind: FacetKind, values: Value, evidence: FacetEvidence) -> AsumResult<Asset> {
+        let bad = |reason: String| AsumError::BadFacet { facet: kind.as_str().into(), reason };
         if !values.is_object() {
             return Err(bad("the values are not a JSON object".into()));
         }
@@ -164,11 +164,11 @@ impl UasmStore {
     }
 
     /// Give asset `id` the class `class`; appends a `class-set` event.
-    pub fn set_class(&self, id: &AssetId, class: &str) -> UasmResult<Asset> {
+    pub fn set_class(&self, id: &AssetId, class: &str) -> AsumResult<Asset> {
         self.staged(true, |v| v.set_class_in(id, class))
     }
 
-    pub(crate) fn set_class_in(&self, id: &AssetId, class: &str) -> UasmResult<Asset> {
+    pub(crate) fn set_class_in(&self, id: &AssetId, class: &str) -> AsumResult<Asset> {
         let mut asset = self.need(id)?;
         let from = asset.class_code();
         asset.class = class.trim().to_string();
@@ -180,7 +180,7 @@ impl UasmStore {
     /// Every asset whose class (from the built-in catalogue) expects
     /// facets the asset lacks — the register's completeness (ISO 55000).
     /// An asset of a class outside the catalogue has no expectations.
-    pub fn gaps(&self) -> UasmResult<Vec<AssetGap>> {
+    pub fn gaps(&self) -> AsumResult<Vec<AssetGap>> {
         use ifas_entity::store::AssetStore;
         let mut out = Vec::new();
         for a in self.all_assets()? {
@@ -208,7 +208,7 @@ mod tests {
         let id = a.id;
         s.put_asset(a).unwrap();
         let a = s
-            .set_facet(&id, FacetKind::Physical, json!({ "manufacturer": "KSB", "place": "hall 1" }), FacetEvidence::new("pasm", 1.0))
+            .set_facet(&id, FacetKind::Physical, json!({ "manufacturer": "KSB", "place": "hall 1" }), FacetEvidence::new("aspm", 1.0))
             .unwrap();
         assert_eq!(a.facets.physical.as_ref().unwrap().place, "hall 1");
         let a = s
@@ -217,10 +217,10 @@ mod tests {
         let p = a.facets.physical.as_ref().unwrap();
         assert_eq!((p.manufacturer.as_str(), p.place.as_str()), ("KSB", "hall 2"), "untouched fields stay, given ones change");
         assert_eq!(p.meters.get("hours"), Some(&120.0));
-        assert_eq!(p.evidence.iter().map(|e| e.family.as_str()).collect::<Vec<_>>(), ["pasm", "plnt"]);
+        assert_eq!(p.evidence.iter().map(|e| e.family.as_str()).collect::<Vec<_>>(), ["aspm", "plnt"]);
         let ev = s.events(&id).unwrap();
         assert_eq!(ev.iter().map(|e| (e.what.as_str(), e.family.as_str())).collect::<Vec<_>>(),
-            [("created", "uasm"), ("facet-set", "pasm"), ("facet-set", "plnt")]);
+            [("created", "asum"), ("facet-set", "aspm"), ("facet-set", "plnt")]);
         assert_eq!(ev[2].data["set"]["place"], "hall 2");
         // stored, not just returned
         assert_eq!(s.get_asset(&id).unwrap().unwrap().facets.physical.unwrap().place, "hall 2");
@@ -232,12 +232,12 @@ mod tests {
         let a = host("b.example.com", "b");
         let id = a.id;
         s.put_asset(a).unwrap();
-        let err = s.set_facet(&id, FacetKind::Physical, json!({ "mass_kg": "heavy" }), FacetEvidence::new("uasm", 1.0));
-        assert!(matches!(err, Err(UasmError::BadFacet { .. })), "{err:?}");
+        let err = s.set_facet(&id, FacetKind::Physical, json!({ "mass_kg": "heavy" }), FacetEvidence::new("asum", 1.0));
+        assert!(matches!(err, Err(AsumError::BadFacet { .. })), "{err:?}");
         assert!(s.get_asset(&id).unwrap().unwrap().facets.physical.is_none());
         assert_eq!(s.events(&id).unwrap().len(), 1, "no event for a refused write");
         let ghost = host("ghost.example.com", "g").id;
-        assert!(matches!(s.set_facet(&ghost, FacetKind::Data, json!({}), FacetEvidence::new("uasm", 1.0)), Err(UasmError::NotFound(_))));
+        assert!(matches!(s.set_facet(&ghost, FacetKind::Data, json!({}), FacetEvidence::new("asum", 1.0)), Err(AsumError::NotFound(_))));
     }
 
     #[test]
@@ -256,7 +256,7 @@ mod tests {
         let car = host("car.example.com", "car").with_class("vehicle");
         let cid = car.id;
         s.put_asset(car).unwrap();
-        s.set_facet(&cid, FacetKind::Physical, json!({ "serial": "VIN1" }), FacetEvidence::new("pasm", 1.0)).unwrap();
+        s.set_facet(&cid, FacetKind::Physical, json!({ "serial": "VIN1" }), FacetEvidence::new("aspm", 1.0)).unwrap();
         // the old kind (a physical host) implies nothing once facets exist
         let gaps = s.gaps().unwrap();
         let g = gaps.iter().find(|g| g.id == cid.to_hex()).unwrap();

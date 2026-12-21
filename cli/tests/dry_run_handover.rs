@@ -1,5 +1,5 @@
 //! A DRY RUN TYPED AT A SHELL RUNS NOTHING — the hand-over to the workflow
-//! engine included. `aoex uasm set facet … --dry-run` is no leaf: the
+//! engine included. `aoex asum set facet … --dry-run` is no leaf: the
 //! router hands the call to the engine (`aoex wfen --file <one-step
 //! workflow> workflow run`), which plans it. What keeps the facet unwritten
 //! is the LATCH (`AO_DRY_RUN=1`) on that hand-over — or, for a command with
@@ -15,19 +15,19 @@
 //! * the same calls without the dry run do change the store (the table
 //!   tells a dry run from a real one, and the real path still works).
 //!
-//! Every change of uasm is in the table: `ingest`, `set facet`, `migrate
+//! Every change of asum is in the table: `ingest`, `set facet`, `migrate
 //! --real true`, `merge --dry-run false`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-/// The stand-in `aoex`: `aoex uasm …` is the binary under test; `aoex wfen
+/// The stand-in `aoex`: `aoex asum …` is the binary under test; `aoex wfen
 /// --file F workflow run` logs the hand-over (the latch it came with, the
 /// workflow's name, its step) and runs the step as the engine's step.
 const AOEX: &str = r#"#!/bin/sh
 fam=$1; shift
 case "$fam" in
-  uasm) exec "$UASM_BIN" "$@" ;;
+  asum) exec "$ASUM_BIN" "$@" ;;
   wfen)
     f=
     while [ $# -gt 0 ]; do
@@ -68,10 +68,10 @@ impl Estate {
         self.path(name).display().to_string()
     }
 
-    /// `aoex-uasm <args>` in the estate: only what `env` adds tells a leaf
+    /// `aoex-asum <args>` in the estate: only what `env` adds tells a leaf
     /// from a typed call, a dry run from a real one.
-    fn uasm(&self, env: &[(&str, &str)], args: &[&str]) -> Output {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_aoex-uasm"));
+    fn asum(&self, env: &[(&str, &str)], args: &[&str]) -> Output {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_aoex-asum"));
         c.args(args)
             .current_dir(self.dir.path())
             .env_clear()
@@ -89,7 +89,7 @@ impl Estate {
             .env("AO_ROLES_FILE", self.path("no-roles.yaml"))
             // a family's own test of its binary: no workload engine wraps the leaf
             .env("CARGO_MANIFEST_DIR", env!("CARGO_MANIFEST_DIR"))
-            .env("UASM_BIN", env!("CARGO_BIN_EXE_aoex-uasm"))
+            .env("ASUM_BIN", env!("CARGO_BIN_EXE_aoex-asum"))
             .env("HANDOVER_LOG", self.path("handover.log"))
             .stdin(Stdio::null());
         for (k, v) in env {
@@ -100,7 +100,7 @@ impl Estate {
 
     /// The leaf itself (the compiled selector) — the test's own reads and seeds.
     fn leaf(&self, args: &[&str]) -> String {
-        let o = self.uasm(&[("UASM_COMPILED", "1")], args);
+        let o = self.asum(&[("ASUM_COMPILED", "1")], args);
         assert!(o.status.success(), "{args:?}: {}{}", text(&o.stdout), text(&o.stderr));
         text(&o.stdout)
     }
@@ -136,7 +136,7 @@ fn fixture(f: &str) -> String {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/test/cli/fixtures").join(f).display().to_string()
 }
 
-/// One change of uasm as it is typed, and whether it has a dry run of its own.
+/// One change of asum as it is typed, and whether it has a dry run of its own.
 struct Change {
     name: &'static str,
     call: Vec<String>,
@@ -150,7 +150,7 @@ struct Change {
 fn changes(e: &Estate) -> Vec<Change> {
     let (a, b) = (e.store("a.redb"), e.store("b.redb"));
     e.leaf(&["ingest", "--store", &a, "--files", &fixture("web-01.json")]);
-    e.leaf(&["migrate", "--from", "pasm", "--source", &fixture("pasm-assets.json"), "--real", "true", "--store", &b]);
+    e.leaf(&["migrate", "--from", "aspm", "--source", &fixture("aspm-assets.json"), "--real", "true", "--store", &b]);
     e.leaf(&["ingest", "--store", &b, "--files", &fixture("ct-console.json")]);
     let list: serde_json::Value = serde_json::from_str(&e.leaf(&["list", "--store", &a])).unwrap();
     let id = list.pointer("/0/id").or_else(|| list.pointer("/assets/0/id")).and_then(|v| v.as_str()).unwrap_or_else(|| panic!("no asset id in {list}")).to_string();
@@ -158,7 +158,7 @@ fn changes(e: &Estate) -> Vec<Change> {
     vec![
         Change { name: "ingest", call: s(&["ingest", "--store", &a, "--files", &fixture("db-01.json")]), own_dry_run: false },
         Change { name: "set facet", call: s(&["set", "facet", "--id", &id[..12], "--facet", "data", "--set", "classification=health", "--store", &a]), own_dry_run: false },
-        Change { name: "migrate", call: s(&["migrate", "--from", "pasm", "--source", &fixture("pasm-assets.json"), "--real", "true", "--store", &a]), own_dry_run: false },
+        Change { name: "migrate", call: s(&["migrate", "--from", "aspm", "--source", &fixture("aspm-assets.json"), "--real", "true", "--store", &a]), own_dry_run: false },
         Change { name: "merge", call: s(&["merge", "--dry-run", "false", "--store", &b]), own_dry_run: true },
     ]
 }
@@ -192,7 +192,7 @@ fn a_typed_dry_run_hands_the_engine_nothing_it_could_run() {
             let call: Vec<&str> = c.call.iter().map(String::as_str).chain(flag.iter().copied()).collect();
             e.forget_handovers();
             let journal = e.journal();
-            let o = e.uasm(env, &call);
+            let o = e.asum(env, &call);
             let said = format!("{}{}", text(&o.stdout), text(&o.stderr));
             let what = format!("{} {env:?} {flag:?}", c.name);
             assert!(o.status.success(), "{what}: {said}");
@@ -201,9 +201,9 @@ fn a_typed_dry_run_hands_the_engine_nothing_it_could_run() {
             assert_eq!(handed.len(), 1, "{what}: one hand-over — {handed:?}\n{said}");
             // … latched, or as the command's own dry run
             let h = &handed[0];
-            assert!(h.contains(&format!("aoex uasm {}", c.name)), "{what}: {h}");
-            // THE RUN IS NAMED AFTER THE COMMAND: `uasm-set-facet`, not `uasm-set`
-            assert!(h.contains(&format!(" name=uasm-{} step=", c.name.replace(' ', "-"))), "{what}: the hand-over's workflow is not named after the command — {h}");
+            assert!(h.contains(&format!("aoex asum {}", c.name)), "{what}: {h}");
+            // THE RUN IS NAMED AFTER THE COMMAND: `asum-set-facet`, not `asum-set`
+            assert!(h.contains(&format!(" name=asum-{} step=", c.name.replace(' ', "-"))), "{what}: the hand-over's workflow is not named after the command — {h}");
             if c.own_dry_run {
                 assert!(h.contains("--dry-run true") && !h.contains("--dry-run false"), "{what}: the handed call is not its dry run — {h}");
             } else {
@@ -219,7 +219,7 @@ fn a_typed_dry_run_hands_the_engine_nothing_it_could_run() {
         }
         // THE REAL RUN of the same call: handed over without the latch, and the store changes
         e.forget_handovers();
-        let o = e.uasm(&[], &c.call.iter().map(String::as_str).collect::<Vec<_>>());
+        let o = e.asum(&[], &c.call.iter().map(String::as_str).collect::<Vec<_>>());
         let said = format!("{}{}", text(&o.stdout), text(&o.stderr));
         assert!(o.status.success() && !said.contains("DRY RUN"), "{}: {said}", c.name);
         let handed = e.handovers();

@@ -1,6 +1,6 @@
-# uasm — one command each
+# asum — one command each
 
-A base op IMPLEMENTS one verb: `aoex uasm <verb>`, named for
+A base op IMPLEMENTS one verb: `aoex asum <verb>`, named for
 the command path hyphenated. It calls the command; it does not call
 itself.
 

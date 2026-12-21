@@ -1,4 +1,4 @@
-# AO workflow template — uasm/classes
+# AO workflow template — asum/classes
 #
 # The built-in class catalogue: each class names the facets it expects.
 # A facet the class expects and the asset lacks is a gap.
@@ -15,4 +15,4 @@ variables:
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: classes
-  command: aoex uasm classes --output "${OUTPUT}"
+  command: aoex asum classes --output "${OUTPUT}"

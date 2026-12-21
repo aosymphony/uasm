@@ -1,10 +1,10 @@
 # AO example workflow — the example IS this file.
-# Run it with: scripts/aoex.sh uasm example set-policy-get-policy
+# Run it with: scripts/aoex.sh asum example set-policy-get-policy
 #
-# `aoex uasm set policy` / `get policy`: parameters of `aoex uasm list`
+# `aoex asum set policy` / `get policy`: parameters of `aoex asum list`
 # stored as a named policy (the list narrowed to the gaps). A dry run reports the version it
 # would write and writes nothing; the set writes version 1 under
-# $AO_DATA/uasm/policies/list; a second set writes version 2 and
+# $AO_DATA/asum/policies/list; a second set writes version 2 and
 # keeps 1; `get policy` shows every stored policy, one by name or by
 # name@version, as JSON; a flag list does not have and an unknown policy
 # name are refused.
@@ -39,26 +39,26 @@ tasks:
   depends_on: [a-scratch-estate]
   # the version it would write and every parameter it would change; no file
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --dry-run true > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
-    aoex util check text --file "${WORK}/dry.txt" --contains 'would be set as version 1'; aoex util check file --file "${AO_DATA}/uasm/policies/list/${NAME}.yaml" --exists false
+    set -e; unset AO_OUTPUT AO_MODE; aoex asum set policy --command "list" --name "${NAME}" --gaps true --dry-run true > "${WORK}/dry.txt" && aoex util show file --file "${WORK}/dry.txt";
+    aoex util check text --file "${WORK}/dry.txt" --contains 'would be set as version 1'; aoex util check file --file "${AO_DATA}/asum/policies/list/${NAME}.yaml" --exists false
 - name: set-version-1
   depends_on: [a-dry-run-writes-nothing]
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION}" > "${WORK}/set1.txt" && aoex util show file --file "${WORK}/set1.txt";
-    aoex util check text --file "${WORK}/set1.txt" --contains 'set as version 1'; aoex util check file --file "${AO_DATA}/uasm/policies/list/${NAME}.yaml" --min-bytes 1
+    set -e; unset AO_OUTPUT AO_MODE; aoex asum set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION}" > "${WORK}/set1.txt" && aoex util show file --file "${WORK}/set1.txt";
+    aoex util check text --file "${WORK}/set1.txt" --contains 'set as version 1'; aoex util check file --file "${AO_DATA}/asum/policies/list/${NAME}.yaml" --min-bytes 1
 - name: set-version-2
   depends_on: [set-version-1]
   # a set replaces the policy as its next version; version 1 is kept
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION} (second version)" > "${WORK}/set2.txt" && aoex util show file --file "${WORK}/set2.txt";
+    set -e; unset AO_OUTPUT AO_MODE; aoex asum set policy --command "list" --name "${NAME}" --gaps true --description "${DESCRIPTION} (second version)" > "${WORK}/set2.txt" && aoex util show file --file "${WORK}/set2.txt";
     aoex util check text --file "${WORK}/set2.txt" --contains 'set as version 2'
 - name: get-the-policies
   depends_on: [set-version-2]
   # every stored policy (text), the current one by name and version 1 by name@version (JSON)
   command: >-
-    set -e; unset AO_OUTPUT AO_MODE; aoex uasm get policy > "${WORK}/all.txt" && aoex util show file --file "${WORK}/all.txt"; aoex util check text --file "${WORK}/all.txt" --contains "${NAME}@2";
-    aoex uasm get policy --name "${NAME}" --json true > "${WORK}/v2.json";
-    aoex uasm get policy --name "${NAME}@1" --json true > "${WORK}/v1.json";
+    set -e; unset AO_OUTPUT AO_MODE; aoex asum get policy > "${WORK}/all.txt" && aoex util show file --file "${WORK}/all.txt"; aoex util check text --file "${WORK}/all.txt" --contains "${NAME}@2";
+    aoex asum get policy --name "${NAME}" --json true > "${WORK}/v2.json";
+    aoex asum get policy --name "${NAME}@1" --json true > "${WORK}/v1.json";
     aoex util show file --file "${WORK}/v1.json";
     aoex util assert --file "${WORK}/v2.json" --path policies.0.version --eq 2 && aoex util assert --file "${WORK}/v1.json" --path policies.0.version --eq 1 && aoex util assert --file "${WORK}/v1.json" --path policies.0.command --eq "list";
     aoex util assert --file "${WORK}/v1.json" --path policies.0.parameters --len 1 && aoex util assert --file "${WORK}/v1.json" --path policies.0.parameters.gaps --eq true;
@@ -68,9 +68,9 @@ tasks:
   depends_on: [get-the-policies]
   # a flag list does not have: refused, nothing written
   command: >-
-    unset AO_OUTPUT AO_MODE; aoex util check command --exit 1 --contains 'no-such-flag' -- aoex uasm set policy --command "list" --name other --no-such-flag x &&
-    aoex util check file --file "${AO_DATA}/uasm/policies/list/other.yaml" --exists false
+    unset AO_OUTPUT AO_MODE; aoex util check command --exit 1 --contains 'no-such-flag' -- aoex asum set policy --command "list" --name other --no-such-flag x &&
+    aoex util check file --file "${AO_DATA}/asum/policies/list/other.yaml" --exists false
 - name: an-unknown-name-is-refused
   depends_on: [get-the-policies]
   command: >-
-    unset AO_OUTPUT AO_MODE; aoex util check command --exit 1 --contains 'no policy' -- aoex uasm get policy --name nope
+    unset AO_OUTPUT AO_MODE; aoex util check command --exit 1 --contains 'no policy' -- aoex asum get policy --name nope

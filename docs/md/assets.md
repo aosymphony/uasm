@@ -2,7 +2,7 @@
 kind: reference
 ---
 
-# uasm assets — what the register holds
+# asum assets — what the register holds
 
 ## What the register holds, and what each command reads and writes
 
@@ -24,10 +24,10 @@ kind: reference
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
 | event | one fact in an asset's life | every changing verb | never | never | `show` |
 | CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (icsf) |
-| contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex icam create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex icam list contracts`, `show contract` |
-| cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex icam add cost`, `set depreciation` | `set depreciation` | never | `aoex icam list costs`, `report value` |
-| disposal | how an asset leaves: the proof of the wipe, who asked, who approved | `aoex icam request disposal` | `approve disposal`, `reject disposal` | never | `aoex icam list disposals` |
-| register record | the lifecycle of the asset | the first write of an asset | `aoex icam adopt asset`, `aoex icam transition asset`, the register (icaf) | `merge` (the absorbed asset; a managed record is kept over one discovery only found) | `aoex icam audit assets`, the register (icaf) |
+| contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex asim create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex asim list contracts`, `show contract` |
+| cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex asim add cost`, `set depreciation` | `set depreciation` | never | `aoex asim list costs`, `report value` |
+| disposal | how an asset leaves: the proof of the wipe, who asked, who approved | `aoex asim request disposal` | `approve disposal`, `reject disposal` | never | `aoex asim list disposals` |
+| register record | the lifecycle of the asset | the first write of an asset | `aoex asim adopt asset`, `aoex asim transition asset`, the register (asfm) | `merge` (the absorbed asset; a managed record is kept over one discovery only found) | `aoex asim audit assets`, the register (asfm) |
 
 ## 2. The asset
 
@@ -50,14 +50,14 @@ kind: reference
 | `seq` | 1, 2, 3 … per asset |
 | `at` | when it happened |
 | `family` | the family that wrote it |
-| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, `disposal-requested`, `disposal-rejected`, `disposed`, or a pasm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, `disposal-requested`, `disposal-rejected`, `disposed`, or a aspm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
 | `data` | the event's own fields; `by` names the account |
 
 ## 4. Files
 
 | file | written by | read by |
 |---|---|---|
-| `$AO_DATA/uasm/uasm.redb` (or `$AO_UASM_STORAGE_REGISTER`, or `--store`) | the changing verbs | every verb |
-| pasm's register file | pasm | `migrate --from pasm` (only read) |
-| icam's `icam.redb` | icam | `migrate --from icam` (a copy is opened) |
-| `$AO_DATA/uasm/msgs/` | the message handler | the message views |
+| `$AO_DATA/asum/asum.redb` (or `$AO_ASUM_STORAGE_REGISTER`, or `--store`) | the changing verbs | every verb |
+| aspm's register file | aspm | `migrate --from aspm` (only read) |
+| asim's `asim.redb` | asim | `migrate --from asim` (a copy is opened) |
+| `$AO_DATA/asum/msgs/` | the message handler | the message views |

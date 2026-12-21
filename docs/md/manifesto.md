@@ -7,7 +7,7 @@ area: common
 
 *One register, every asset.*
 
-`uasm` is the product that holds the estate's one asset register: every asset, physical or digital, its identities, its facets, its relationships and its history. It answers to the AO manifesto and to the product creed. Doing its work, we have come to value:
+`asum` is the product that holds the estate's one asset register: every asset, physical or digital, its identities, its facets, its relationships and its history. It answers to the AO manifesto and to the product creed. Doing its work, we have come to value:
 
 - **One register** over a register per department
 - **Facets with evidence** over categories by assumption
@@ -30,8 +30,8 @@ area: common
 - **4** Nothing in the register is edited or deleted.
   - **4.1** Every change is an event, appended.
   - **4.2** The present is what the events say; the history is the events themselves.
-- **5** uasm owns the register and nothing else.
-  - **5.1** The property activities are pasm's, the ICT activities icam's, discovery disc's.
+- **5** asum owns the register and nothing else.
+  - **5.1** The property activities are aspm's, the ICT activities asim's, discovery disc's.
   - **5.2** A product that needs an asset names it by its id or its code and keeps no copy.
 - **6** Every way into the register is an activity on the AO execution engines: migrate, ingest, set, merge.
 

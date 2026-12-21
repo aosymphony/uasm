@@ -18,11 +18,11 @@ fn roots(w: &PlaceCase) -> Roots {
 #[test]
 fn lib_default_path() {
     // lib/stor/src/lib.rs default_path (H_GIVEN:empty)
-    assert_roots_divergences("roots", "op/uasm lib/stor lib.rs default_path", |w| w.var("AO_HOME").filter(|v| !v.is_empty()).map(PathBuf::from), |w| fndn_prim::place::home_given(&|k| w.var(k)), KINDS);
+    assert_roots_divergences("roots", "op/asum lib/stor lib.rs default_path", |w| w.var("AO_HOME").filter(|v| !v.is_empty()).map(PathBuf::from), |w| fndn_prim::place::home_given(&|k| w.var(k)), KINDS);
 }
 
 #[test]
 fn lib_default_path_2() {
     // lib/stor/src/lib.rs default_path (D_DEF:empty)
-    assert_roots_divergences("roots", "op/uasm lib/stor lib.rs default_path", |w| PathBuf::from(w.var("AO_DATA").filter(|v| !v.is_empty()).unwrap_or_else(|| "/dat/ao".into())), |w| roots(w).data().to_path_buf(), KINDS);
+    assert_roots_divergences("roots", "op/asum lib/stor lib.rs default_path", |w| PathBuf::from(w.var("AO_DATA").filter(|v| !v.is_empty()).unwrap_or_else(|| "/dat/ao".into())), |w| roots(w).data().to_path_buf(), KINDS);
 }

@@ -1,5 +1,5 @@
-//! Migration of the two registers that came before: pasm's register file
-//! and icam's store.
+//! Migration of the two registers that came before: aspm's register file
+//! and asim's store.
 //!
 //! Every migration:
 //!
@@ -8,36 +8,36 @@
 //! - is repeatable: an asset already in the store that the source says
 //!   nothing new about is counted as `already_present` and not written
 //!   again, so a run over an unchanged source writes nothing;
-//! - never touches its source: the pasm register is only read, and the
-//!   icam store is copied to a temporary file and the copy is opened;
+//! - never touches its source: the aspm register is only read, and the
+//!   asim store is copied to a temporary file and the copy is opened;
 //! - is one write transaction: all of it lands, or none of it does;
-//! - writes pasm's property record (`pasm`/code: the asset without its
-//!   events) beside each pasm asset, and each pasm event with its `code`
-//!   and its place `n`, so pasm reads its register back from the store;
+//! - writes aspm's property record (`aspm`/code: the asset without its
+//!   events) beside each aspm asset, and each aspm event with its `code`
+//!   and its place `n`, so aspm reads its register back from the store;
 //! - merges an asset that arrives with the serial (or another identity)
 //!   of an asset already in the store with that asset; the one the
 //!   register has known longest keeps its id, as in `merge_by_serial`.
 //!
-//! pasm keeps its register and goes on working in it, so a further run
-//! from pasm BRINGS A TAKEN-OVER ASSET UP TO DATE (`would_update`,
+//! aspm keeps its register and goes on working in it, so a further run
+//! from aspm BRINGS A TAKEN-OVER ASSET UP TO DATE (`would_update`,
 //! `updated`):
 //!
 //! - the events the store does not hold yet are appended, each with its
 //!   place `n`; an event the store holds is never written again;
-//! - pasm's record is replaced by what pasm says now;
+//! - aspm's record is replaced by what aspm says now;
 //! - the name, the class and the body fields of the physical facet
 //!   (manufacturer, model, serial, place) follow where the store still
-//!   says what pasm said before, and the serial becomes an alias;
+//!   says what aspm said before, and the serial becomes an alias;
 //! - a body field another family wrote passes the guard ([`crate::guard`]):
-//!   the stored value stays and pasm's waits as a review; a name or class
+//!   the stored value stays and aspm's waits as a review; a name or class
 //!   another family set stays and is reported as a conflict;
 //! - every other facet, key, sighting, tag, record and event of the asset
 //!   stays as it is.
 //!
-//! The pasm register is read with this module's own serde structs, which
-//! mirror pasm's `Asset`, `Event` and `State` (ao-pasm `lib/core`).
-//! uasm does not depend on pasm. What the mirror does not name is carried
-//! as it is, so a register of a newer pasm is taken in whole.
+//! The aspm register is read with this module's own serde structs, which
+//! mirror aspm's `Asset`, `Event` and `State` (ao-aspm `lib/core`).
+//! asum does not depend on aspm. What the mirror does not name is carried
+//! as it is, so a register of a newer aspm is taken in whole.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -51,13 +51,13 @@ use ifas_entity::{
 use serde::{Deserialize, Serialize};
 
 use crate::guard::{same_value, Feed};
-use crate::{backend, UasmError, UasmResult, UasmStore};
+use crate::{backend, AsumError, AsumResult, AsumStore};
 
 /// What a migration read, would write or wrote, found already there,
 /// merged, and could not reconcile.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MigrationReport {
-    /// `pasm` or `icam`.
+    /// `aspm` or `asim`.
     pub from: String,
     pub source: String,
     /// `false` = a dry run: nothing was written.
@@ -92,7 +92,7 @@ pub struct MigrationReport {
 /// One asset of the source united with one already in the store.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MergeNote {
-    /// The source asset (`pasm:PMP-01`, or an icam identity label).
+    /// The source asset (`aspm:PMP-01`, or an asim identity label).
     pub asset: String,
     /// The asset it is now part of.
     pub into: String,
@@ -100,18 +100,18 @@ pub struct MergeNote {
     pub by: String,
 }
 
-// ── the pasm register, mirrored ─────────────────────────────────────────
+// ── the aspm register, mirrored ─────────────────────────────────────────
 
-/// pasm's register file: `{ "assets": { "<code>": Asset } }`.
+/// aspm's register file: `{ "assets": { "<code>": Asset } }`.
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct PasmRegister {
+pub struct AspmRegister {
     #[serde(default)]
-    pub assets: BTreeMap<String, PasmAsset>,
+    pub assets: BTreeMap<String, AspmAsset>,
 }
 
-/// pasm's `Asset`.
+/// aspm's `Asset`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PasmAsset {
+pub struct AspmAsset {
     /// the key in the register names it where the asset itself does not
     #[serde(default)]
     pub code: String,
@@ -132,21 +132,21 @@ pub struct PasmAsset {
     pub place: String,
     #[serde(default)]
     pub criticality: String,
-    pub state: PasmState,
+    pub state: AspmState,
     #[serde(default)]
-    pub events: Vec<PasmEvent>,
+    pub events: Vec<AspmEvent>,
     #[serde(default)]
     pub attrs: BTreeMap<String, String>,
     /// the account behind each event, in the events' order
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub by: Vec<String>,
-    /// every other field pasm keeps (cost centre, parent, position, …),
-    /// carried as it is into pasm's record
+    /// every other field aspm keeps (cost centre, parent, position, …),
+    /// carried as it is into aspm's record
     #[serde(flatten)]
     pub rest: BTreeMap<String, serde_json::Value>,
 }
 
-impl PasmAsset {
+impl AspmAsset {
     /// The asset's own field, else the attribute of that name.
     fn own_or_attr<'a>(&'a self, own: &'a str, attr: &str) -> &'a str {
         if own.trim().is_empty() { self.attrs.get(attr).map_or("", |v| v.trim()) } else { own.trim() }
@@ -161,10 +161,10 @@ impl PasmAsset {
     }
 }
 
-/// pasm's `State`.
+/// aspm's `State`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum PasmState {
+pub enum AspmState {
     Acquired,
     InService,
     Idle,
@@ -172,24 +172,24 @@ pub enum PasmState {
     Disposed,
 }
 
-/// pasm's `Event`: what happened and on which day; everything else it says
-/// is carried as it is, so an event pasm adds later is taken in too. Money
-/// is minor units (cents), as pasm keeps it.
+/// aspm's `Event`: what happened and on which day; everything else it says
+/// is carried as it is, so an event aspm adds later is taken in too. Money
+/// is minor units (cents), as aspm keeps it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PasmEvent {
+pub struct AspmEvent {
     pub what: String,
     pub on: String,
     #[serde(flatten)]
     pub rest: BTreeMap<String, serde_json::Value>,
 }
 
-impl PasmEvent {
+impl AspmEvent {
     fn is_acquired(&self) -> bool {
         self.what == "acquired"
     }
 }
 
-/// A pasm date (`YYYY-MM-DD`) as midnight UTC; anything else is now.
+/// A aspm date (`YYYY-MM-DD`) as midnight UTC; anything else is now.
 fn day(on: &str) -> DateTime<Utc> {
     NaiveDate::parse_from_str(on.trim(), "%Y-%m-%d")
         .ok()
@@ -198,10 +198,10 @@ fn day(on: &str) -> DateTime<Utc> {
         .unwrap_or_else(Utc::now)
 }
 
-/// The serial key of a pasm asset: its manufacturer (the field, else the
+/// The serial key of a aspm asset: its manufacturer (the field, else the
 /// attribute of an older register), else the namespace `unknown`, so two
 /// `unknown` serials join only each other.
-pub fn pasm_serial_key(a: &PasmAsset) -> Option<IdentityKey> {
+pub fn aspm_serial_key(a: &AspmAsset) -> Option<IdentityKey> {
     if a.serial.trim().is_empty() {
         return None;
     }
@@ -210,11 +210,11 @@ pub fn pasm_serial_key(a: &PasmAsset) -> Option<IdentityKey> {
     key.validate().ok().map(|_| key)
 }
 
-/// The uasm asset a pasm asset becomes: key `Code{pasm, code}`, the
-/// serial as an alias, pasm's class, and the physical facet. The register
+/// The asum asset a aspm asset becomes: key `Code{aspm, code}`, the
+/// serial as an alias, aspm's class, and the physical facet. The register
 /// has known it since it was acquired: that date is its first sighting.
-pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
-    let mut seen = ProvenanceRecord::new(DiscoverySource::Manual, Fabric::Unknown, 1.0, "pasm");
+pub fn asset_from_aspm(a: &AspmAsset) -> Asset {
+    let mut seen = ProvenanceRecord::new(DiscoverySource::Manual, Fabric::Unknown, 1.0, "aspm");
     if let Some(on) = a.events.iter().find(|e| e.is_acquired()).map(|e| &e.on) {
         if NaiveDate::parse_from_str(on.trim(), "%Y-%m-%d").is_ok() {
             seen.observed_at = day(on);
@@ -224,14 +224,14 @@ pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
     let meta: std::collections::HashMap<String, String> =
         a.attrs.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     let mut asset = Asset::new(
-        IdentityKey::Code { namespace: "pasm".into(), code: a.code.clone() },
+        IdentityKey::Code { namespace: "aspm".into(), code: a.code.clone() },
         AssetKind::Other { category: "asset".into(), kind: if class.is_empty() { "asset".into() } else { class.clone() } },
         a.name.clone(),
         AssetMeta::Other(meta),
         seen,
     )
     .with_class(class);
-    if let Some(k) = pasm_serial_key(a) {
+    if let Some(k) = aspm_serial_key(a) {
         asset.add_alias(k);
     }
     asset.facets.physical = Some(Physical {
@@ -239,15 +239,15 @@ pub fn asset_from_pasm(a: &PasmAsset) -> Asset {
         model: a.maker_model().into(),
         serial: a.serial.clone(),
         place: a.place.clone(),
-        evidence: vec![FacetEvidence::new("pasm", 1.0)],
+        evidence: vec![FacetEvidence::new("aspm", 1.0)],
         ..Physical::default()
     });
     asset
 }
 
-/// pasm's property record of an asset: the asset without its events and
+/// aspm's property record of an asset: the asset without its events and
 /// the accounts behind them (each event carries its own).
-pub fn pasm_record(a: &PasmAsset) -> UasmResult<serde_json::Value> {
+pub fn aspm_record(a: &AspmAsset) -> AsumResult<serde_json::Value> {
     let mut v = serde_json::to_value(a).map_err(backend)?;
     if let Some(o) = v.as_object_mut() {
         o.remove("events");
@@ -256,9 +256,9 @@ pub fn pasm_record(a: &PasmAsset) -> UasmResult<serde_json::Value> {
     Ok(v)
 }
 
-/// A pasm event as uasm event data: pasm's own fields (`what`, `on`, …),
-/// the asset's pasm `code`, and `n`, its place in the asset's history.
-pub fn pasm_event_data(code: &str, n: usize, e: &PasmEvent) -> UasmResult<serde_json::Value> {
+/// A aspm event as asum event data: aspm's own fields (`what`, `on`, …),
+/// the asset's aspm `code`, and `n`, its place in the asset's history.
+pub fn aspm_event_data(code: &str, n: usize, e: &AspmEvent) -> AsumResult<serde_json::Value> {
     let mut v = serde_json::to_value(e).map_err(backend)?;
     if let Some(o) = v.as_object_mut() {
         o.insert("code".into(), code.into());
@@ -267,7 +267,7 @@ pub fn pasm_event_data(code: &str, n: usize, e: &PasmEvent) -> UasmResult<serde_
     Ok(v)
 }
 
-/// The body fields of the physical facet pasm speaks for.
+/// The body fields of the physical facet aspm speaks for.
 const BODY: [&str; 4] = ["manufacturer", "model", "serial", "place"];
 
 fn trimmed(v: &serde_json::Value) -> &str {
@@ -278,10 +278,10 @@ fn identities(a: &Asset) -> Vec<IdentityKey> {
     std::iter::once(a.primary_identity.clone()).chain(a.aliases.iter().cloned()).collect()
 }
 
-impl UasmStore {
+impl AsumStore {
     /// An asset already in the store that one of `a`'s identities names,
     /// other than `a` itself, with the key that names it.
-    fn holder_of(&self, a: &Asset) -> UasmResult<Option<(Asset, IdentityKey)>> {
+    fn holder_of(&self, a: &Asset) -> AsumResult<Option<(Asset, IdentityKey)>> {
         for k in identities(a) {
             if let Some(h) = self.asset_by_identity(&k)? {
                 if h.id != a.id {
@@ -292,27 +292,27 @@ impl UasmStore {
         Ok(None)
     }
 
-    /// Read pasm's register file at `path` into the store (see the module
+    /// Read aspm's register file at `path` into the store (see the module
     /// doc); an asset the store holds already is brought up to date. Each
-    /// new asset becomes `Code{pasm, code}` with its serial as an
+    /// new asset becomes `Code{aspm, code}` with its serial as an
     /// alias, its class, its physical facet (serial, place; meters empty),
-    /// its events in order (family `pasm`, at the event's date), and a
+    /// its events in order (family `aspm`, at the event's date), and a
     /// `migrated` event that keeps the stewardship fields (owner, cost,
     /// life, supplier, state, criticality, attributes).
-    pub fn migrate_from_pasm(&self, path: &Path, real: bool) -> UasmResult<MigrationReport> {
-        let src = |reason: String| UasmError::Source { path: path.display().to_string(), reason };
+    pub fn migrate_from_aspm(&self, path: &Path, real: bool) -> AsumResult<MigrationReport> {
+        let src = |reason: String| AsumError::Source { path: path.display().to_string(), reason };
         let text = std::fs::read_to_string(path).map_err(|e| src(e.to_string()))?;
-        let mut reg: PasmRegister = if text.trim().is_empty() {
-            PasmRegister::default()
+        let mut reg: AspmRegister = if text.trim().is_empty() {
+            AspmRegister::default()
         } else {
-            serde_json::from_str(&text).map_err(|e| src(format!("not a pasm register: {e}")))?
+            serde_json::from_str(&text).map_err(|e| src(format!("not a aspm register: {e}")))?
         };
         for (code, a) in &mut reg.assets {
             if a.code.is_empty() {
                 a.code = code.clone();
             }
         }
-        let mut report = self.staged(real, |v| v.pasm_in(&reg, &path.display().to_string()))?;
+        let mut report = self.staged(real, |v| v.aspm_in(&reg, &path.display().to_string()))?;
         report.real = real;
         report.written = if real { report.would_write } else { 0 };
         report.updated = if real { report.would_update } else { 0 };
@@ -320,17 +320,17 @@ impl UasmStore {
     }
 
     /// Append `a`'s events from place `from` on to asset `id`. The account
-    /// of an event is the one pasm recorded, and none where pasm recorded
+    /// of an event is the one aspm recorded, and none where aspm recorded
     /// none: never the account that runs the take-over.
-    fn pasm_events(&self, id: &AssetId, a: &PasmAsset, from: usize) -> UasmResult<()> {
+    fn aspm_events(&self, id: &AssetId, a: &AspmAsset, from: usize) -> AsumResult<()> {
         let actor = self.writer.lock().by.take();
         let done = (|| {
             for (n, e) in a.events.iter().enumerate().skip(from) {
-                let mut data = pasm_event_data(&a.code, n, e)?;
+                let mut data = aspm_event_data(&a.code, n, e)?;
                 if let Some(by) = a.by.get(n).filter(|b| !b.is_empty()) {
                     data["by"] = by.as_str().into();
                 }
-                self.append_event_as(id, "pasm", &e.what, day(&e.on), data)?;
+                self.append_event_as(id, "aspm", &e.what, day(&e.on), data)?;
             }
             Ok(())
         })();
@@ -340,28 +340,28 @@ impl UasmStore {
 
     /// Unite the just written `asset` with `holder`, the asset one of its
     /// keys named before; the elder keeps its id.
-    fn pasm_unite(&self, asset: &Asset, holder: Option<(Asset, IdentityKey)>, code: &str, r: &mut MigrationReport) -> UasmResult<()> {
+    fn aspm_unite(&self, asset: &Asset, holder: Option<(Asset, IdentityKey)>, code: &str, r: &mut MigrationReport) -> AsumResult<()> {
         if let Some((h, key)) = holder {
             let (keep, gone) = crate::merge::elder(&h, asset);
             let (_, cs) = self.merge_into(&keep.id, &gone.id)?;
-            r.conflicts.extend(cs.into_iter().map(|c| format!("pasm:{code}: {c}")));
-            r.merged.push(MergeNote { asset: format!("pasm:{code}"), into: keep.id.to_hex(), by: key.label() });
+            r.conflicts.extend(cs.into_iter().map(|c| format!("aspm:{code}: {c}")));
+            r.merged.push(MergeNote { asset: format!("aspm:{code}"), into: keep.id.to_hex(), by: key.label() });
         }
         Ok(())
     }
 
-    /// Bring `held`, the asset the store holds for the pasm asset `a`, up
+    /// Bring `held`, the asset the store holds for the aspm asset `a`, up
     /// to date (see the module doc). `false` = the store holds it as the
     /// source has it, and nothing was written.
-    fn pasm_follow(&self, held: &Asset, a: &PasmAsset, source: &str, r: &mut MigrationReport) -> UasmResult<bool> {
-        let label = format!("pasm:{}", a.code);
-        let record = pasm_record(a)?;
-        let before = self.record(&held.id, "pasm", &a.code)?;
+    fn aspm_follow(&self, held: &Asset, a: &AspmAsset, source: &str, r: &mut MigrationReport) -> AsumResult<bool> {
+        let label = format!("aspm:{}", a.code);
+        let record = aspm_record(a)?;
+        let before = self.record(&held.id, "aspm", &a.code)?;
         // the events of it the store holds: up to the highest place
         let known = self
             .history(&held.id)?
             .iter()
-            .filter(|(_, e)| e.family == "pasm" && e.data.get("code").and_then(|c| c.as_str()).is_none_or(|c| c == a.code))
+            .filter(|(_, e)| e.family == "aspm" && e.data.get("code").and_then(|c| c.as_str()).is_none_or(|c| c == a.code))
             .filter_map(|(_, e)| e.data.get("n").and_then(|n| n.as_u64()))
             .max()
             .map_or(0, |n| n as usize + 1);
@@ -372,9 +372,9 @@ impl UasmStore {
             return Ok(false);
         }
 
-        // what pasm said at the last take-over, and what it says now
-        let was = before.clone().and_then(|v| serde_json::from_value::<PasmAsset>(v).ok()).map(|w| asset_from_pasm(&w));
-        let now = asset_from_pasm(a);
+        // what aspm said at the last take-over, and what it says now
+        let was = before.clone().and_then(|v| serde_json::from_value::<AspmAsset>(v).ok()).map(|w| asset_from_aspm(&w));
+        let now = asset_from_aspm(a);
         let mut cur = held.clone();
         let mut changed = serde_json::Map::new();
         if let Some(was) = &was {
@@ -386,7 +386,7 @@ impl UasmStore {
                     changed.insert(field.into(), serde_json::json!({ "from": cur_v, "to": now_v }));
                     *cur_v = now_v.clone();
                 } else if was_v != now_v {
-                    r.conflicts.push(format!("{label}: {field}: {cur_v} kept, {now_v} of pasm not taken"));
+                    r.conflicts.push(format!("{label}: {field}: {cur_v} kept, {now_v} of aspm not taken"));
                 }
             }
             if changed.contains_key("class") && cur.kind == was.kind {
@@ -398,7 +398,7 @@ impl UasmStore {
             }
         }
 
-        // the body: a stored value is pasm's own where it is what pasm said before
+        // the body: a stored value is aspm's own where it is what aspm said before
         let body_of = |x: &Asset| serde_json::to_value(x.facets.physical.clone().unwrap_or_default()).map_err(backend);
         let stored = body_of(held)?;
         let said = was.as_ref().map(body_of).transpose()?;
@@ -420,7 +420,7 @@ impl UasmStore {
             let key = format!("physical.{f}");
             let (old, new) = (&stored[f], &says[f]);
             if guarded.held.contains(&key) {
-                r.conflicts.push(format!("{label}: {key}: {old} kept, {new} of pasm held back"));
+                r.conflicts.push(format!("{label}: {key}: {old} kept, {new} of aspm held back"));
             } else if !trimmed(new).is_empty() {
                 if !same_value(f, old, new) {
                     changed.insert(key, serde_json::json!({ "from": old, "to": new }));
@@ -428,14 +428,14 @@ impl UasmStore {
                     set.insert(f.into(), new.clone());
                 }
             } else if !trimmed(old).is_empty() && feed.own.contains(&key) {
-                // pasm took its word back
+                // aspm took its word back
                 changed.insert(key, serde_json::json!({ "from": old, "to": "" }));
                 body[f] = "".into();
             }
         }
         let mut body: Physical = serde_json::from_value(body).map_err(backend)?;
-        if !body.evidence.iter().any(|e| e.family == "pasm") {
-            body.evidence.push(FacetEvidence::new("pasm", 1.0));
+        if !body.evidence.iter().any(|e| e.family == "aspm") {
+            body.evidence.push(FacetEvidence::new("aspm", 1.0));
         }
         cur.facets.physical = Some(body);
 
@@ -450,37 +450,37 @@ impl UasmStore {
 
         if cur != *held {
             self.write_asset(&cur)?;
-            self.note_writers(&cur.id, "physical", &serde_json::Value::Object(set), &["pasm".to_string()], source, &guarded.held)?;
+            self.note_writers(&cur.id, "physical", &serde_json::Value::Object(set), &["aspm".to_string()], source, &guarded.held)?;
         }
         self.queue_reviews(&cur.id, &guarded.reviews)?;
-        self.pasm_events(&cur.id, a, known)?;
+        self.aspm_events(&cur.id, a, known)?;
         if before.as_ref() != Some(&record) {
-            self.put_record(&cur.id, "pasm", &a.code, &record)?;
+            self.put_record(&cur.id, "aspm", &a.code, &record)?;
         }
         if !changed.is_empty() {
             self.append_event_as(
                 &cur.id,
-                "uasm",
+                "asum",
                 "refreshed",
                 Utc::now(),
-                serde_json::json!({ "from": "pasm", "source": source, "code": a.code, "changed": changed }),
+                serde_json::json!({ "from": "aspm", "source": source, "code": a.code, "changed": changed }),
             )?;
         }
-        self.pasm_unite(&cur, holder, &a.code, r)?;
+        self.aspm_unite(&cur, holder, &a.code, r)?;
         Ok(true)
     }
 
-    fn pasm_in(&self, reg: &PasmRegister, source: &str) -> UasmResult<MigrationReport> {
-        let mut r = MigrationReport { from: "pasm".into(), source: source.into(), ..Default::default() };
+    fn aspm_in(&self, reg: &AspmRegister, source: &str) -> AsumResult<MigrationReport> {
+        let mut r = MigrationReport { from: "aspm".into(), source: source.into(), ..Default::default() };
         for a in reg.assets.values() {
             r.read += 1;
-            let asset = asset_from_pasm(a);
+            let asset = asset_from_aspm(a);
             let held = match self.asset_by_identity(&asset.primary_identity)? {
                 Some(h) => Some(h),
                 None => self.read_asset(&asset.id)?,
             };
             if let Some(held) = held {
-                if self.pasm_follow(&held, a, source, &mut r)? {
+                if self.aspm_follow(&held, a, source, &mut r)? {
                     r.would_update += 1;
                 } else {
                     r.already_present += 1;
@@ -490,8 +490,8 @@ impl UasmStore {
             let holder = self.holder_of(&asset)?;
             let id = asset.id;
             self.write_asset(&asset)?;
-            self.pasm_events(&id, a, 0)?;
-            self.put_record(&id, "pasm", &a.code, &pasm_record(a)?)?;
+            self.aspm_events(&id, a, 0)?;
+            self.put_record(&id, "aspm", &a.code, &aspm_record(a)?)?;
             let bought = a.events.iter().find(|e| e.is_acquired());
             let said = |field: &str| bought.and_then(|e| e.rest.get(field));
             let cost = said("cost").and_then(|v| v.as_i64());
@@ -499,11 +499,11 @@ impl UasmStore {
             let supplier = said("supplier").and_then(|v| v.as_str()).unwrap_or_default();
             self.append_event_as(
                 &id,
-                "uasm",
+                "asum",
                 "migrated",
                 Utc::now(),
                 serde_json::json!({
-                    "from": "pasm",
+                    "from": "aspm",
                     "source": source,
                     "code": a.code,
                     "owner": a.owner,
@@ -518,34 +518,34 @@ impl UasmStore {
                 }),
             )?;
             r.would_write += 1;
-            self.pasm_unite(&asset, holder, &a.code, &mut r)?;
+            self.aspm_unite(&asset, holder, &a.code, &mut r)?;
         }
         Ok(r)
     }
 
-    /// Copy the assets and relationships of the old icam store at `path`
+    /// Copy the assets and relationships of the old asim store at `path`
     /// into this store (see the module doc). Assets keep their `AssetId`;
     /// the class and the facets their old kind implies are set only where
     /// the asset has none. The CI record (with its status) and the
     /// register record (with its lifecycle and its trail) come along.
-    pub fn migrate_from_icam(&self, path: &Path, real: bool) -> UasmResult<MigrationReport> {
-        let src = |reason: String| UasmError::Source { path: path.display().to_string(), reason };
+    pub fn migrate_from_asim(&self, path: &Path, real: bool) -> AsumResult<MigrationReport> {
+        let src = |reason: String| AsumError::Source { path: path.display().to_string(), reason };
         if !path.is_file() {
             return Err(src("no such store file".into()));
         }
         // never the source itself: redb may write on open
         let tmp = tempfile::tempdir().map_err(|e| src(e.to_string()))?;
-        let copy = tmp.path().join("icam.redb");
+        let copy = tmp.path().join("asim.redb");
         std::fs::copy(path, &copy).map_err(|e| src(e.to_string()))?;
-        let old = UasmStore::open(&copy).map_err(|e| src(format!("not an icam store: {e}")))?;
-        let mut report = self.staged(real, |v| v.icam_in(&old, &path.display().to_string()))?;
+        let old = AsumStore::open(&copy).map_err(|e| src(format!("not an asim store: {e}")))?;
+        let mut report = self.staged(real, |v| v.asim_in(&old, &path.display().to_string()))?;
         report.real = real;
         report.written = if real { report.would_write } else { 0 };
         Ok(report)
     }
 
-    fn icam_in(&self, old: &UasmStore, source: &str) -> UasmResult<MigrationReport> {
-        let mut r = MigrationReport { from: "icam".into(), source: source.into(), ..Default::default() };
+    fn asim_in(&self, old: &AsumStore, source: &str) -> AsumResult<MigrationReport> {
+        let mut r = MigrationReport { from: "asim".into(), source: source.into(), ..Default::default() };
         // where each old id lives now (itself, or the asset it merged into)
         let mut now_at: BTreeMap<AssetId, AssetId> = BTreeMap::new();
         for mut a in old.all_assets()? {
@@ -567,7 +567,7 @@ impl UasmStore {
             let mut implied = Vec::new();
             if a.facets.is_empty() {
                 implied = Facets::implied_by_kind(&a.kind);
-                let ev = serde_json::to_value(FacetEvidence::new("icam", 0.5)).map_err(backend)?;
+                let ev = serde_json::to_value(FacetEvidence::new("asim", 0.5)).map_err(backend)?;
                 let mut fj = serde_json::Map::new();
                 for f in &implied {
                     fj.insert(f.as_str().into(), serde_json::json!({ "evidence": [ev.clone()] }));
@@ -588,11 +588,11 @@ impl UasmStore {
             }
             self.append_event_as(
                 &id,
-                "uasm",
+                "asum",
                 "migrated",
                 Utc::now(),
                 serde_json::json!({
-                    "from": "icam",
+                    "from": "asim",
                     "source": source,
                     "class": a.class,
                     "implied_facets": implied,
@@ -648,7 +648,7 @@ mod tests {
     use crate::testutil::*;
     use ifas_entity::{FacetKind, Relationship, RelationshipKind};
 
-    const PASM: &str = r#"{
+    const ASPM: &str = r#"{
       "assets": {
         "PMP-01": {
           "code": "PMP-01", "name": "feed pump", "class": "pump", "serial": "S-1",
@@ -669,25 +669,25 @@ mod tests {
       }
     }"#;
 
-    fn pasm_file(dir: &Path) -> std::path::PathBuf {
+    fn aspm_file(dir: &Path) -> std::path::PathBuf {
         let p = dir.join("assets.json");
-        std::fs::write(&p, PASM).unwrap();
+        std::fs::write(&p, ASPM).unwrap();
         p
     }
 
     #[test]
-    fn the_pasm_register_migrates_once_and_its_source_stays() {
+    fn the_aspm_register_migrates_once_and_its_source_stays() {
         let dir = tempfile::tempdir().unwrap();
-        let src = pasm_file(dir.path());
-        let s = UasmStore::open(dir.path().join("u.redb")).unwrap();
+        let src = aspm_file(dir.path());
+        let s = AsumStore::open(dir.path().join("u.redb")).unwrap();
 
-        let dry = s.migrate_from_pasm(&src, false).unwrap();
+        let dry = s.migrate_from_aspm(&src, false).unwrap();
         assert_eq!((dry.read, dry.would_write, dry.written, dry.already_present), (2, 2, 0, 0));
         assert_eq!(s.stats().unwrap().asset_count, 0, "a dry run writes nothing");
 
-        let real = s.migrate_from_pasm(&src, true).unwrap();
+        let real = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!((real.read, real.would_write, real.written), (2, 2, 2));
-        let pump = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        let pump = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         assert_eq!(pump.class, "pump");
         let p = pump.facets.physical.as_ref().unwrap();
         assert_eq!((p.serial.as_str(), p.place.as_str(), p.manufacturer.as_str()), ("S-1", "hall 1", "KSB"));
@@ -695,49 +695,49 @@ mod tests {
         assert_eq!(s.by_serial("KSB", "S1").unwrap().unwrap().id, pump.id, "the serial is an alias");
         let ev = s.events(&pump.id).unwrap();
         assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["acquired", "state-changed", "moved", "migrated"]);
-        assert!(ev[..3].iter().all(|e| e.family == "pasm"));
+        assert!(ev[..3].iter().all(|e| e.family == "aspm"));
         assert_eq!(ev[0].at.format("%Y-%m-%d").to_string(), "2019-03-01");
         assert_eq!(ev[0].data["cost"], 1400000);
         assert_eq!(ev[3].data["owner"], "CC-42");
         assert_eq!(ev[3].data["cost_minor"], 1400000);
         assert_eq!((ev[2].data["code"].as_str(), ev[2].data["n"].as_u64()), (Some("PMP-01"), Some(2)));
-        let rec = s.record(&pump.id, "pasm", "PMP-01").unwrap().unwrap();
+        let rec = s.record(&pump.id, "aspm", "PMP-01").unwrap().unwrap();
         assert_eq!((rec["owner"].as_str(), rec["state"].as_str()), (Some("CC-42"), Some("in-service")));
         assert!(rec.get("events").is_none());
         // the van has no serial and no physical serial key
-        let van = s.by_code("pasm", "VAN-01").unwrap().unwrap();
+        let van = s.by_code("aspm", "VAN-01").unwrap().unwrap();
         assert!(van.aliases.is_empty());
 
-        let again = s.migrate_from_pasm(&src, true).unwrap();
+        let again = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!((again.read, again.would_write, again.written, again.already_present), (2, 0, 0, 2), "a second run writes nothing");
         assert_eq!(s.events(&pump.id).unwrap().len(), 4, "no event twice");
-        assert_eq!(std::fs::read_to_string(&src).unwrap(), PASM, "the source is unchanged");
+        assert_eq!(std::fs::read_to_string(&src).unwrap(), ASPM, "the source is unchanged");
     }
 
     #[test]
-    fn a_pasm_asset_with_a_known_serial_merges_into_the_stored_one() {
+    fn a_aspm_asset_with_a_known_serial_merges_into_the_stored_one() {
         let dir = tempfile::tempdir().unwrap();
-        let src = pasm_file(dir.path());
+        let src = aspm_file(dir.path());
         let s = store();
         let mut seen = host("pump-ctl.example.com", "pump controller");
         seen.add_alias(IdentityKey::Serial { manufacturer: "ksb".into(), serial: "s1".into() });
         let sid = seen.id;
         s.put_asset(seen).unwrap();
-        let r = s.migrate_from_pasm(&src, true).unwrap();
+        let r = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!(r.merged.len(), 1);
-        let pump = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        let pump = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         assert_eq!(r.merged[0].into, pump.id.to_hex());
         assert_ne!(pump.id, sid, "the register has known the pump since 2019: its id is kept");
         assert_eq!(pump.first_seen.format("%Y-%m-%d").to_string(), "2019-03-01");
         assert!(s.get_asset(&sid).unwrap().is_none(), "the controller is part of the pump now");
         assert_eq!(s.asset_by_identity(&IdentityKey::Fqdn { name: "pump-ctl.example.com".into() }).unwrap().unwrap().id, pump.id);
         assert!(pump.has_facet(FacetKind::Physical));
-        let again = s.migrate_from_pasm(&src, true).unwrap();
+        let again = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!((again.would_write, again.already_present, again.merged.len()), (0, 2, 0));
     }
 
     #[test]
-    fn the_maker_every_event_and_every_field_of_pasms_own_register_come_along() {
+    fn the_maker_every_event_and_every_field_of_aspms_own_register_come_along() {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("register.json");
         std::fs::write(
@@ -756,7 +756,7 @@ mod tests {
         )
         .unwrap();
         let s = store();
-        assert_eq!(s.migrate_from_pasm(&src, true).unwrap().written, 1);
+        assert_eq!(s.migrate_from_aspm(&src, true).unwrap().written, 1);
         let a = s.by_serial("KSB", "K-1").unwrap().unwrap();
         let p = a.facets.physical.as_ref().unwrap();
         assert_eq!((p.manufacturer.as_str(), p.model.as_str()), ("KSB", "CP 80"));
@@ -766,16 +766,16 @@ mod tests {
         assert_eq!((ev[0].data["by"].as_str(), ev[1].data.get("by"), ev[2].data["by"].as_str()), (Some("ann"), None, Some("bob")));
         assert_eq!((ev[1].data["why"].as_str(), ev[2].data["detail"].as_i64()), (Some("single line"), Some(7)));
         assert_eq!((ev[3].data["cost_minor"].as_i64(), ev[3].data["model"].as_str()), (Some(1400000), Some("CP 80")));
-        let rec = s.record(&a.id, "pasm", "P-1").unwrap().unwrap();
+        let rec = s.record(&a.id, "aspm", "P-1").unwrap().unwrap();
         assert_eq!((rec["cost_centre"].as_str(), rec["parent"].as_str(), rec["model"].as_str()), (Some("CC-9"), Some("LINE"), Some("CP 80")));
         assert!(rec.get("events").is_none() && rec.get("by").is_none());
     }
 
-    /// The register file after pasm went on working: the pump renamed,
+    /// The register file after aspm went on working: the pump renamed,
     /// moved to hall 2 (one more event, by `bob`) and filed under a cost
     /// centre; the van as it was.
-    fn pasm_file_later(dir: &Path) -> std::path::PathBuf {
-        let mut v: serde_json::Value = serde_json::from_str(PASM).unwrap();
+    fn aspm_file_later(dir: &Path) -> std::path::PathBuf {
+        let mut v: serde_json::Value = serde_json::from_str(ASPM).unwrap();
         let pump = &mut v["assets"]["PMP-01"];
         pump["name"] = "feed pump 1".into();
         pump["place"] = "hall 2".into();
@@ -790,46 +790,46 @@ mod tests {
     #[test]
     fn a_further_run_brings_a_taken_over_asset_up_to_date() {
         let dir = tempfile::tempdir().unwrap();
-        let src = pasm_file(dir.path());
-        let s = UasmStore::open(dir.path().join("u.redb")).unwrap();
-        s.migrate_from_pasm(&src, true).unwrap();
-        let van = s.by_code("pasm", "VAN-01").unwrap().unwrap();
-        let first = s.by_code("pasm", "PMP-01").unwrap().unwrap();
-        let src = pasm_file_later(dir.path());
+        let src = aspm_file(dir.path());
+        let s = AsumStore::open(dir.path().join("u.redb")).unwrap();
+        s.migrate_from_aspm(&src, true).unwrap();
+        let van = s.by_code("aspm", "VAN-01").unwrap().unwrap();
+        let first = s.by_code("aspm", "PMP-01").unwrap().unwrap();
+        let src = aspm_file_later(dir.path());
         let later = std::fs::read_to_string(&src).unwrap();
 
         // the dry run says what the real run does, and writes nothing
-        let dry = s.migrate_from_pasm(&src, false).unwrap();
+        let dry = s.migrate_from_aspm(&src, false).unwrap();
         assert_eq!((dry.read, dry.would_write, dry.would_update, dry.updated, dry.already_present), (2, 0, 1, 0, 1));
-        assert_eq!(s.by_code("pasm", "PMP-01").unwrap().unwrap(), first, "a dry run writes nothing");
+        assert_eq!(s.by_code("aspm", "PMP-01").unwrap().unwrap(), first, "a dry run writes nothing");
         assert_eq!(s.events(&first.id).unwrap().len(), 4);
 
-        let real = s.migrate_from_pasm(&src, true).unwrap();
+        let real = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!((real.read, real.would_write, real.written, real.would_update, real.updated, real.already_present), (2, 0, 0, 1, 1, 1));
         assert_eq!((&real.merged, &real.conflicts), (&dry.merged, &dry.conflicts));
-        let pump = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        let pump = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         assert_eq!(pump.id, first.id);
         let p = pump.facets.physical.as_ref().unwrap();
-        assert_eq!((p.place.as_str(), p.serial.as_str(), p.manufacturer.as_str()), ("hall 2", "S-1", "KSB"), "the place pasm says now");
-        assert_eq!(p.evidence.len(), 1, "pasm's evidence is there once");
+        assert_eq!((p.place.as_str(), p.serial.as_str(), p.manufacturer.as_str()), ("hall 2", "S-1", "KSB"), "the place aspm says now");
+        assert_eq!(p.evidence.len(), 1, "aspm's evidence is there once");
         assert_eq!(pump.name, "feed pump 1");
         assert_eq!((pump.first_seen, pump.provenance.len()), (first.first_seen, first.provenance.len()));
         let ev = s.events(&pump.id).unwrap();
         assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["acquired", "state-changed", "moved", "migrated", "moved", "refreshed"]);
-        let of_pasm: Vec<_> = ev.iter().filter(|e| e.family == "pasm").collect();
-        assert_eq!(of_pasm.iter().map(|e| e.data["n"].as_u64().unwrap()).collect::<Vec<_>>(), [0, 1, 2, 3], "the new event, and no event twice");
-        assert_eq!((of_pasm[3].data["to"].as_str(), of_pasm[3].data["by"].as_str(), of_pasm[3].at.format("%Y-%m-%d").to_string().as_str()), (Some("hall 2"), Some("bob"), "2021-05-01"));
+        let of_aspm: Vec<_> = ev.iter().filter(|e| e.family == "aspm").collect();
+        assert_eq!(of_aspm.iter().map(|e| e.data["n"].as_u64().unwrap()).collect::<Vec<_>>(), [0, 1, 2, 3], "the new event, and no event twice");
+        assert_eq!((of_aspm[3].data["to"].as_str(), of_aspm[3].data["by"].as_str(), of_aspm[3].at.format("%Y-%m-%d").to_string().as_str()), (Some("hall 2"), Some("bob"), "2021-05-01"));
         assert_eq!(ev[5].data["changed"]["physical.place"], serde_json::json!({ "from": "hall 1", "to": "hall 2" }));
         assert_eq!(ev[5].data["changed"]["name"]["to"], "feed pump 1");
-        let rec = s.record(&pump.id, "pasm", "PMP-01").unwrap().unwrap();
+        let rec = s.record(&pump.id, "aspm", "PMP-01").unwrap().unwrap();
         assert_eq!((rec["place"].as_str(), rec["cost_centre"].as_str(), rec["name"].as_str()), (Some("hall 2"), Some("CC-9"), Some("feed pump 1")));
-        assert_eq!(s.by_code("pasm", "VAN-01").unwrap().unwrap(), van, "the unchanged asset is not written");
+        assert_eq!(s.by_code("aspm", "VAN-01").unwrap().unwrap(), van, "the unchanged asset is not written");
         assert_eq!(s.events(&van.id).unwrap().len(), 2);
 
         // a third run finds nothing new
-        let third = s.migrate_from_pasm(&src, true).unwrap();
+        let third = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!((third.would_write, third.would_update, third.updated, third.already_present), (0, 0, 0, 2));
-        assert_eq!(s.by_code("pasm", "PMP-01").unwrap().unwrap(), pump);
+        assert_eq!(s.by_code("aspm", "PMP-01").unwrap().unwrap(), pump);
         assert_eq!(s.events(&pump.id).unwrap(), ev);
         assert_eq!(std::fs::read_to_string(&src).unwrap(), later, "the source is unchanged");
     }
@@ -837,7 +837,7 @@ mod tests {
     #[test]
     fn what_other_families_fed_in_survives_a_further_run() {
         let dir = tempfile::tempdir().unwrap();
-        let src = pasm_file(dir.path());
+        let src = aspm_file(dir.path());
         let s = store();
         // discovery knows the pump's controller by the same serial
         let mut seen = host("pump-ctl.example.com", "pump controller");
@@ -845,17 +845,17 @@ mod tests {
         seen.facets.ensure(FacetKind::Compute);
         seen.tags.insert("zone=a".into());
         s.put_asset(seen).unwrap();
-        assert_eq!(s.migrate_from_pasm(&src, true).unwrap().merged.len(), 1);
-        let pump = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        assert_eq!(s.migrate_from_aspm(&src, true).unwrap().merged.len(), 1);
+        let pump = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         // another family says how heavy it is and reads a meter
         s.set_facet(&pump.id, FacetKind::Physical, serde_json::json!({ "mass_kg": 120.0, "meters": { "hours": 4100.0 } }), FacetEvidence::new("plnt", 0.9)).unwrap();
         s.put_record(&pump.id, "plnt", "PMP-01", &serde_json::json!({ "line": "L1" })).unwrap();
-        let before = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        let before = s.by_code("aspm", "PMP-01").unwrap().unwrap();
 
-        let r = s.migrate_from_pasm(&pasm_file_later(dir.path()), true).unwrap();
+        let r = s.migrate_from_aspm(&aspm_file_later(dir.path()), true).unwrap();
         assert_eq!((r.updated, r.already_present, r.merged.len()), (1, 1, 0));
         assert!(r.conflicts.is_empty(), "{:?}", r.conflicts);
-        let after = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        let after = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         let p = after.facets.physical.as_ref().unwrap();
         assert_eq!((p.place.as_str(), p.mass_kg, p.meters.get("hours").copied()), ("hall 2", Some(120.0), Some(4100.0)));
         assert_eq!(p.evidence.iter().map(|e| e.family.as_str()).collect::<Vec<_>>(), before.facets.physical.as_ref().unwrap().evidence.iter().map(|e| e.family.as_str()).collect::<Vec<_>>());
@@ -863,40 +863,40 @@ mod tests {
         assert_eq!((&after.aliases, &after.tags, after.provenance.len()), (&before.aliases, &before.tags, before.provenance.len()));
         assert_eq!(s.asset_by_identity(&IdentityKey::Fqdn { name: "pump-ctl.example.com".into() }).unwrap().unwrap().id, after.id);
         assert_eq!(s.record(&after.id, "plnt", "PMP-01").unwrap().unwrap()["line"], "L1");
-        let whats: Vec<_> = s.history(&after.id).unwrap().into_iter().filter(|(_, e)| e.family == "pasm" && e.what != "facet-set").map(|(_, e)| e.data["n"].as_u64()).collect();
+        let whats: Vec<_> = s.history(&after.id).unwrap().into_iter().filter(|(_, e)| e.family == "aspm" && e.what != "facet-set").map(|(_, e)| e.data["n"].as_u64()).collect();
         assert_eq!(whats, [Some(0), Some(1), Some(2), Some(3)]);
     }
 
     #[test]
-    fn a_place_another_family_wrote_is_kept_and_pasms_waits_for_review() {
+    fn a_place_another_family_wrote_is_kept_and_aspms_waits_for_review() {
         let dir = tempfile::tempdir().unwrap();
         let s = store();
-        s.migrate_from_pasm(&pasm_file(dir.path()), true).unwrap();
-        let pump = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        s.migrate_from_aspm(&aspm_file(dir.path()), true).unwrap();
+        let pump = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         // the plant moved it to the workshop
         s.set_facet(&pump.id, FacetKind::Physical, serde_json::json!({ "place": "workshop" }), FacetEvidence::new("plnt", 0.9)).unwrap();
-        let src = pasm_file_later(dir.path());
-        let dry = s.migrate_from_pasm(&src, false).unwrap();
+        let src = aspm_file_later(dir.path());
+        let dry = s.migrate_from_aspm(&src, false).unwrap();
         assert!(s.reviews(false).unwrap().is_empty(), "a dry run queues nothing");
-        let r = s.migrate_from_pasm(&src, true).unwrap();
+        let r = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!(r.updated, 1);
         assert_eq!(r.conflicts, dry.conflicts);
         assert!(r.conflicts.len() == 1 && r.conflicts[0].contains("physical.place") && r.conflicts[0].contains("workshop"), "{:?}", r.conflicts);
-        let after = s.by_code("pasm", "PMP-01").unwrap().unwrap();
+        let after = s.by_code("aspm", "PMP-01").unwrap().unwrap();
         assert_eq!(after.facets.physical.as_ref().unwrap().place, "workshop", "the stored value stays");
-        assert_eq!(after.name, "feed pump 1", "what is pasm's own follows");
+        assert_eq!(after.name, "feed pump 1", "what is aspm's own follows");
         let reviews = s.reviews(false).unwrap();
         assert_eq!((reviews.len(), reviews[0].field.as_str(), reviews[0].discovered.as_str()), (1, "place", Some("hall 2")));
         // the record and the event came along; the next run writes nothing and asks nothing again
-        assert_eq!(s.record(&after.id, "pasm", "PMP-01").unwrap().unwrap()["place"], "hall 2");
+        assert_eq!(s.record(&after.id, "aspm", "PMP-01").unwrap().unwrap()["place"], "hall 2");
         let n = s.events(&after.id).unwrap().len();
-        let again = s.migrate_from_pasm(&src, true).unwrap();
+        let again = s.migrate_from_aspm(&src, true).unwrap();
         assert_eq!((again.updated, again.already_present), (0, 2));
         assert_eq!(s.events(&after.id).unwrap().len(), n);
     }
 
     #[test]
-    fn a_new_serial_becomes_a_key_and_an_account_is_only_the_one_pasm_named() {
+    fn a_new_serial_becomes_a_key_and_an_account_is_only_the_one_aspm_named() {
         let dir = tempfile::tempdir().unwrap();
         let src = dir.path().join("register.json");
         // the asset does not repeat its code: the key names it
@@ -907,10 +907,10 @@ mod tests {
         std::fs::write(&src, v.to_string()).unwrap();
         let s = store();
         s.set_actor("carl");
-        assert_eq!(s.migrate_from_pasm(&src, true).unwrap().written, 1);
-        let a = s.by_code("pasm", "P-1").unwrap().unwrap();
+        assert_eq!(s.migrate_from_aspm(&src, true).unwrap().written, 1);
+        let a = s.by_code("aspm", "P-1").unwrap().unwrap();
         let ev = s.events(&a.id).unwrap();
-        assert_eq!(ev[0].data.get("by"), None, "pasm named no account: the one that runs the take-over is not it");
+        assert_eq!(ev[0].data.get("by"), None, "aspm named no account: the one that runs the take-over is not it");
         assert_eq!(ev[1].data["by"], "carl", "the take-over itself is carl's");
 
         let p = &mut v["assets"]["P-1"];
@@ -919,7 +919,7 @@ mod tests {
         p["events"].as_array_mut().unwrap().push(serde_json::json!({ "what": "described", "on": "2022-01-01", "serial": "K-2" }));
         p["by"] = serde_json::json!(["", "dora"]);
         std::fs::write(&src, v.to_string()).unwrap();
-        assert_eq!(s.migrate_from_pasm(&src, true).unwrap().updated, 1);
+        assert_eq!(s.migrate_from_aspm(&src, true).unwrap().updated, 1);
         let b = s.by_serial("KSB", "K-2").unwrap().unwrap();
         assert_eq!((b.id, b.class.as_str(), b.facets.physical.as_ref().unwrap().serial.as_str()), (a.id, "feed-pump", "K-2"));
         assert_eq!(b.kind, AssetKind::Other { category: "asset".into(), kind: "feed-pump".into() });
@@ -928,12 +928,12 @@ mod tests {
     }
 
     #[test]
-    fn a_broken_pasm_file_is_refused() {
+    fn a_broken_aspm_file_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("x.json");
         std::fs::write(&p, "{ not json").unwrap();
-        assert!(matches!(store().migrate_from_pasm(&p, false), Err(UasmError::Source { .. })));
-        assert!(matches!(store().migrate_from_pasm(&dir.path().join("none.json"), false), Err(UasmError::Source { .. })));
+        assert!(matches!(store().migrate_from_aspm(&p, false), Err(AsumError::Source { .. })));
+        assert!(matches!(store().migrate_from_aspm(&dir.path().join("none.json"), false), Err(AsumError::Source { .. })));
     }
 
     fn sha(p: &Path) -> Vec<u8> {
@@ -941,13 +941,13 @@ mod tests {
     }
 
     #[test]
-    fn the_icam_store_migrates_with_its_ids_records_and_relationships() {
+    fn the_asim_store_migrates_with_its_ids_records_and_relationships() {
         let dir = tempfile::tempdir().unwrap();
-        let old_path = dir.path().join("icam.redb");
+        let old_path = dir.path().join("asim.redb");
         let (hid, did, nid);
         {
-            // an icam store as icam wrote it: no classes, no facets
-            let old = UasmStore::open(&old_path).unwrap();
+            // an asim store as asim wrote it: no classes, no facets
+            let old = AsumStore::open(&old_path).unwrap();
             let h = host("host.example.com", "host");
             let d = host("db.example.com", "db");
             let n = thing("nic-1");
@@ -955,31 +955,31 @@ mod tests {
             did = d.id;
             nid = n.id;
             old.ingest(vec![h, d, n], vec![Relationship::new(did, hid, RelationshipKind::HostedOn, sighting())]).unwrap();
-            old.wait(old.register.transition(&hid, icaf_asset::Lifecycle::Ordered)).unwrap();
+            old.wait(old.register.transition(&hid, asfm_asset::Lifecycle::Ordered)).unwrap();
             let mut ci = old.wait(old.cmdb.get_ci(&hid)).unwrap().unwrap();
             ci.status = icsf_configuration::CiStatus::Degraded;
             old.wait(old.cmdb.upsert_ci(&ci)).unwrap();
         }
         let before = sha(&old_path);
-        let s = UasmStore::open(dir.path().join("u.redb")).unwrap();
+        let s = AsumStore::open(dir.path().join("u.redb")).unwrap();
 
-        let dry = s.migrate_from_icam(&old_path, false).unwrap();
+        let dry = s.migrate_from_asim(&old_path, false).unwrap();
         assert_eq!((dry.read, dry.would_write, dry.relationships_would_write), (3, 3, 1));
         assert_eq!(s.stats().unwrap().asset_count, 0);
 
-        let real = s.migrate_from_icam(&old_path, true).unwrap();
+        let real = s.migrate_from_asim(&old_path, true).unwrap();
         assert_eq!((real.read, real.written, real.relationships_would_write), (3, 3, 1));
         let h = s.get_asset(&hid).unwrap().unwrap();
         assert_eq!(h.class, "server", "the class the old kind stands for");
         assert_eq!(h.facets.present(), [FacetKind::Physical, FacetKind::Compute, FacetKind::Software]);
-        assert_eq!(h.facets.physical.as_ref().unwrap().evidence[0].family, "icam");
+        assert_eq!(h.facets.physical.as_ref().unwrap().evidence[0].family, "asim");
         assert!(s.get_asset(&nid).unwrap().unwrap().facets.is_empty(), "an Other kind implies no facet");
         assert_eq!(s.relationships_from(&did).unwrap().len(), 1);
-        assert_eq!(s.wait(s.register.get(&hid)).unwrap().unwrap().lifecycle, icaf_asset::Lifecycle::Ordered, "the register record comes along");
+        assert_eq!(s.wait(s.register.get(&hid)).unwrap().unwrap().lifecycle, asfm_asset::Lifecycle::Ordered, "the register record comes along");
         assert_eq!(s.wait(s.cmdb.get_ci(&hid)).unwrap().unwrap().status, icsf_configuration::CiStatus::Degraded, "the CI record comes along");
         assert_eq!(s.events(&hid).unwrap().last().unwrap().what, "migrated");
 
-        let again = s.migrate_from_icam(&old_path, true).unwrap();
+        let again = s.migrate_from_asim(&old_path, true).unwrap();
         assert_eq!((again.would_write, again.already_present, again.relationships_would_write, again.relationships_already_present), (0, 3, 0, 1));
         assert_eq!(sha(&old_path), before, "the source is unchanged");
     }
@@ -987,20 +987,20 @@ mod tests {
     #[test]
     fn a_class_and_facets_already_set_are_kept() {
         let dir = tempfile::tempdir().unwrap();
-        let old_path = dir.path().join("icam.redb");
+        let old_path = dir.path().join("asim.redb");
         let vid;
         {
-            let old = UasmStore::open(&old_path).unwrap();
+            let old = AsumStore::open(&old_path).unwrap();
             let mut v = host("vm.example.com", "vm").with_class("vm");
             v.facets.ensure(FacetKind::Compute);
             vid = v.id;
             old.ingest(vec![v], vec![]).unwrap();
         }
         let s = store();
-        s.migrate_from_icam(&old_path, true).unwrap();
+        s.migrate_from_asim(&old_path, true).unwrap();
         let v = s.get_asset(&vid).unwrap().unwrap();
         assert_eq!(v.class, "vm");
         assert_eq!(v.facets.present(), [FacetKind::Compute]);
-        assert!(matches!(s.migrate_from_icam(&dir.path().join("none.redb"), false), Err(UasmError::Source { .. })));
+        assert!(matches!(s.migrate_from_asim(&dir.path().join("none.redb"), false), Err(AsumError::Source { .. })));
     }
 }

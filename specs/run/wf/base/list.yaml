@@ -1,4 +1,4 @@
-# AO workflow template — uasm/list
+# AO workflow template — asum/list
 #
 # The register, or the part of it with a facet, of a class, with gaps
 # (assets that lack a facet their class expects), or not seen by
@@ -17,10 +17,10 @@ variables:
   CLASS: ''                   # only assets of this class; empty = every class
   GAPS: 'false'               # true = only assets that lack a facet their class expects
   STALE: '0'                  # only assets discovery saw once and not for this many days; 0 = no filter
-  STORE: ''                   # the store; empty = $AO_UASM_STORAGE_REGISTER, else $AO_DATA/uasm/uasm.redb
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: list
   command: >-
-    aoex uasm list --facet "${FACET}" --class "${CLASS}" --gaps "${GAPS}"
+    aoex asum list --facet "${FACET}" --class "${CLASS}" --gaps "${GAPS}"
     --stale "${STALE}" --store "${STORE}" --output "${OUTPUT}"

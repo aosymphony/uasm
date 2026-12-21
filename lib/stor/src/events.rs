@@ -14,7 +14,7 @@ use fndn_kv_stor_prs::ScanRange;
 use ifas_entity::{AssetId, AssetResult};
 use serde::{Deserialize, Serialize};
 
-use crate::{backend, UasmStore};
+use crate::{backend, AsumStore};
 
 /// One event of an asset's life.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -23,7 +23,7 @@ pub struct AssetEvent {
     pub seq: u64,
     /// When it happened.
     pub at: DateTime<Utc>,
-    /// The family that wrote it (`pasm`, `disc`, `icam`, `uasm` …).
+    /// The family that wrote it (`aspm`, `disc`, `asim`, `asum` …).
     pub family: String,
     /// What happened (`created`, `facet-set`, `merged`, `acquired` …).
     pub what: String,
@@ -38,9 +38,9 @@ fn key(id: &AssetId, seq: u64) -> Vec<u8> {
     k
 }
 
-impl UasmStore {
+impl AsumStore {
     /// Append an event to `id`'s log, now, in the name of the store's
-    /// writer family (see [`UasmStore::set_family`]).
+    /// writer family (see [`AsumStore::set_family`]).
     pub fn append_event(&self, id: &AssetId, what: &str, data: serde_json::Value) -> AssetResult<AssetEvent> {
         let family = self.writer.lock().family.clone();
         self.append_event_as(id, &family, what, Utc::now(), data)

@@ -1,11 +1,11 @@
-//! # aoex-uasm — the universal asset management CLI
+//! # aoex-asum — the universal asset management CLI
 //!
-//! uasm holds the one asset register of the estate (ISO 55000: an asset is
+//! asum holds the one asset register of the estate (ISO 55000: an asset is
 //! anything of value to the organization).
 //! There is no physical/ICT split in it: what an asset is made of is its
 //! facets (physical, compute, software, connectivity, data, autonomy), and
 //! what it is called is its class.
-//! pasm (the property activities) and icam (the ICT activities) feed it.
+//! aspm (the property activities) and asim (the ICT activities) feed it.
 //!
 //! Every verb carries a card under `specs/run/wf/base/<verb>.yaml`; the
 //! shared family router (`command_spec::router`) runs a card through the
@@ -13,7 +13,7 @@
 //! of each verb.
 //!
 //! The store, the events, the facets, the merge and the migration live in
-//! `uasm-lib-stor`; this file is the surface: clap flags in, catalogued
+//! `asum-lib-stor`; this file is the surface: clap flags in, catalogued
 //! messages and one JSON (or text) report out.
 //!
 //! A changing verb (`ingest`, `set facet`, a real `merge`, a real
@@ -26,8 +26,8 @@ use clap::{CommandFactory, Parser, Subcommand};
 use ifas_entity::store::AssetStore;
 use ifas_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
 use serde_json::{json, Value};
-use uasm_stor::manage::{is_stale, last_sighting};
-use uasm_stor::{facets::gaps_of, UasmError, UasmStore};
+use asum_stor::manage::{is_stale, last_sighting};
+use asum_stor::{facets::gaps_of, AsumError, AsumStore};
 
 mod accounts;
 
@@ -39,15 +39,15 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const UASM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
-        name: "uasm",
-        env_prefix: "UASM",
-        share_dir: "ao-uasm",
+        name: "asum",
+        env_prefix: "ASUM",
+        share_dir: "ao-asum",
         spec_path: "specs/run/cli/cli.yaml",
-        routable_verbs: UASM_VERBS,
+        routable_verbs: ASUM_VERBS,
         workflow_verbs: surface::WORKFLOW_VERBS,
         mode_defaults: surface::MODE_DEFAULTS,
         compiled_verbs: surface::COMPILED_VERBS,
@@ -61,7 +61,7 @@ fn router() -> command_spec::router::Family {
 
 // ── MESSAGES ───────────────────────────────────────────────────────────
 // Every outcome and every refusal a run shows goes through the fleet
-// message handler: `UASM1001S 12:00:03 2 file(s) ingested …` on stderr and
+// message handler: `ASUM1001S 12:00:03 2 file(s) ingested …` on stderr and
 // a JSONL record in the family's message file. The catalog rides in the
 // binary.
 const MSG_CATALOG: &str = include_str!("../../specs/msgs/messages.yaml");
@@ -76,8 +76,8 @@ fn command_words() -> String {
 fn msg(number: u16, params: &[(&str, &str)]) {
     let mut g = MSG.lock().unwrap_or_else(|e| e.into_inner());
     if g.is_none() {
-        let h = msgh_lib::Handler::from_env("uasm")
-            .unwrap_or_else(|_| msgh_lib::Handler::with_sinks("uasm", vec![Box::new(msgh_lib::StderrSink)]));
+        let h = msgh_lib::Handler::from_env("asum")
+            .unwrap_or_else(|_| msgh_lib::Handler::with_sinks("asum", vec![Box::new(msgh_lib::StderrSink)]));
         let mut h = h.with_command(&command_words());
         if let Ok(cat) = msgh_lib::Catalog::from_yaml(MSG_CATALOG) {
             h = h.with_catalog(cat);
@@ -90,7 +90,7 @@ fn msg(number: u16, params: &[(&str, &str)]) {
         }
     }
     let text = params.iter().map(|(_, v)| v.to_string()).collect::<Vec<_>>().join(" ");
-    eprintln!("[uasm] #{number} {text}");
+    eprintln!("[asum] #{number} {text}");
 }
 
 /// Say no: one message, exit 1.
@@ -117,13 +117,13 @@ fn store_failed(e: impl std::fmt::Display) -> ! {
     fail(9003, &[("reason", &e.to_string())])
 }
 
-fn uasm_failed(e: UasmError) -> ! {
+fn asum_failed(e: AsumError) -> ! {
     match e {
-        UasmError::NotFound(k) => fail(1101, &[("key", &k)]),
-        UasmError::BadFacet { facet, reason } => fail(1108, &[("facet", &facet), ("reason", &reason)]),
-        UasmError::Source { path, reason } => fail(1110, &[("path", &path), ("reason", &reason)]),
-        UasmError::Refused(reason) => fail(1116, &[("reason", &reason)]),
-        UasmError::Asset(e) => store_failed(e),
+        AsumError::NotFound(k) => fail(1101, &[("key", &k)]),
+        AsumError::BadFacet { facet, reason } => fail(1108, &[("facet", &facet), ("reason", &reason)]),
+        AsumError::Source { path, reason } => fail(1110, &[("path", &path), ("reason", &reason)]),
+        AsumError::Refused(reason) => fail(1116, &[("reason", &reason)]),
+        AsumError::Asset(e) => store_failed(e),
     }
 }
 
@@ -131,14 +131,14 @@ fn uasm_failed(e: UasmError) -> ! {
 
 #[derive(Parser)]
 #[command(
-    name = "aoex-uasm",
+    name = "aoex-asum",
     version,
-    about = "the uasm family CLI",
+    about = "the asum family CLI",
     long_about = "The family executor: the one asset register of the estate. An asset is \
                   anything of value; what it is made of is its facets (physical, compute, \
                   software, connectivity, data, autonomy), and what it is called is its class. \
                   Every change of an asset is an event, and nothing in the log is edited or \
-                  deleted. pasm and icam feed the register; discovery streams into it."
+                  deleted. aspm and asim feed the register; discovery streams into it."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -166,16 +166,16 @@ enum Cmd {
     /// Unite the assets that are one by the estate's rules.
     ///
     /// Without rules of its own the estate has one: the same serial number,
-    /// on a nameplate and in discovery. `aoex icam import rules` names other
+    /// on a nameplate and in discovery. `aoex asim import rules` names other
     /// keys. The asset the register has known longest keeps its
     /// id; every key stays as an alias. `--dry-run true` (the default)
     /// reports what would be merged and changes nothing.
     Merge(MergeArgs),
-    /// Take in the register of pasm or the store of icam.
+    /// Take in the register of aspm or the store of asim.
     ///
     /// A dry run unless `--real true`; the source is never changed. A run
-    /// over an unchanged source writes nothing; a further run from pasm
-    /// brings the assets taken in up to date with what pasm says now. An
+    /// over an unchanged source writes nothing; a further run from aspm
+    /// brings the assets taken in up to date with what aspm says now. An
     /// asset arriving with the serial of one already held is merged with
     /// it; the one known longest keeps its id.
     Migrate(MigrateArgs),
@@ -197,8 +197,8 @@ enum SetCmd {
 
 #[derive(clap::Args, Clone)]
 struct Common {
-    /// The store — one redb file. Empty = `$AO_UASM_STORAGE_REGISTER`, else the
-    /// family's store under the data root (`$AO_DATA/uasm/uasm.redb`).
+    /// The store — one redb file. Empty = `$AO_ASUM_STORAGE_REGISTER`, else the
+    /// family's store under the data root (`$AO_DATA/asum/asum.redb`).
     #[arg(long, value_name = "STORE", global = true, value_parser = path_or_empty)]
     store: Option<PathBuf>,
     /// How the verb answers on stdout: `json` (default) or `text` (one
@@ -218,32 +218,32 @@ impl Common {
     fn path(&self) -> PathBuf {
         match &self.store {
             Some(p) if !p.as_os_str().is_empty() => p.clone(),
-            _ => uasm_stor::default_path(),
+            _ => asum_stor::default_path(),
         }
     }
     /// Open the store for a write (created when absent).
-    fn open(&self) -> UasmStore {
+    fn open(&self) -> AsumStore {
         let path = self.path();
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             if let Err(e) = std::fs::create_dir_all(dir) {
                 fail(9001, &[("path", &path.display().to_string()), ("reason", &e.to_string())]);
             }
         }
-        UasmStore::open(&path)
+        AsumStore::open(&path)
             .unwrap_or_else(|e| fail(9001, &[("path", &path.display().to_string()), ("reason", &e.to_string())]))
     }
     /// Open the store for a read: a store that does not exist yet reads
     /// as an empty one, and a read never creates it.
-    fn open_read(&self) -> UasmStore {
+    fn open_read(&self) -> AsumStore {
         if self.path().exists() {
             self.open()
         } else {
-            UasmStore::in_memory().unwrap_or_else(|e| store_failed(e))
+            AsumStore::in_memory().unwrap_or_else(|e| store_failed(e))
         }
     }
     /// A CHANGING verb: WHO is asking first, then the store; the events
     /// it writes name the account.
-    fn open_for_write(&self, family: &str) -> UasmStore {
+    fn open_for_write(&self, family: &str) -> AsumStore {
         let c = accounts::caller(accounts::WRITE, None).unwrap_or_else(|e| refuse_account(&e));
         let s = self.open();
         s.set_family(family);
@@ -280,7 +280,7 @@ struct Pick {
     /// The asset's id, or the first hex digits of it
     #[arg(long, value_name = "ID")]
     id: Option<String>,
-    /// A register code: `namespace:code` (`pasm:PMP-01`)
+    /// A register code: `namespace:code` (`aspm:PMP-01`)
     #[arg(long, value_name = "CODE")]
     code: Option<String>,
     /// A serial: `manufacturer:serial` (`siemens:CT-4711`)
@@ -334,7 +334,7 @@ struct FacetSetArgs {
     #[arg(long, value_name = "JSON", default_value = "")]
     json: String,
     /// The family the write is evidence from
-    #[arg(long, value_name = "FAMILY", default_value = "uasm")]
+    #[arg(long, value_name = "FAMILY", default_value = "asum")]
     family: String,
     /// How sure the evidence is, 0.0–1.0
     #[arg(long, value_name = "CONFIDENCE", default_value_t = 1.0)]
@@ -361,10 +361,10 @@ struct MergeArgs {
 
 #[derive(clap::Args)]
 struct MigrateArgs {
-    /// Where from: `pasm` (its register file) or `icam` (its store)
+    /// Where from: `aspm` (its register file) or `asim` (its store)
     #[arg(long, value_name = "FROM", value_parser = migrate_source)]
     from: String,
-    /// The source: pasm's register file, or icam's `icam.redb`; it is
+    /// The source: aspm's register file, or asim's `asim.redb`; it is
     /// only read
     #[arg(long, value_name = "SOURCE", value_parser = path_or_empty)]
     source: PathBuf,
@@ -409,7 +409,7 @@ fn pair<'a>(value: &'a str, form: &str) -> (&'a str, &'a str) {
     }
 }
 
-fn by_id(s: &UasmStore, prefix: &str) -> Asset {
+fn by_id(s: &AsumStore, prefix: &str) -> Asset {
     if prefix.trim().is_empty() {
         fail(1103, &[]);
     }
@@ -421,7 +421,7 @@ fn by_id(s: &UasmStore, prefix: &str) -> Asset {
     }
 }
 
-fn pick(s: &UasmStore, p: &Pick) -> Asset {
+fn pick(s: &AsumStore, p: &Pick) -> Asset {
     let (id, code, serial) = (p.id.clone().unwrap_or_default(), p.code.clone().unwrap_or_default(), p.serial.clone().unwrap_or_default());
     let given = [&id, &code, &serial].iter().filter(|v| !v.trim().is_empty()).count();
     if given != 1 {
@@ -524,7 +524,7 @@ fn show(a: ShowArgs) {
     let s = a.common.open_read();
     let asset = pick(&s, &a.pick);
     let history = s.history(&asset.id).unwrap_or_else(|e| store_failed(e));
-    let class = uasm_stor::facets::class_of(&asset.class_code());
+    let class = asum_stor::facets::class_of(&asset.class_code());
     let events: Vec<Value> = history
         .iter()
         .map(|(on, e)| {
@@ -537,7 +537,7 @@ fn show(a: ShowArgs) {
         .collect();
     msg(1003, &[("id", &asset.id.to_hex()), ("name", &asset.name), ("class", &asset.class_code()), ("events", &events.len().to_string())]);
     let evidence = evidence_rows(&asset);
-    let reviews: Vec<uasm_stor::Review> = s
+    let reviews: Vec<asum_stor::Review> = s
         .reviews(true)
         .unwrap_or_else(|e| store_failed(e))
         .into_iter()
@@ -633,7 +633,7 @@ fn facet_set(a: FacetSetArgs) {
         if !j.is_object() {
             fail(1107, &[("reason", "a JSON object is { \"key\": value, … }")]);
         }
-        values = uasm_stor::merge_json(&j, &values, "", &mut Vec::new());
+        values = asum_stor::merge_json(&j, &values, "", &mut Vec::new());
     }
     if values.as_object().is_none_or(|o| o.is_empty()) {
         fail(1109, &[]);
@@ -642,7 +642,7 @@ fn facet_set(a: FacetSetArgs) {
     let asset = by_id(&s, &a.id);
     let asset = s
         .set_facet(&asset.id, kind, values, FacetEvidence::new(a.family.clone(), a.confidence))
-        .unwrap_or_else(|e| uasm_failed(e));
+        .unwrap_or_else(|e| asum_failed(e));
     msg(1010, &[("facet", kind.as_str()), ("id", &asset.id.to_hex()), ("name", &asset.name), ("family", &a.family)]);
     a.common.report(&json!({ "id": asset.id.to_hex(), "facet": kind, "asset": asset }), &text_row(&asset));
 }
@@ -659,8 +659,8 @@ fn classes(a: ClassesArgs) {
 }
 
 fn merge(a: MergeArgs) {
-    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("uasm") };
-    let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| uasm_failed(e));
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| asum_failed(e));
     let n_assets: usize = groups.iter().map(|g| g.absorbed.len() + 1).sum();
     for g in &groups {
         for c in &g.conflicts {
@@ -686,8 +686,8 @@ fn merge(a: MergeArgs) {
 /// The source of a migration under its name of today. A source may still be
 /// named as its family was called when the register was written.
 fn migrate_source(v: &str) -> Result<String, String> {
-    const SOURCES: [&str; 2] = ["pasm", "icam"];
-    let now = uasm_stor::renamed_families::current(v);
+    const SOURCES: [&str; 2] = ["aspm", "asim"];
+    let now = asum_stor::renamed_families::current(v);
     if SOURCES.contains(&now) {
         Ok(now.to_string())
     } else {
@@ -696,12 +696,12 @@ fn migrate_source(v: &str) -> Result<String, String> {
 }
 
 fn migrate(a: MigrateArgs) {
-    let s = if a.real { a.common.open_for_write("uasm") } else { a.common.open_read() };
+    let s = if a.real { a.common.open_for_write("asum") } else { a.common.open_read() };
     let r = match a.from.as_str() {
-        "pasm" => s.migrate_from_pasm(&a.source, a.real),
-        _ => s.migrate_from_icam(&a.source, a.real),
+        "aspm" => s.migrate_from_aspm(&a.source, a.real),
+        _ => s.migrate_from_asim(&a.source, a.real),
     }
-    .unwrap_or_else(|e| uasm_failed(e));
+    .unwrap_or_else(|e| asum_failed(e));
     for m in &r.merged {
         msg(1033, &[("asset", &m.asset), ("into", &m.into), ("by", &m.by)]);
     }
@@ -743,7 +743,7 @@ fn stats(a: StatsArgs) {
     let s = a.common.open_read();
     let st = s.stats().unwrap_or_else(|e| store_failed(e));
     let events = s.event_count().unwrap_or_else(|e| store_failed(e));
-    let gaps = s.gaps().unwrap_or_else(|e| uasm_failed(e)).len();
+    let gaps = s.gaps().unwrap_or_else(|e| asum_failed(e)).len();
     let assets = s.all_assets().unwrap_or_else(|e| store_failed(e));
     let mut by_class = std::collections::BTreeMap::<String, usize>::new();
     let mut by_facet = std::collections::BTreeMap::<String, usize>::new();
@@ -789,15 +789,15 @@ fn stats(a: StatsArgs) {
 
 fn gen_man(a: GenManArgs) {
     std::fs::create_dir_all(&a.out).unwrap_or_else(|e| {
-        eprintln!("aoex-uasm: create {}: {e}", a.out.display());
+        eprintln!("aoex-asum: create {}: {e}", a.out.display());
         std::process::exit(1)
     });
     let mut n = 0usize;
-    render_man(&command_spec::clap_bridge::with_policy(Cli::command(), "uasm"), &a.out, None, &mut n);
+    render_man(&command_spec::clap_bridge::with_policy(Cli::command(), "asum"), &a.out, None, &mut n);
     println!("wrote {n} man page(s) to {}", a.out.display());
 }
 
-/// One page per command, named `aoex-uasm-<verb>.1` — the fleet's shape.
+/// One page per command, named `aoex-asum-<verb>.1` — the fleet's shape.
 fn render_man(cmd: &clap::Command, out: &std::path::Path, prefix: Option<&str>, count: &mut usize) {
     let stem = match prefix {
         Some(p) => format!("{p}-{}", cmd.get_name()),
@@ -805,11 +805,11 @@ fn render_man(cmd: &clap::Command, out: &std::path::Path, prefix: Option<&str>, 
     };
     let mut buf = Vec::new();
     if clap_mangen::Man::new(cmd.clone()).render(&mut buf).is_err() {
-        eprintln!("aoex-uasm: render {stem}");
+        eprintln!("aoex-asum: render {stem}");
         std::process::exit(1)
     }
     if let Err(e) = std::fs::write(out.join(format!("{stem}.1")), buf) {
-        eprintln!("aoex-uasm: write {stem}.1: {e}");
+        eprintln!("aoex-asum: write {stem}.1: {e}");
         std::process::exit(1)
     }
     *count += 1;
@@ -822,9 +822,9 @@ fn render_man(cmd: &clap::Command, out: &std::path::Path, prefix: Option<&str>, 
 }
 
 fn gen_specs_cli(a: GenSpecsCliArgs) {
-    let spec = command_spec::clap_bridge::dump(&Cli::command(), "uasm", "aoex-uasm", true);
+    let spec = command_spec::clap_bridge::dump(&Cli::command(), "asum", "aoex-asum", true);
     let yaml = serde_yaml::to_string(&spec).unwrap_or_else(|e| {
-        eprintln!("aoex-uasm: gen-specs-cli: {e}");
+        eprintln!("aoex-asum: gen-specs-cli: {e}");
         std::process::exit(1)
     });
     // `set` has subcommands: stamped `compiled: true` (the structural
@@ -834,14 +834,14 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
         let _ = std::fs::create_dir_all(d);
     }
     std::fs::write(&a.out, yaml).unwrap_or_else(|e| {
-        eprintln!("aoex-uasm: write {}: {e}", a.out.display());
+        eprintln!("aoex-asum: write {}: {e}", a.out.display());
         std::process::exit(1)
     });
     println!("wrote {}", a.out.display());
 }
 
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
-/// records of uasm, ao-ao specs/catalogs/dry-run.yaml): under the dry
+/// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
 const READS: &[&str] = &["classes"];
 
@@ -888,9 +888,9 @@ mod tests {
         let subs: Vec<String> =
             cmd.get_subcommands().filter(|s| !s.is_hide_set()).map(|s| s.get_name().to_string()).collect();
         for s in &subs {
-            assert!(UASM_VERBS.contains(&s.as_str()), "subcommand {s} is not a routable verb");
+            assert!(ASUM_VERBS.contains(&s.as_str()), "subcommand {s} is not a routable verb");
         }
-        for v in UASM_VERBS {
+        for v in ASUM_VERBS {
             assert!(subs.iter().any(|s| s == v), "verb {v} has no subcommand");
         }
     }
@@ -899,7 +899,7 @@ mod tests {
     fn every_verb_carries_a_card() {
         let wf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf");
         // a verb's card (base/), or the generated atomic cards of its objects (atomic/set.facet.yaml)
-        for v in UASM_VERBS {
+        for v in ASUM_VERBS {
             let own = wf.join("base").join(format!("{v}.yaml")).is_file();
             let objects = std::fs::read_dir(wf.join("atomic")).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with(&format!("{v}.")));
             assert!(own || objects, "verb {v} has no card in {}", wf.display());
@@ -908,14 +908,14 @@ mod tests {
 
     /// `set facet` is ONE compiled command: its card is the generated atomic
     /// one. A card of its own in base/ made it a composed command whose one
-    /// step is the same call — the engine nested it without end (`aoex uasm
+    /// step is the same call — the engine nested it without end (`aoex asum
     /// set facet` typed at a shell never returned).
     #[test]
     fn the_set_facet_card_is_the_generated_atomic_card() {
         let wf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/run/wf");
         assert!(!wf.join("base/set.facet.yaml").exists(), "a set facet card in base/ makes the command call itself");
         let card = std::fs::read_to_string(wf.join("atomic/set.facet.yaml")).expect("the set facet card");
-        assert!(card.contains("name: set facet") && card.contains("kind: atomic") && card.contains("aoex uasm set facet "), "{card}");
+        assert!(card.contains("name: set facet") && card.contains("kind: atomic") && card.contains("aoex asum set facet "), "{card}");
         let facts = router().facts(&["set".to_string(), "facet".to_string()]);
         assert!(facts.contains("kind: compiled") && facts.contains("composable: false"), "{facts}");
     }
@@ -949,7 +949,7 @@ mod tests {
         let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(help.contains("empty = the `--set` values alone"), "{help}");
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        for rel in ["specs/run/cli/cli.yaml", "specs/run/wf/atomic/set.facet.yaml", "cli/man/aoex-uasm-set-facet.1"] {
+        for rel in ["specs/run/cli/cli.yaml", "specs/run/wf/atomic/set.facet.yaml", "cli/man/aoex-asum-set-facet.1"] {
             let text = std::fs::read_to_string(root.join(rel)).unwrap().replace('\\', "");
             let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
             assert!(text.contains("empty = the `--set`") || text.contains("empty = the --set"), "{rel} does not say what an empty --json does");
@@ -965,13 +965,13 @@ mod tests {
     }
 
     /// A store holding the three fixture assets and their relationship.
-    fn fixture_store() -> UasmStore {
+    fn fixture_store() -> AsumStore {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/test/cli/fixtures");
         let read = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap();
         let assets: Vec<Asset> =
             ["web-01.json", "db-01.json", "ct-console.json"].iter().map(|f| serde_json::from_str(&read(f)).unwrap()).collect();
         let rel: Relationship = serde_json::from_str(&read("rel-db-on-web.json")).unwrap();
-        let s = UasmStore::in_memory().unwrap();
+        let s = AsumStore::in_memory().unwrap();
         s.set_family("disc");
         s.ingest(assets, vec![rel]).unwrap();
         s
@@ -980,15 +980,15 @@ mod tests {
     // tests: list
     #[test]
     fn list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps() {
-        let Cmd::List(a) = Cli::try_parse_from(["aoex-uasm", "list"]).unwrap().cmd else { panic!("not list") };
+        let Cmd::List(a) = Cli::try_parse_from(["aoex-asum", "list"]).unwrap().cmd else { panic!("not list") };
         assert_eq!((a.facet.as_str(), a.class.as_str(), a.gaps, a.stale, a.common.output.as_str()), ("", "", false, 0, "json"));
         let Cmd::List(a) =
-            Cli::try_parse_from(["aoex-uasm", "list", "--facet", "compute", "--gaps", "--output", "text"]).unwrap().cmd
+            Cli::try_parse_from(["aoex-asum", "list", "--facet", "compute", "--gaps", "--output", "text"]).unwrap().cmd
         else {
             panic!("not list")
         };
         assert_eq!((a.facet.as_str(), a.gaps, a.common.output.as_str()), ("compute", true, "text"));
-        assert!(Cli::try_parse_from(["aoex-uasm", "list", "--output", "xml"]).is_err());
+        assert!(Cli::try_parse_from(["aoex-asum", "list", "--output", "xml"]).is_err());
         let s = fixture_store();
         let assets = s.all_assets().unwrap();
         assert_eq!(assets.len(), 3);
@@ -1008,9 +1008,9 @@ mod tests {
     // tests: show
     #[test]
     fn show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix() {
-        assert!(Cli::try_parse_from(["aoex-uasm", "show"]).is_err(), "a key is a must");
-        assert!(Cli::try_parse_from(["aoex-uasm", "show", "--id", "ab", "--code", "pasm:X"]).is_err(), "one key only");
-        let Cmd::Show(a) = Cli::try_parse_from(["aoex-uasm", "show", "--serial", "siemens:CT-4711"]).unwrap().cmd else {
+        assert!(Cli::try_parse_from(["aoex-asum", "show"]).is_err(), "a key is a must");
+        assert!(Cli::try_parse_from(["aoex-asum", "show", "--id", "ab", "--code", "aspm:X"]).is_err(), "one key only");
+        let Cmd::Show(a) = Cli::try_parse_from(["aoex-asum", "show", "--serial", "siemens:CT-4711"]).unwrap().cmd else {
             panic!("not show")
         };
         assert_eq!(pair(a.pick.serial.as_deref().unwrap(), "manufacturer:serial"), ("siemens", "CT-4711"));
@@ -1029,7 +1029,7 @@ mod tests {
             place: "rack WEB43".into(),
             evidence: vec![
                 FacetEvidence::new("disc", 0.6).with_source("https://bmc/redfish/v1/Chassis/1U"),
-                FacetEvidence::new("pasm", 1.0),
+                FacetEvidence::new("aspm", 1.0),
             ],
             ..Default::default()
         });
@@ -1043,7 +1043,7 @@ mod tests {
     // tests: classes
     #[test]
     fn classes_lists_the_builtin_catalogue_with_unique_codes() {
-        assert!(Cli::try_parse_from(["aoex-uasm", "classes", "--output", "text"]).is_ok());
+        assert!(Cli::try_parse_from(["aoex-asum", "classes", "--output", "text"]).is_ok());
         let all = builtin_classes();
         assert!(!all.is_empty());
         let mut codes: Vec<&str> = all.iter().map(|c| c.code.as_str()).collect();
@@ -1053,15 +1053,15 @@ mod tests {
         assert_eq!(codes.len(), n, "a class code is listed once");
         for c in &all {
             assert!(!c.title.trim().is_empty(), "{} has no title", c.code);
-            assert_eq!(uasm_stor::facets::class_of(&c.code).map(|k| k.code), Some(c.code.clone()));
+            assert_eq!(asum_stor::facets::class_of(&c.code).map(|k| k.code), Some(c.code.clone()));
         }
     }
 
     // tests: stats
     #[test]
     fn stats_counts_what_the_store_holds() {
-        assert!(Cli::try_parse_from(["aoex-uasm", "stats", "--store", ""]).is_ok(), "an empty store names the default");
-        let empty = UasmStore::in_memory().unwrap();
+        assert!(Cli::try_parse_from(["aoex-asum", "stats", "--store", ""]).is_ok(), "an empty store names the default");
+        let empty = AsumStore::in_memory().unwrap();
         assert_eq!((empty.stats().unwrap().asset_count, empty.event_count().unwrap()), (0, 0));
         let s = fixture_store();
         let st = s.stats().unwrap();

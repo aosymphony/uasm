@@ -1,4 +1,4 @@
-# uasm — workflow templates
+# asum — workflow templates
 
 One yaml per workflow, run by name:
 

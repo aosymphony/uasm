@@ -8,19 +8,19 @@
 use std::path::Path;
 use std::process::Command;
 
-fn uasm(data: &Path, users: &Path, session: Option<&str>, args: &[&str]) -> (bool, String) {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_aoex-uasm"));
+fn asum(data: &Path, users: &Path, session: Option<&str>, args: &[&str]) -> (bool, String) {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_aoex-asum"));
     c.args(args)
         .env("AO_DATA", data)
         .env("AO_USERS_FILE", users)
         // hermetic: the roles file beside the scratch store
         .env("AO_ROLES_FILE", users.with_file_name("roles.yaml"))
-        .env("UASM_COMPILED", "1")
+        .env("ASUM_COMPILED", "1")
         .env_remove("AO_SESSION");
     if let Some(s) = session {
         c.env("AO_SESSION", s);
     }
-    let out = c.output().expect("run aoex-uasm");
+    let out = c.output().expect("run aoex-asum");
     (out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned())
 }
 
@@ -36,7 +36,7 @@ fn a_change_needs_a_session_and_the_change_permission() {
     let dir = tempfile::tempdir().unwrap();
     let users = dir.path().join("ao").join("users.toml");
     let data = dir.path().join("data");
-    let store = dir.path().join("uasm.redb");
+    let store = dir.path().join("asum.redb");
     let store_s = store.display().to_string();
     std::env::set_var("AO_USERS_FILE", &users);
     std::env::set_var("AO_ROLES_FILE", users.with_file_name("roles.yaml"));
@@ -51,32 +51,32 @@ fn a_change_needs_a_session_and_the_change_permission() {
     let (vic, ann) = (session(&auth, "vic"), session(&auth, "ann"));
 
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../specs/test/cli/fixtures");
-    let pasm_src = fixtures.join("pasm-assets.json").display().to_string();
+    let aspm_src = fixtures.join("aspm-assets.json").display().to_string();
     let web = fixtures.join("web-01.json").display().to_string();
     let ingest = ["ingest", "--store", &store_s, "--files", &web];
-    let (ok, err) = uasm(&data, &users, None, &ingest);
-    assert!(!ok && err.contains("UASM9010E"), "{err}");
-    let (ok, err) = uasm(&data, &users, Some("forged.token"), &ingest);
-    assert!(!ok && err.contains("UASM9011E"), "{err}");
-    let (ok, err) = uasm(&data, &users, Some(&vic), &ingest);
-    assert!(!ok && err.contains("UASM9012E"), "{err}");
+    let (ok, err) = asum(&data, &users, None, &ingest);
+    assert!(!ok && err.contains("ASUM9010E"), "{err}");
+    let (ok, err) = asum(&data, &users, Some("forged.token"), &ingest);
+    assert!(!ok && err.contains("ASUM9011E"), "{err}");
+    let (ok, err) = asum(&data, &users, Some(&vic), &ingest);
+    assert!(!ok && err.contains("ASUM9012E"), "{err}");
     assert!(!store.exists(), "nothing written by a refused caller");
-    let (ok, err) = uasm(&data, &users, Some(&ann), &ingest);
+    let (ok, err) = asum(&data, &users, Some(&ann), &ingest);
     assert!(ok, "{err}");
     // a real migration needs the role; its dry run changes nothing and does not
-    let real = ["migrate", "--from", "pasm", "--source", &pasm_src, "--real", "true", "--store", &store_s];
-    let (ok, err) = uasm(&data, &users, Some(&vic), &real);
-    assert!(!ok && err.contains("UASM9012E"), "{err}");
-    let (ok, err) = uasm(&data, &users, None, &["migrate", "--from", "pasm", "--source", &pasm_src, "--store", &store_s]);
-    assert!(ok && err.contains("UASM1030I"), "{err}");
-    let (ok, err) = uasm(&data, &users, Some(&boss), &real);
-    assert!(ok && err.contains("UASM1031S"), "{err}");
+    let real = ["migrate", "--from", "aspm", "--source", &aspm_src, "--real", "true", "--store", &store_s];
+    let (ok, err) = asum(&data, &users, Some(&vic), &real);
+    assert!(!ok && err.contains("ASUM9012E"), "{err}");
+    let (ok, err) = asum(&data, &users, None, &["migrate", "--from", "aspm", "--source", &aspm_src, "--store", &store_s]);
+    assert!(ok && err.contains("ASUM1030I"), "{err}");
+    let (ok, err) = asum(&data, &users, Some(&boss), &real);
+    assert!(ok && err.contains("ASUM1031S"), "{err}");
     // the events a changing verb writes name the account
-    let out = std::process::Command::new(env!("CARGO_BIN_EXE_aoex-uasm"))
-        .args(["show", "--code", "pasm:PMP-01", "--store", &store_s])
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_aoex-asum"))
+        .args(["show", "--code", "aspm:PMP-01", "--store", &store_s])
         .env("AO_DATA", &data)
         .env("AO_USERS_FILE", &users)
-        .env("UASM_COMPILED", "1")
+        .env("ASUM_COMPILED", "1")
         .output()
         .unwrap();
     let shown: serde_json::Value = serde_json::from_slice(&out.stdout).expect("show answers JSON");
@@ -84,9 +84,9 @@ fn a_change_needs_a_session_and_the_change_permission() {
     assert_eq!(last["what"], "migrated");
     assert_eq!(last["data"]["by"], "boss");
     // a merge dry run is not gated; a real one is
-    assert!(uasm(&data, &users, None, &["merge", "--store", &store_s]).0);
-    let (ok, err) = uasm(&data, &users, None, &["merge", "--dry-run", "false", "--store", &store_s]);
-    assert!(!ok && err.contains("UASM9010E"), "{err}");
+    assert!(asum(&data, &users, None, &["merge", "--store", &store_s]).0);
+    let (ok, err) = asum(&data, &users, None, &["merge", "--dry-run", "false", "--store", &store_s]);
+    assert!(!ok && err.contains("ASUM9010E"), "{err}");
     // reading is not gated
-    assert!(uasm(&data, &users, None, &["list", "--store", &store_s]).0);
+    assert!(asum(&data, &users, None, &["list", "--store", &store_s]).0);
 }

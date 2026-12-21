@@ -2,7 +2,7 @@
 //! (IDENTIFY), and whose word counts for a field (PRECEDENCE).
 //!
 //! An IDENTIFY rule names keys; two assets that share a value for EVERY key
-//! of one rule are one asset ([`crate::UasmStore::merge_by_rules`]).
+//! of one rule are one asset ([`crate::AsumStore::merge_by_rules`]).
 //! Without rules of its own the estate has the one rule `serial`.
 //! `ignore` lists values that say nothing (the serial a board maker never
 //! filled in): a key with such a value does not count.
@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ifas_entity::{Asset, IdentityKey};
 use serde::{Deserialize, Serialize};
 
-use crate::{UasmError, UasmResult, UasmStore};
+use crate::{AsumError, AsumResult, AsumStore};
 
 const KIND: &str = "rules";
 const ID: &str = "estate";
@@ -172,15 +172,15 @@ impl Rules {
     }
 }
 
-impl UasmStore {
+impl AsumStore {
     /// The estate's rules; without any, the one rule `serial`.
-    pub fn rules(&self) -> UasmResult<Rules> {
+    pub fn rules(&self) -> AsumResult<Rules> {
         Ok(self.document(KIND, ID)?.unwrap_or_default())
     }
 
     /// Set (replace) the estate's rules.
-    pub fn set_rules(&self, r: &Rules) -> UasmResult<()> {
-        r.check().map_err(UasmError::Refused)?;
+    pub fn set_rules(&self, r: &Rules) -> AsumResult<()> {
+        r.check().map_err(AsumError::Refused)?;
         Ok(self.put_document(KIND, ID, r)?)
     }
 }
@@ -263,7 +263,7 @@ mod tests {
             Rules { precedence: vec![Precedence { field: "physical.colour".into(), order: vec!["a".into(), "b".into()] }], ..Default::default() },
             Rules { precedence: vec![Precedence { field: "*".into(), order: vec!["a".into()] }], ..Default::default() },
         ] {
-            assert!(matches!(s.set_rules(&r), Err(UasmError::Refused(_))), "{r:?}");
+            assert!(matches!(s.set_rules(&r), Err(AsumError::Refused(_))), "{r:?}");
         }
         assert_eq!(s.rules().unwrap(), Rules::default());
     }
@@ -277,13 +277,13 @@ mod tests {
     #[test]
     fn the_stronger_source_replaces_and_the_weaker_one_is_dropped_without_asking() {
         let s = store();
-        s.set_rules(&Rules { precedence: vec![Precedence { field: "physical.place".into(), order: vec!["disc".into(), "pasm".into()] }], ..Default::default() }).unwrap();
-        let id = placed("pasm", "hall 1").id;
+        s.set_rules(&Rules { precedence: vec![Precedence { field: "physical.place".into(), order: vec!["disc".into(), "aspm".into()] }], ..Default::default() }).unwrap();
+        let id = placed("aspm", "hall 1").id;
         let place = || s.get_asset(&id).unwrap().unwrap().facets.physical.unwrap().place;
-        s.put_asset(placed("pasm", "hall 1")).unwrap();
+        s.put_asset(placed("aspm", "hall 1")).unwrap();
         s.put_asset(placed("disc", "rack 7")).unwrap();
         assert_eq!(place(), "rack 7", "discovery is the stronger one for the place");
-        s.put_asset(placed("pasm", "hall 2")).unwrap();
+        s.put_asset(placed("aspm", "hall 2")).unwrap();
         assert_eq!(place(), "rack 7");
         assert!(s.reviews(true).unwrap().is_empty(), "nobody is asked");
         s.put_asset(placed("plnt", "hall 3")).unwrap();

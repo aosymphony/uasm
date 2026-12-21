@@ -3,11 +3,11 @@
 //!
 //! Discovery puts an asset into the register with a register record in the
 //! state `Planned` and no owner: FOUND, and not yet anybody's. A person
-//! TAKES IT OVER ([`UasmStore::adopt`]: an owner, and the lifecycle walked
+//! TAKES IT OVER ([`AsumStore::adopt`]: an owner, and the lifecycle walked
 //! along its legal steps to the state it is in), and moves it on
-//! ([`UasmStore::transition`]).
+//! ([`AsumStore::transition`]).
 //!
-//! [`UasmStore::audit`] holds the two sides against each other for every
+//! [`AsumStore::audit`] holds the two sides against each other for every
 //! asset of the register, whatever its class:
 //!
 //! - `unregistered` — discovery sees it and nobody has taken it over;
@@ -23,14 +23,14 @@
 //! hand or by a register import (`Manual`) is none.
 
 use chrono::{DateTime, Duration, Utc};
-use icaf_asset::{Lifecycle, ManagedAsset};
+use asfm_asset::{Lifecycle, ManagedAsset};
 use ifas_entity::store::AssetStore;
 use ifas_entity::{Asset, AssetId, DiscoverySource, FacetKind, IdentityKey};
-use icaf_stor_prs::disposal::{Request, Who};
-use icaf_stor_prs::{Change, Disposal, RegisterError};
+use asfm_stor_prs::disposal::{Request, Who};
+use asfm_stor_prs::{Change, Disposal, RegisterError};
 use serde::Serialize;
 
-use crate::{backend, UasmError, UasmResult, UasmStore};
+use crate::{backend, AsumError, AsumResult, AsumStore};
 
 /// The lifecycle states, in their order.
 pub const STATES: &[Lifecycle] = &[
@@ -108,10 +108,10 @@ pub fn is_stale(a: &Asset, now: DateTime<Utc>, days: u32) -> bool {
 }
 
 /// A register's no: its rule as a refusal, anything else a store fault.
-fn rule(e: RegisterError) -> UasmError {
+fn rule(e: RegisterError) -> AsumError {
     match e {
-        RegisterError::Disposal(_) | RegisterError::Transition(_) => UasmError::Refused(e.to_string()),
-        RegisterError::Unknown(id) => UasmError::NotFound(id.to_hex()),
+        RegisterError::Disposal(_) | RegisterError::Transition(_) => AsumError::Refused(e.to_string()),
+        RegisterError::Unknown(id) => AsumError::NotFound(id.to_hex()),
         e => backend(e).into(),
     }
 }
@@ -159,14 +159,14 @@ fn steps(from: Lifecycle, to: Lifecycle) -> Option<Vec<Lifecycle>> {
     None
 }
 
-impl UasmStore {
-    /// The asset `key` names: a register code (`pasm:PMP-01`), a serial
+impl AsumStore {
+    /// The asset `key` names: a register code (`aspm:PMP-01`), a serial
     /// (`siemens:CT-4711`), a full domain name, its id or the first eight
     /// or more hex digits of it, or its name when only one asset has it.
-    pub fn find(&self, key: &str) -> UasmResult<Asset> {
+    pub fn find(&self, key: &str) -> AsumResult<Asset> {
         let k = key.trim();
         if k.is_empty() {
-            return Err(UasmError::NotFound(key.to_string()));
+            return Err(AsumError::NotFound(key.to_string()));
         }
         if let Some((a, b)) = k.split_once(':') {
             if let Some(x) = self.by_code(a, b)? {
@@ -187,18 +187,18 @@ impl UasmStore {
             .filter(|a| a.name == k || (hex && a.id.to_hex().starts_with(&want)))
             .collect();
         match hits.len() {
-            0 => Err(UasmError::NotFound(k.to_string())),
+            0 => Err(AsumError::NotFound(k.to_string())),
             1 => Ok(hits.remove(0)),
-            n => Err(UasmError::Refused(format!("{k} names {n} assets — give the id"))),
+            n => Err(AsumError::Refused(format!("{k} names {n} assets — give the id"))),
         }
     }
 
     /// The register record of an asset: its state and its owner.
-    pub fn managed(&self, id: &AssetId) -> UasmResult<Option<ManagedAsset>> {
+    pub fn managed(&self, id: &AssetId) -> AsumResult<Option<ManagedAsset>> {
         Ok(self.wait(self.register.get(id)).map_err(backend)?)
     }
 
-    fn trail(&self, id: &AssetId, act: Act, from: Option<Lifecycle>, to: Option<Lifecycle>) -> UasmResult<()> {
+    fn trail(&self, id: &AssetId, act: Act, from: Option<Lifecycle>, to: Option<Lifecycle>) -> AsumResult<()> {
         let c = Change {
             at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
             by: act.by.into(),
@@ -213,21 +213,21 @@ impl UasmStore {
     /// Take an asset over: `owner` answers for it, and its lifecycle is
     /// walked along the legal steps to `to` (an asset discovery found
     /// running is `Deployed`). All or nothing; an `adopted` event.
-    pub fn adopt(&self, id: &AssetId, owner: &str, to: Lifecycle, act: Act) -> UasmResult<ManagedAsset> {
+    pub fn adopt(&self, id: &AssetId, owner: &str, to: Lifecycle, act: Act) -> AsumResult<ManagedAsset> {
         let owner = owner.trim();
         if owner.is_empty() {
-            return Err(UasmError::Refused("an asset is taken over by an owner — name one".into()));
+            return Err(AsumError::Refused("an asset is taken over by an owner — name one".into()));
         }
         if matches!(to, Lifecycle::Retired | Lifecycle::Disposed) {
-            return Err(UasmError::Refused(format!("an asset is not taken over into the state {to}")));
+            return Err(AsumError::Refused(format!("an asset is not taken over into the state {to}")));
         }
         self.atomically(|s| {
-            let a = s.read_asset(id)?.ok_or_else(|| UasmError::NotFound(id.to_hex()))?;
+            let a = s.read_asset(id)?.ok_or_else(|| AsumError::NotFound(id.to_hex()))?;
             let mut m = s.managed(id)?.unwrap_or_else(|| ManagedAsset::for_asset(&a));
             let from = m.lifecycle;
-            let way = steps(from, to).ok_or_else(|| UasmError::Refused(format!("{}: no way from {from} to {to}", a.name)))?;
+            let way = steps(from, to).ok_or_else(|| AsumError::Refused(format!("{}: no way from {from} to {to}", a.name)))?;
             for l in way {
-                m.transition_to(l).map_err(|e| UasmError::Refused(e.to_string()))?;
+                m.transition_to(l).map_err(|e| AsumError::Refused(e.to_string()))?;
             }
             m.owner = Some(owner.to_string());
             s.wait(s.register.put(&m)).map_err(backend)?;
@@ -238,21 +238,21 @@ impl UasmStore {
     }
 
     /// Move an asset one legal step on in its life; a `transitioned` event.
-    pub fn transition(&self, id: &AssetId, to: Lifecycle, act: Act) -> UasmResult<ManagedAsset> {
+    pub fn transition(&self, id: &AssetId, to: Lifecycle, act: Act) -> AsumResult<ManagedAsset> {
         self.atomically(|s| {
-            let was = s.managed(id)?.ok_or_else(|| UasmError::NotFound(id.to_hex()))?;
+            let was = s.managed(id)?.ok_or_else(|| AsumError::NotFound(id.to_hex()))?;
             let from = was.lifecycle;
-            let m = s.wait(s.register.transition(id, to)).map_err(|e| UasmError::Refused(format!("{}: {e}", was.name)))?;
+            let m = s.wait(s.register.transition(id, to)).map_err(|e| AsumError::Refused(format!("{}: {e}", was.name)))?;
             s.trail(id, act, Some(from), Some(to))?;
             s.append_event(id, "transitioned", serde_json::json!({ "from": from.to_string(), "to": to.to_string() }))?;
             Ok(m)
         })
     }
 
-    /// Ask for an asset's disposal (`icaf_stor_prs::disposal`): the proof
+    /// Ask for an asset's disposal (`asfm_stor_prs::disposal`): the proof
     /// that its data is gone, or the reason why it held none. The evidence
     /// is kept in `evidence_dir`. A `disposal-requested` event.
-    pub fn request_disposal(&self, id: &AssetId, r: &Request, evidence_dir: &std::path::Path, act: Act) -> UasmResult<Disposal> {
+    pub fn request_disposal(&self, id: &AssetId, r: &Request, evidence_dir: &std::path::Path, act: Act) -> AsumResult<Disposal> {
         let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         self.atomically(|s| {
             let d = s.wait(s.register.request_disposal(id, r, evidence_dir, Who { by: act.by, via: act.via, at: &at })).map_err(rule)?;
@@ -264,7 +264,7 @@ impl UasmStore {
 
     /// Approve (the asset is `Disposed`) or reject a disposal, as a second
     /// person. All or nothing.
-    pub fn decide_disposal(&self, id: &AssetId, approve: bool, note: &str, act: Act) -> UasmResult<Disposal> {
+    pub fn decide_disposal(&self, id: &AssetId, approve: bool, note: &str, act: Act) -> AsumResult<Disposal> {
         let at = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
         self.atomically(|s| {
             let from = s.managed(id)?.map(|m| m.lifecycle);
@@ -277,15 +277,15 @@ impl UasmStore {
     }
 
     /// Every disposal, by the time it was asked for.
-    pub fn disposals(&self) -> UasmResult<Vec<Disposal>> {
+    pub fn disposals(&self) -> AsumResult<Vec<Disposal>> {
         Ok(self.wait(self.register.disposals()).map_err(backend)?)
     }
 
     /// The register against discovery, every asset, by finding and name.
-    pub fn audit(&self, now: DateTime<Utc>, days: u32) -> UasmResult<Audit> {
-        // an asset another register brought (pasm's, plnt's record) is registered there
+    pub fn audit(&self, now: DateTime<Utc>, days: u32) -> AsumResult<Audit> {
+        // an asset another register brought (aspm's, plnt's record) is registered there
         let mut elsewhere = std::collections::BTreeSet::new();
-        for d in ["pasm", "plnt"] {
+        for d in ["aspm", "plnt"] {
             elsewhere.extend(self.records_of(d)?.into_iter().map(|(id, _, _)| id));
         }
         let mut rows = Vec::new();
@@ -316,7 +316,7 @@ pub(crate) mod tests {
 
     fn by_hand(code: &str) -> Asset {
         let mut a = thing(code);
-        a.provenance = vec![ProvenanceRecord::new(DiscoverySource::Manual, Fabric::Unknown, 1.0, "pasm")];
+        a.provenance = vec![ProvenanceRecord::new(DiscoverySource::Manual, Fabric::Unknown, 1.0, "aspm")];
         a
     }
 
@@ -340,10 +340,10 @@ pub(crate) mod tests {
             assert_eq!(s.find(k).unwrap().id, id, "{k}");
         }
         assert_eq!(s.find("test:P-1").unwrap().name, "P-1");
-        assert!(matches!(s.find("nothing"), Err(UasmError::NotFound(_))));
-        assert!(matches!(s.find(" "), Err(UasmError::NotFound(_))));
+        assert!(matches!(s.find("nothing"), Err(AsumError::NotFound(_))));
+        assert!(matches!(s.find(" "), Err(AsumError::NotFound(_))));
         s.put_asset(host("web2.example.com", "web")).unwrap();
-        assert!(matches!(s.find("web"), Err(UasmError::Refused(_))));
+        assert!(matches!(s.find("web"), Err(AsumError::Refused(_))));
     }
 
     #[test]
@@ -359,7 +359,7 @@ pub(crate) mod tests {
         // another owner, the state kept
         assert_eq!(s.adopt(&id, "web team", Lifecycle::Deployed, ACT).unwrap().owner.as_deref(), Some("web team"));
         // a step back is none
-        assert!(matches!(s.adopt(&id, "ops", Lifecycle::Ordered, ACT), Err(UasmError::Refused(_))));
+        assert!(matches!(s.adopt(&id, "ops", Lifecycle::Ordered, ACT), Err(AsumError::Refused(_))));
         assert!(s.transition(&id, Lifecycle::Planned, ACT).is_err());
         assert_eq!(s.transition(&id, Lifecycle::Retired, ACT).unwrap().lifecycle, Lifecycle::Retired);
         let ev: Vec<String> = s.events(&id).unwrap().into_iter().map(|e| e.what).collect();
@@ -378,11 +378,11 @@ pub(crate) mod tests {
         s.put_asset(a).unwrap();
         s.adopt(&id, "ops", Lifecycle::Deployed, ACT).unwrap();
         let r = Request { way: "recycled".into(), no_data_reason: "diskless".into(), ..Default::default() };
-        assert!(matches!(s.request_disposal(&id, &r, t.path(), ACT), Err(UasmError::Refused(_))), "in use");
+        assert!(matches!(s.request_disposal(&id, &r, t.path(), ACT), Err(AsumError::Refused(_))), "in use");
         s.transition(&id, Lifecycle::Retired, ACT).unwrap();
-        assert!(matches!(s.transition(&id, Lifecycle::Disposed, ACT), Err(UasmError::Refused(_))), "no side door");
+        assert!(matches!(s.transition(&id, Lifecycle::Disposed, ACT), Err(AsumError::Refused(_))), "no side door");
         s.request_disposal(&id, &r, t.path(), ACT).unwrap();
-        assert!(matches!(s.decide_disposal(&id, true, "", ACT), Err(UasmError::Refused(_))), "the one who asked");
+        assert!(matches!(s.decide_disposal(&id, true, "", ACT), Err(AsumError::Refused(_))), "the one who asked");
         // found twice: the disposal goes with the asset
         let b = host("old2.example.org", "old2");
         let ib = b.id;
@@ -424,7 +424,7 @@ pub(crate) mod tests {
         // a longer window finds the lost one again
         assert_eq!(s.audit(Utc::now(), 60).unwrap().findings().len(), 2);
         // an asset another register holds is registered there
-        s.put_record(&wish, "pasm", "W", &serde_json::json!({})).unwrap();
+        s.put_record(&wish, "aspm", "W", &serde_json::json!({})).unwrap();
         assert_eq!(s.audit(Utc::now(), 30).unwrap().count("unregistered"), 1);
     }
 

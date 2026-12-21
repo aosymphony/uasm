@@ -9,7 +9,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{UasmError, UasmResult, UasmStore};
+use crate::{AsumError, AsumResult, AsumStore};
 
 const KIND: &str = "eol";
 /// What an entry is about.
@@ -185,25 +185,25 @@ pub fn judge(feeds: &[Feed], things: Vec<Thing>, day: NaiveDate, days: u32) -> V
     rows
 }
 
-impl UasmStore {
+impl AsumStore {
     /// Keep a feed, in place of what it brought before.
-    pub fn put_eol_feed(&self, f: &Feed) -> UasmResult<()> {
+    pub fn put_eol_feed(&self, f: &Feed) -> AsumResult<()> {
         if f.name.trim().is_empty() {
-            return Err(UasmError::Refused("a feed needs a name: where the data is from".into()));
+            return Err(AsumError::Refused("a feed needs a name: where the data is from".into()));
         }
         Ok(self.put_document(KIND, f.name.trim(), f)?)
     }
 
-    pub fn eol_feeds(&self) -> UasmResult<Vec<Feed>> {
+    pub fn eol_feeds(&self) -> AsumResult<Vec<Feed>> {
         Ok(self.documents_of(KIND)?)
     }
 
     /// What the register's assets are and run: the model of their body, the
     /// software their facet names. An asset disposed of is left out.
-    pub fn eol_things(&self) -> UasmResult<Vec<Thing>> {
+    pub fn eol_things(&self) -> AsumResult<Vec<Thing>> {
         let mut out = vec![];
         for a in self.all_assets()? {
-            if self.managed(&a.id)?.is_some_and(|m| m.lifecycle == icaf_asset::Lifecycle::Disposed) {
+            if self.managed(&a.id)?.is_some_and(|m| m.lifecycle == asfm_asset::Lifecycle::Disposed) {
                 continue;
             }
             if let Some(p) = a.facets.physical.as_ref().filter(|p| !p.model.trim().is_empty()) {

@@ -1,8 +1,8 @@
 [package]
-name = "aoex-uasm"
+name = "aoex-asum"
 version      = "1.0.0"
 edition      = { workspace = true }
-description = "AO Platform — the uasm family CLI: the one asset register — ingest, show, list, facets, classes, merge by serial, migration of the pasm and icam registers"
+description = "AO Platform — the asum family CLI: the one asset register — ingest, show, list, facets, classes, merge by serial, migration of the aspm and asim registers"
 authors      = { workspace = true }
 license      = { workspace = true }
 rust-version = { workspace = true }
@@ -10,11 +10,11 @@ readme.workspace = true
 build = "build.rs"
 
 [[bin]]
-name = "aoex-uasm"
+name = "aoex-asum"
 path = "src/main.rs"
 
 [dependencies]
-uasm-lib-stor = { path = "../lib/stor" }
+asum-lib-stor = { path = "../lib/stor" }
 fndn-asset-entity.workspace = true
 anyhow.workspace = true
 chrono.workspace = true

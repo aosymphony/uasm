@@ -1,4 +1,4 @@
-# AO workflow template — uasm/stats
+# AO workflow template — asum/stats
 #
 # What the store holds: assets, relationships, identity aliases, events,
 # the assets with gaps, and the counts by class and by facet.
@@ -12,8 +12,8 @@ runner: shell
 variables:
   WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
-  STORE: ''                   # the store; empty = $AO_UASM_STORAGE_REGISTER, else $AO_DATA/uasm/uasm.redb
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: stats
-  command: aoex uasm stats --store "${STORE}" --output "${OUTPUT}"
+  command: aoex asum stats --store "${STORE}" --output "${OUTPUT}"

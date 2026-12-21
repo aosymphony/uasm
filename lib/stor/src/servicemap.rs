@@ -13,7 +13,7 @@ use ifas_entity::store::AssetStore;
 use ifas_entity::{Asset, AssetId, AssetMeta, Relationship, RelationshipKind};
 use serde::{Deserialize, Serialize};
 
-use crate::{UasmError, UasmResult, UasmStore};
+use crate::{AsumError, AsumResult, AsumStore};
 
 const KIND: &str = "service-map";
 
@@ -123,12 +123,12 @@ fn walk(entry: &Asset, assets: &BTreeMap<AssetId, Asset>, rels: &[Relationship],
     (members, links.into_iter().collect(), unattributed)
 }
 
-impl UasmStore {
-    /// The entry of a service: an asset as [`UasmStore::find`] names it, or
+impl AsumStore {
+    /// The entry of a service: an asset as [`AsumStore::find`] names it, or
     /// the listener `host:port`.
-    pub fn service_entry(&self, key: &str) -> UasmResult<Asset> {
+    pub fn service_entry(&self, key: &str) -> AsumResult<Asset> {
         match self.find(key) {
-            Err(UasmError::NotFound(_)) => {}
+            Err(AsumError::NotFound(_)) => {}
             r => return r,
         }
         let (host, port) = key.trim().rsplit_once(':').unwrap_or((key.trim(), ""));
@@ -146,13 +146,13 @@ impl UasmStore {
             .collect();
         match hits.len() {
             1 => Ok(hits.remove(0)),
-            0 => Err(UasmError::Refused(format!("no listener {key} in the register — aoex disc discover --kind connections records them"))),
-            n => Err(UasmError::Refused(format!("{key} names {n} listeners — give the id"))),
+            0 => Err(AsumError::Refused(format!("no listener {key} in the register — aoex disc discover --kind connections records them"))),
+            n => Err(AsumError::Refused(format!("{key} names {n} listeners — give the id"))),
         }
     }
 
     /// Read what `m` consists of now into it.
-    fn look(&self, m: &mut ServiceMap, entry: &Asset, now: DateTime<Utc>) -> UasmResult<()> {
+    fn look(&self, m: &mut ServiceMap, entry: &Asset, now: DateTime<Utc>) -> AsumResult<()> {
         let since = now - Duration::days(i64::from(m.days));
         let assets = self.all_assets()?.into_iter().map(|a| (a.id, a)).collect();
         // where a listener runs does not age: only a connection may end
@@ -164,13 +164,13 @@ impl UasmStore {
 
     /// Map a service from its entry and keep the map.
     #[allow(clippy::too_many_arguments)]
-    pub fn create_service_map(&self, service: &str, entry: &Asset, owner: &str, hops: u32, days: u32, host_connections: bool, by: &str, now: DateTime<Utc>) -> UasmResult<ServiceMap> {
+    pub fn create_service_map(&self, service: &str, entry: &Asset, owner: &str, hops: u32, days: u32, host_connections: bool, by: &str, now: DateTime<Utc>) -> AsumResult<ServiceMap> {
         let service = service.trim();
         if service.is_empty() || owner.trim().is_empty() {
-            return Err(UasmError::Refused("a service map needs the service's name and who answers for it".into()));
+            return Err(AsumError::Refused("a service map needs the service's name and who answers for it".into()));
         }
         if self.document::<ServiceMap>(KIND, service)?.is_some() {
-            return Err(UasmError::Refused(format!("there is a service map {service} — refresh it, or delete it first")));
+            return Err(AsumError::Refused(format!("there is a service map {service} — refresh it, or delete it first")));
         }
         let mut m = ServiceMap {
             service: service.into(),
@@ -192,20 +192,20 @@ impl UasmStore {
         Ok(m)
     }
 
-    pub fn service_map(&self, service: &str) -> UasmResult<ServiceMap> {
-        self.document(KIND, service.trim())?.ok_or_else(|| UasmError::Refused(format!("no service map {service}")))
+    pub fn service_map(&self, service: &str) -> AsumResult<ServiceMap> {
+        self.document(KIND, service.trim())?.ok_or_else(|| AsumError::Refused(format!("no service map {service}")))
     }
 
-    pub fn service_maps(&self) -> UasmResult<Vec<ServiceMap>> {
+    pub fn service_maps(&self) -> AsumResult<Vec<ServiceMap>> {
         Ok(self.documents_of(KIND)?)
     }
 
     /// Read the connections again. The change says what joined and what
     /// left; without one nothing but the time is written.
-    pub fn refresh_service_map(&self, service: &str, by: &str, now: DateTime<Utc>) -> UasmResult<(ServiceMap, MapChange)> {
+    pub fn refresh_service_map(&self, service: &str, by: &str, now: DateTime<Utc>) -> AsumResult<(ServiceMap, MapChange)> {
         let mut m = self.service_map(service)?;
-        let id = crate::events::parse_hex_id(&m.entry).ok_or_else(|| UasmError::NotFound(m.entry.clone()))?;
-        let entry = self.get_asset(&id)?.ok_or_else(|| UasmError::Refused(format!("service map {service}: its entry {} is no longer in the register", m.entry_name)))?;
+        let id = crate::events::parse_hex_id(&m.entry).ok_or_else(|| AsumError::NotFound(m.entry.clone()))?;
+        let entry = self.get_asset(&id)?.ok_or_else(|| AsumError::Refused(format!("service map {service}: its entry {} is no longer in the register", m.entry_name)))?;
         let before = m.members.clone();
         self.look(&mut m, &entry, now)?;
         let ids = |v: &[Member]| v.iter().map(|x| x.asset.clone()).collect::<BTreeSet<_>>();
@@ -219,14 +219,14 @@ impl UasmStore {
         Ok((m, c))
     }
 
-    pub fn delete_service_map(&self, service: &str) -> UasmResult<()> {
+    pub fn delete_service_map(&self, service: &str) -> AsumResult<()> {
         self.service_map(service)?;
         Ok(self.delete_document(KIND, service.trim())?)
     }
 
     /// The listeners that depend on something, that nothing in the register
     /// depends on, and that no map has: where a service may begin.
-    pub fn service_candidates(&self) -> UasmResult<Vec<Candidate>> {
+    pub fn service_candidates(&self) -> AsumResult<Vec<Candidate>> {
         let mapped: BTreeSet<String> = self.service_maps()?.iter().flat_map(|m| m.members.iter().map(|x| x.asset.clone())).collect();
         let rels = self.all_rels()?;
         let services: BTreeSet<AssetId> = self.all_assets()?.iter().filter(|a| is_service(a)).map(|a| a.id).collect();
@@ -270,7 +270,7 @@ mod tests {
 
     /// web:443 → app:8080 (by process), app's host → db:5432 (no process);
     /// other:99 runs on the web host and belongs to nobody's service.
-    fn estate() -> (UasmStore, Vec<Asset>) {
+    fn estate() -> (AsumStore, Vec<Asset>) {
         use RelationshipKind::{DependsOn, HostedOn};
         let s = store();
         let h = [host("h1.example.org", "h1"), host("h2.example.org", "h2"), host("h3.example.org", "h3")];

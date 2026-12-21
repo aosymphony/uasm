@@ -1,17 +1,17 @@
-# ao-uasm — universal asset management
+# ao-asum — universal asset management
 
 The one asset register of the estate.
 
-> **product · asset management** · surfaces: **CLI** (`aoex uasm`) · **GUI** (the Assets window) · **REST** (`aoex uasm serve`, `/api/v1/uasm`)
+> **product · asset management** · surfaces: **CLI** (`aoex asum`) · **GUI** (the Assets window) · **REST** (`aoex asum serve`, `/api/v1/asum`)
 
 ```bash
-aoex uasm migrate --from pasm --source "$AO_DATA/pasm/live/register.json"          # dry run
-aoex uasm migrate --from pasm --source "$AO_DATA/pasm/live/register.json" --real true
-aoex uasm ingest --files host-01.json rels.json                                    # discovery output
-aoex uasm set facet --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology
-aoex uasm merge                                                                   # dry run: who shares a serial
-aoex uasm show --code pasm:PMP-01
-aoex uasm list --gaps true
+aoex asum migrate --from aspm --source "$AO_DATA/aspm/live/register.json"          # dry run
+aoex asum migrate --from aspm --source "$AO_DATA/aspm/live/register.json" --real true
+aoex asum ingest --files host-01.json rels.json                                    # discovery output
+aoex asum set facet --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology
+aoex asum merge                                                                   # dry run: who shares a serial
+aoex asum show --code aspm:PMP-01
+aoex asum list --gaps true
 ```
 
 ## What an asset is
@@ -28,22 +28,22 @@ aoex uasm list --gaps true
 ## Identity
 
 - One `AssetId` per asset, content-addressed from its primary identity key.
-- A register code is a key: `Code{namespace, code}` (`pasm:PMP-01`).
+- A register code is a key: `Code{namespace, code}` (`aspm:PMP-01`).
 - A manufacturer's serial is a key: `Serial{manufacturer, serial}`, compared without case, blanks or dashes.
 - The serial is the natural join: the same scanner on a nameplate and in discovery.
 - `merge` unites the assets that share a serial; every key stays as an alias.
 
 ## Who owns what
 
-- uasm owns the register: assets, identities, facets, relationships and the event log.
-- pasm keeps the property activities (acquire, move, transfer, value, book, dispose) in a register of its own, taken in with `migrate --from pasm`.
-- icam keeps the ICT activities (discovery ingest, software asset management, licences, DCIM) on any asset that has the facets.
+- asum owns the register: assets, identities, facets, relationships and the event log.
+- aspm keeps the property activities (acquire, move, transfer, value, book, dispose) in a register of its own, taken in with `migrate --from aspm`.
+- asim keeps the ICT activities (discovery ingest, software asset management, licences, DCIM) on any asset that has the facets.
 - disc streams discovery into the register.
-- plnt names an asset by its uasm id or its code and keeps no copy.
+- plnt names an asset by its asum id or its code and keeps no copy.
 
 ## Nothing is edited or deleted
 
-- Every change of an asset is an event: `created`, `facet-set`, `class-set`, `merged`, `migrated`, and the events taken in from pasm.
+- Every change of an asset is an event: `created`, `facet-set`, `class-set`, `merged`, `migrated`, and the events taken in from aspm.
 - The event log is append-only; the store has no call that changes or removes an event.
 - An asset merged into another keeps its events; `show` reads them as part of the history.
 
@@ -51,14 +51,14 @@ aoex uasm list --gaps true
 
 | crate | what it is |
 |---|---|
-| `uasm-lib-stor` | the store: the fndn AssetStore over redb kv and the graph store, the CI and register records, the event log, facets, gaps, merge by serial, migration |
-| `aoex-uasm` | the family CLI — every verb with its card under `specs/run/wf/base/`, routed by the shared family router, its messages numbered `UASM…` from `specs/msgs/messages.yaml` |
+| `asum-lib-stor` | the store: the fndn AssetStore over redb kv and the graph store, the CI and register records, the event log, facets, gaps, merge by serial, migration |
+| `aoex-asum` | the family CLI — every verb with its card under `specs/run/wf/base/`, routed by the shared family router, its messages numbered `ASUM…` from `specs/msgs/messages.yaml` |
 
 | | |
 |---|---|
 | Classification | product · asset management |
-| Family code | `uasm` |
-| Store | `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb` |
+| Family code | `asum` |
+| Store | `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb` |
 | Standard | ISO 55000 |
 
 ## Documents

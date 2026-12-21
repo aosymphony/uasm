@@ -2,7 +2,7 @@
 kind: overview
 ---
 
-# ao-uasm — the universal asset register
+# ao-asum — the universal asset register
 
 ## The product reference of the one asset register — facets, classes, identity, the event log, merge and migration
 
@@ -12,7 +12,7 @@ kind: overview
 
 *Overview document*
 
-*The product reference of the **uasm** family (repo `ao-uasm`). Companion documents:*
+*The product reference of the **asum** family (repo `ao-asum`). Companion documents:*
 
 - *[architecture](./architecture.md) — the technical specification;*
 - *[commands](./commands.md) — the command reference;*
@@ -22,11 +22,11 @@ kind: overview
 |---|---|
 | classification | **product · asset management** |
 | standard | ISO 55000 — an asset is an "item, thing or entity that has potential or actual value to an organization" |
-| feeders | `ao-pasm` (the property activities), `ao-icam` (the ICT activities), `ao-disc` (discovery) |
-| crates | `uasm-lib-stor` (the store) · `aoex-uasm` (the family CLI) |
-| surfaces | CLI `aoex uasm <verb>` (8 verbs, one card each) · GUI: the Assets window · REST: `aoex uasm serve` (`/api/v1/uasm`) |
-| state | one redb file, `$AO_UASM_STORAGE_REGISTER`, else `$AO_DATA/uasm/uasm.redb` |
-| messages | `UASM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
+| feeders | `ao-aspm` (the property activities), `ao-asim` (the ICT activities), `ao-disc` (discovery) |
+| crates | `asum-lib-stor` (the store) · `aoex-asum` (the family CLI) |
+| surfaces | CLI `aoex asum <verb>` (8 verbs, one card each) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
+| state | one redb file, `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb` |
+| messages | `ASUM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
 
 ## What it is for
 
@@ -59,7 +59,7 @@ kind: overview
 
 - `AssetId` is content-addressed from the primary identity key the asset was created under.
 - A sighting that names the stored primary key as an alias and brings another primary key moves the asset to that key; the id, the events and the records stay.
-- `Code{namespace, code}` is a register's code (`pasm:PMP-01`); the case of the code is kept.
+- `Code{namespace, code}` is a register's code (`aspm:PMP-01`); the case of the code is kept.
 - `Serial{manufacturer, serial}` is a manufacturer's serial; it compares without case, blanks or dashes.
 - An asset may hold any number of further keys as aliases (FQDN, MAC, serial, code …).
 - Assets that share a serial are one asset: `merge` unites them.
@@ -78,24 +78,24 @@ kind: overview
 
 - Beside each asset the store keeps two per-discipline records.
 - The **CI record** (icsf CMDB): impact analysis runs on the stored relationships.
-- The **register record** (icaf): the lifecycle; it is adopted once and never reset by re-discovery.
-- A feeding family keeps its own **records** beside the asset: pasm's property record (owner, criticality, state, attributes) under `pasm`/code.
+- The **register record** (asfm): the lifecycle; it is adopted once and never reset by re-discovery.
+- A feeding family keeps its own **records** beside the asset: aspm's property record (owner, criticality, state, attributes) under `aspm`/code.
 - A merge moves the absorbed asset's records to the asset that stays.
 
 ## The feeders
 
-- pasm writes its assets, events and records into this register; it keeps no store of its own.
-- icam ingests discovery output into this register; its SAM and DCIM data stay in icam's store.
-- disc streams into this register through `StreamingSink<UasmStore>`.
-- A feeder writes a whole change as one transaction (`UasmStore::atomically`).
+- aspm writes its assets, events and records into this register; it keeps no store of its own.
+- asim ingests discovery output into this register; its SAM and DCIM data stay in asim's store.
+- disc streams into this register through `StreamingSink<AsumStore>`.
+- A feeder writes a whole change as one transaction (`AsumStore::atomically`).
 
 ## Migration
 
-- `migrate --from pasm` takes in pasm's register file.
-- `migrate --from icam` takes in icam's store.
+- `migrate --from aspm` takes in aspm's register file.
+- `migrate --from asim` takes in asim's store.
 - A migration is a dry run unless `--real true`.
 - A migration is repeatable: a real run over an unchanged source writes nothing.
-- A further `migrate --from pasm` brings the assets taken in before up to date with what pasm says now.
+- A further `migrate --from aspm` brings the assets taken in before up to date with what aspm says now.
 - A migration never changes its source.
 - An asset arriving with an identity the store already holds is merged with the stored asset; the one known longest keeps its id.
 
@@ -104,4 +104,4 @@ kind: overview
 - The class catalogue is the built-in one; an estate's own classes are not stored yet.
 - `merge` joins by serial only; a join by register code across two registers is not offered.
 - The identity index holds one asset per key: before a merge, a serial two assets carry answers with the one written last.
-- The SAM and DCIM data of an icam store stay with icam; `migrate --from icam` takes the assets, relationships and their records.
+- The SAM and DCIM data of an asim store stay with asim; `migrate --from asim` takes the assets, relationships and their records.

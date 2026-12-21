@@ -11,7 +11,7 @@ use ifas_entity::AssetId;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{UasmError, UasmResult, UasmStore};
+use crate::{AsumError, AsumResult, AsumStore};
 
 const KIND: &str = "contract";
 /// The record discipline that says a contract covers an asset.
@@ -121,12 +121,12 @@ pub fn months_between(from: NaiveDate, to: NaiveDate) -> u32 {
     }
 }
 
-fn refused<T>(s: impl Into<String>) -> UasmResult<T> {
-    Err(UasmError::Refused(s.into()))
+fn refused<T>(s: impl Into<String>) -> AsumResult<T> {
+    Err(AsumError::Refused(s.into()))
 }
 
 /// A currency is three letters; kept in capitals.
-pub fn currency(s: &str) -> UasmResult<String> {
+pub fn currency(s: &str) -> AsumResult<String> {
     let c = s.trim().to_ascii_uppercase();
     if c.len() == 3 && c.chars().all(|x| x.is_ascii_uppercase()) {
         Ok(c)
@@ -138,8 +138,8 @@ pub fn currency(s: &str) -> UasmResult<String> {
 /// An amount in cents: `14000`, `14000.5`, `14000,50`, `14.000,50`,
 /// `14,000.50`. A lone mark followed by exactly three digits can be read
 /// two ways and is refused. Negative only where the caller allows it.
-pub fn amount(s: &str) -> UasmResult<i64> {
-    let bad = || UasmError::Refused(format!("{s:?} is no amount — 14000, 14000.50 or 14.000,50"));
+pub fn amount(s: &str) -> AsumResult<i64> {
+    let bad = || AsumError::Refused(format!("{s:?} is no amount — 14000, 14000.50 or 14.000,50"));
     let t = s.trim();
     let (neg, t) = t.strip_prefix('-').map_or((false, t), |x| (true, x));
     if t.is_empty() || !t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') || !t.starts_with(|c: char| c.is_ascii_digit()) {
@@ -178,7 +178,7 @@ pub fn show_amount(cents: i64) -> String {
     format!("{}{}.{:02}", if cents < 0 { "-" } else { "" }, cents.abs() / 100, cents.abs() % 100)
 }
 
-impl UasmStore {
+impl AsumStore {
     fn stamp(&self, what: impl Into<String>) -> ContractChange {
         ContractChange {
             at: Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
@@ -188,7 +188,7 @@ impl UasmStore {
     }
 
     /// A new contract; its id must be free.
-    pub fn create_contract(&self, mut c: Contract) -> UasmResult<Contract> {
+    pub fn create_contract(&self, mut c: Contract) -> AsumResult<Contract> {
         c.id = c.id.trim().to_string();
         c.supplier = c.supplier.trim().to_string();
         if c.id.is_empty() || c.supplier.is_empty() {
@@ -222,12 +222,12 @@ impl UasmStore {
         })
     }
 
-    pub fn contract(&self, id: &str) -> UasmResult<Contract> {
-        self.document(KIND, id.trim())?.ok_or_else(|| UasmError::NotFound(format!("contract {}", id.trim())))
+    pub fn contract(&self, id: &str) -> AsumResult<Contract> {
+        self.document(KIND, id.trim())?.ok_or_else(|| AsumError::NotFound(format!("contract {}", id.trim())))
     }
 
     /// Every contract, by its last day (the open-ended ones last), then id.
-    pub fn contracts(&self) -> UasmResult<Vec<Contract>> {
+    pub fn contracts(&self) -> AsumResult<Vec<Contract>> {
         let mut v: Vec<Contract> = self.documents_of(KIND)?;
         v.sort_by(|a, b| (a.last_day().unwrap_or(NaiveDate::MAX), &a.id).cmp(&(b.last_day().unwrap_or(NaiveDate::MAX), &b.id)));
         Ok(v)
@@ -235,7 +235,7 @@ impl UasmStore {
 
     /// Run on to a later `end`, at the same price. Another price is another
     /// contract: what was due at the old one must not change.
-    pub fn renew_contract(&self, id: &str, end: NaiveDate) -> UasmResult<Contract> {
+    pub fn renew_contract(&self, id: &str, end: NaiveDate) -> AsumResult<Contract> {
         self.atomically(|s| {
             let mut c = s.contract(id)?;
             if c.cancelled_on.is_some() {
@@ -256,7 +256,7 @@ impl UasmStore {
     }
 
     /// Cancel to the day `on`: its last day in effect.
-    pub fn cancel_contract(&self, id: &str, on: NaiveDate, reason: &str) -> UasmResult<Contract> {
+    pub fn cancel_contract(&self, id: &str, on: NaiveDate, reason: &str) -> AsumResult<Contract> {
         self.atomically(|s| {
             let mut c = s.contract(id)?;
             if let Some(d) = c.cancelled_on {
@@ -281,7 +281,7 @@ impl UasmStore {
 
     /// Delete a contract entered by mistake: one that covers no asset. A
     /// contract that ran is cancelled, not deleted.
-    pub fn delete_contract(&self, id: &str) -> UasmResult<()> {
+    pub fn delete_contract(&self, id: &str) -> AsumResult<()> {
         self.atomically(|s| {
             let c = s.contract(id)?;
             let n = s.covered(&c.id)?.len();
@@ -293,12 +293,12 @@ impl UasmStore {
     }
 
     /// The assets a contract covers.
-    pub fn covered(&self, id: &str) -> UasmResult<Vec<AssetId>> {
+    pub fn covered(&self, id: &str) -> AsumResult<Vec<AssetId>> {
         Ok(self.records_of(COVER)?.into_iter().filter(|(_, k, _)| k == id).map(|(a, _, _)| a).collect())
     }
 
     /// Put an asset under a contract. A contract already over is refused.
-    pub fn cover(&self, id: &str, asset: &AssetId, day: NaiveDate) -> UasmResult<()> {
+    pub fn cover(&self, id: &str, asset: &AssetId, day: NaiveDate) -> AsumResult<()> {
         self.atomically(|s| {
             let c = s.contract(id)?;
             if matches!(c.state(day), "expired" | "cancelled") {
@@ -313,7 +313,7 @@ impl UasmStore {
     }
 
     /// Take an asset out of a contract.
-    pub fn uncover(&self, id: &str, asset: &AssetId) -> UasmResult<()> {
+    pub fn uncover(&self, id: &str, asset: &AssetId) -> AsumResult<()> {
         self.atomically(|s| {
             let c = s.contract(id)?;
             if !s.delete_record(asset, COVER, &c.id)? {
@@ -324,7 +324,7 @@ impl UasmStore {
     }
 
     /// The contracts over an asset.
-    pub fn contracts_on(&self, asset: &AssetId) -> UasmResult<Vec<Contract>> {
+    pub fn contracts_on(&self, asset: &AssetId) -> AsumResult<Vec<Contract>> {
         let mut out = Vec::new();
         for (d, k, _) in self.records_on(asset)? {
             if d == COVER {
@@ -397,10 +397,10 @@ mod tests {
             Contract { currency: "euros".into(), ..lease("X") },
             Contract { cost_cents: -1, ..lease("X") },
         ] {
-            assert!(matches!(s.create_contract(c.clone()), Err(UasmError::Refused(_))), "{c:?}");
+            assert!(matches!(s.create_contract(c.clone()), Err(AsumError::Refused(_))), "{c:?}");
         }
         assert!(s.contracts().unwrap().is_empty());
-        assert!(matches!(s.contract("X"), Err(UasmError::NotFound(_))));
+        assert!(matches!(s.contract("X"), Err(AsumError::NotFound(_))));
     }
 
     #[test]

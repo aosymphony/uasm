@@ -1,11 +1,11 @@
-# Standalone workspace for ao-uasm — universal asset management: the one
+# Standalone workspace for ao-asum — universal asset management: the one
 # asset register of the estate (ISO 55000). An asset is anything of value;
 # there is no physical/ICT split in the register. What an asset is made of
 # is its facets (physical, compute, software, connectivity, data, autonomy);
 # what it is called is its class.
 #
-# uasm owns the register: assets, identities, facets, relationships and
-# the event log. pasm (the property activities) and icam (the ICT
+# asum owns the register: assets, identities, facets, relationships and
+# the event log. aspm (the property activities) and asim (the ICT
 # activities: discovery ingest, SAM, licences, DCIM) feed it.
 #
 # Cross-repo deps resolve via git tags; local co-dev overrides live in the
@@ -32,9 +32,9 @@ usrl-lib               = { git = "https://github.com/aosymphony/usrl.git", tag =
 fndn-asset-entity      = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.69" }
 fndn-kv-stor-prs       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.69" }
 fndn-kv-embedded       = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.69" }
-icaf-lib-asset         = { git = "https://github.com/aosymphony/icaf.git", tag = "v1.1.69" }
-icaf-lib-stor-prs      = { git = "https://github.com/aosymphony/icaf.git", tag = "v1.1.69" }
-icaf-lib-graph-stor-prs = { git = "https://github.com/aosymphony/icaf.git", tag = "v1.1.69" }
+asfm-lib-asset         = { git = "https://github.com/aosymphony/icaf.git", tag = "v1.1.69" }
+asfm-lib-stor-prs      = { git = "https://github.com/aosymphony/icaf.git", tag = "v1.1.69" }
+asfm-lib-graph-stor-prs = { git = "https://github.com/aosymphony/icaf.git", tag = "v1.1.69" }
 icsf-lib-configuration = { git = "https://github.com/bs2910/icsf.git", tag = "v1.1.69" }
 icsf-lib-stor-prs      = { git = "https://github.com/bs2910/icsf.git", tag = "v1.1.69" }
 anyhow = "1"
@@ -71,9 +71,9 @@ opt-level = 3
 # by their [lib] name
 [workspace.metadata.cargo-machete.renamed]
 fndn-asset-entity = "ifas_entity"
-icaf-lib-asset = "icaf_asset"
-icaf-lib-graph-stor-prs = "icaf_graph_stor_prs"
-icaf-lib-stor-prs = "icaf_stor_prs"
+asfm-lib-asset = "asfm_asset"
+asfm-lib-graph-stor-prs = "asfm_graph_stor_prs"
+asfm-lib-stor-prs = "asfm_stor_prs"
 icsf-lib-configuration = "icsf_configuration"
 icsf-lib-stor-prs = "icsf_stor_prs"
-uasm-lib-stor = "uasm_stor"
+asum-lib-stor = "asum_stor"

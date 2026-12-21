@@ -16,14 +16,14 @@
 use std::collections::BTreeMap;
 
 use chrono::{NaiveDate, Utc};
-use icaf_asset::Lifecycle;
+use asfm_asset::Lifecycle;
 use ifas_entity::store::AssetStore;
 use ifas_entity::AssetId;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::contracts::{currency, months_between};
-use crate::{backend, UasmError, UasmResult, UasmStore};
+use crate::{backend, AsumError, AsumResult, AsumStore};
 
 /// The record discipline of cost entries (key: the day and a counter).
 pub const COST: &str = "cost";
@@ -106,13 +106,13 @@ pub struct ValueRow {
     pub written_off: BTreeMap<String, i64>,
 }
 
-fn refused<T>(s: impl Into<String>) -> UasmResult<T> {
-    Err(UasmError::Refused(s.into()))
+fn refused<T>(s: impl Into<String>) -> AsumResult<T> {
+    Err(AsumError::Refused(s.into()))
 }
 
-impl UasmStore {
+impl AsumStore {
     /// Add a cost entry to an asset.
-    pub fn add_cost(&self, id: &AssetId, mut c: Cost) -> UasmResult<Cost> {
+    pub fn add_cost(&self, id: &AssetId, mut c: Cost) -> AsumResult<Cost> {
         if !KINDS.contains(&c.kind.as_str()) {
             return refused(format!("{:?} is no kind of cost — {}", c.kind, KINDS.join(", ")));
         }
@@ -132,7 +132,7 @@ impl UasmStore {
     }
 
     /// The cost entries of an asset, oldest first.
-    pub fn costs(&self, id: &AssetId) -> UasmResult<Vec<Cost>> {
+    pub fn costs(&self, id: &AssetId) -> AsumResult<Vec<Cost>> {
         self.records_on(id)?
             .into_iter()
             .filter(|(d, _, _)| d == COST)
@@ -141,7 +141,7 @@ impl UasmStore {
     }
 
     /// Set (or replace) an asset's depreciation plan.
-    pub fn set_plan(&self, id: &AssetId, mut p: Plan) -> UasmResult<Plan> {
+    pub fn set_plan(&self, id: &AssetId, mut p: Plan) -> AsumResult<Plan> {
         if !METHODS.contains(&p.method.as_str()) {
             return refused(format!("{:?} is no method — {}", p.method, METHODS.join(", ")));
         }
@@ -166,7 +166,7 @@ impl UasmStore {
         })
     }
 
-    pub fn plan(&self, id: &AssetId) -> UasmResult<Option<Plan>> {
+    pub fn plan(&self, id: &AssetId) -> AsumResult<Option<Plan>> {
         match self.record(id, PLAN, "plan")? {
             Some(v) => Ok(Some(serde_json::from_value(v).map_err(backend)?)),
             None => Ok(None),
@@ -175,7 +175,7 @@ impl UasmStore {
 
     /// What every asset with a cost, a contract or a plan cost up to `day`
     /// and is worth on it, by name.
-    pub fn value_report(&self, day: NaiveDate) -> UasmResult<Vec<ValueRow>> {
+    pub fn value_report(&self, day: NaiveDate) -> AsumResult<Vec<ValueRow>> {
         // each contract's due amount, shared among the assets it covers
         let mut share: BTreeMap<AssetId, Vec<(String, i64)>> = BTreeMap::new();
         for c in self.contracts()? {
