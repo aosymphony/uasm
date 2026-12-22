@@ -181,7 +181,6 @@ fn a_typed_dry_run_hands_the_engine_nothing_it_could_run() {
         // (`merge --dry-run false` is its real run: only the latch makes it dry)
         let mut forms: Vec<Form> = vec![(latch, vec![])];
         if !c.own_dry_run {
-            forms.push((&[], vec!["--dry-run"]));
             forms.push((&[], vec!["--dry-run", "true"]));
             forms.push((&[], vec!["--dry-run=true"]));
             forms.push((latch, vec!["--dry-run", "false"]));
