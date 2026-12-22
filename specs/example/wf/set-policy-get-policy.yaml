@@ -57,8 +57,8 @@ tasks:
   # every stored policy (text), the current one by name and version 1 by name@version (JSON)
   command: >-
     set -e; unset AO_OUTPUT AO_MODE; aoex asum get policy > "${WORK}/all.txt" && aoex util show file --file "${WORK}/all.txt"; aoex util check text --file "${WORK}/all.txt" --contains "${NAME}@2";
-    aoex asum get policy --name "${NAME}" --json true > "${WORK}/v2.json";
-    aoex asum get policy --name "${NAME}@1" --json true > "${WORK}/v1.json";
+    aoex asum get policy --name "${NAME}" --output json > "${WORK}/v2.json";
+    aoex asum get policy --name "${NAME}@1" --output json > "${WORK}/v1.json";
     aoex util show file --file "${WORK}/v1.json";
     aoex util assert --file "${WORK}/v2.json" --path policies.0.version --eq 2 && aoex util assert --file "${WORK}/v1.json" --path policies.0.version --eq 1 && aoex util assert --file "${WORK}/v1.json" --path policies.0.command --eq "list";
     aoex util assert --file "${WORK}/v1.json" --path policies.0.parameters --len 1 && aoex util assert --file "${WORK}/v1.json" --path policies.0.parameters.gaps --eq true;
