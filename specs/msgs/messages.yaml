@@ -78,6 +78,46 @@ messages:
   1033:
     severity: I
     text: "{asset} merged into {into} by {by}"
+  # ── identification rules, authority, reconciliation ──────────────
+  1040:
+    severity: I
+    text: "define dry run: identification rule {name} ({keys}; class {class}; priority {priority}) would be {what}; by the rules then {groups} group(s) of {assets} asset(s) are one — nothing changed"
+  1041:
+    severity: S
+    text: "identification rule {name} {what} ({keys}; class {class}; priority {priority}); by the rules now {groups} group(s) of {assets} asset(s) are one — aoex asum reconcile unites them"
+  1042:
+    severity: I
+    text: "{count} identification rule(s), {authorities} field(s) with an authority"
+  1043:
+    severity: I
+    text: "delete dry run: identification rule {name} would be deleted; {left} rule(s) would be left — nothing changed"
+  1044:
+    severity: S
+    text: "identification rule {name} deleted; {left} rule(s) left"
+  1045:
+    severity: W
+    text: "no identification rule is left: merge and reconcile join no assets until one is defined"
+  1046:
+    severity: I
+    text: "set authority dry run: {fields} — {source} would be the authority, its value kept over every other source's; {decides} open review(s) it would decide at the next reconcile — nothing changed"
+  1047:
+    severity: S
+    text: "authority set: {fields} — {source}; {decides} open review(s) it decides at the next reconcile (aoex asum reconcile)"
+  1048:
+    severity: S
+    text: "authority taken away: {fields} — the guard asks a person again"
+  1050:
+    severity: I
+    text: "reconcile dry run: {groups} group(s) of {assets} asset(s) would be united, {decided} value(s) decided by the rules' authority, {open} review(s) left to a person — nothing changed"
+  1051:
+    severity: S
+    text: "reconciled: {groups} group(s) of {assets} asset(s) united, {decided} value(s) decided by the rules' authority, {open} review(s) left to a person"
+  1052:
+    severity: W
+    text: "{field} on {name}: {kept} ({kept_from}) kept, {dropped} ({dropped_from}) dropped — by the authority ({how})"
+  1053:
+    severity: I
+    text: "nothing to reconcile: no assets are one and no open review is decided by the rules ({open} left to a person)"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -118,6 +158,9 @@ messages:
   1116:
     severity: E
     text: "refused: {reason} — nothing was written"
+  1120:
+    severity: E
+    text: "no identification rule {name} — aoex asum list identification-rule names them"
   # ── the dry run (ao-clap command-spec dry_run; block 8120-8129 in
   # every family) ──────────────────────────────────────────────────
   8120:

@@ -39,7 +39,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats", "define", "delete", "reconcile"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -156,11 +156,28 @@ enum Cmd {
     Ingest(IngestArgs),
     /// One asset, whole: its class, its facets, its gaps and its history.
     Show(ShowArgs),
-    /// The register, or the part of it with a facet, of a class, or with gaps.
+    /// The register, or the part of it with a facet, of a class, or with
+    /// gaps; `list identification-rule`: the estate's identification rules.
     List(ListArgs),
-    /// Set: facet (write what an asset is made of).
+    /// Set: facet (write what an asset is made of), authority (whose word
+    /// counts for a field).
     #[command(subcommand)]
     Set(SetCmd),
+    /// Define: identification-rule (when two assets are one).
+    #[command(subcommand)]
+    Define(DefineCmd),
+    /// Delete: identification-rule.
+    #[command(subcommand)]
+    Delete(DeleteCmd),
+    /// Reconcile the register by the estate's rules.
+    ///
+    /// Unites the assets the identification rules make one — where two of
+    /// them hold different values of a guarded field (manufacturer, model,
+    /// serial, place, mass), the value of the source with the authority is
+    /// kept, not the older asset's — and decides every open review the
+    /// authority decides. `--dry-run true` (the default) reports what it
+    /// would do and changes nothing.
+    Reconcile(ReconcileArgs),
     /// The built-in class catalogue: each class and the facets it expects.
     Classes(ClassesArgs),
     /// Unite the assets that are one by the estate's rules.
@@ -193,6 +210,32 @@ enum SetCmd {
     /// it, merged when it has it; every write is an event and names who
     /// wrote it.
     Facet(FacetSetArgs),
+    /// Make one source the authority for a field: its value is kept over
+    /// every other source's, in a feed and in a reconcile, and nobody is
+    /// asked.
+    Authority(AuthorityArgs),
+}
+
+#[derive(Subcommand)]
+enum DefineCmd {
+    /// Define (or replace, by name) an identification rule: two assets
+    /// that hold the same value for every key of it are one. Of two
+    /// assets, the first rule by priority that finds a value of every key
+    /// on both sides decides — one when they agree, two when they differ.
+    IdentificationRule(DefineRuleArgs),
+}
+
+#[derive(Subcommand)]
+enum DeleteCmd {
+    /// Delete an identification rule.
+    IdentificationRule(DeleteRuleArgs),
+}
+
+#[derive(Subcommand)]
+enum ListCmd {
+    /// The estate's identification rules in the order they are asked,
+    /// the values that say nothing, and the fields with an authority.
+    IdentificationRule(ListRuleArgs),
 }
 
 #[derive(clap::Args, Clone)]
@@ -297,7 +340,10 @@ struct ShowArgs {
 }
 
 #[derive(clap::Args)]
+#[command(args_conflicts_with_subcommands = true)]
 struct ListArgs {
+    #[command(subcommand)]
+    what: Option<ListCmd>,
     /// Only assets with this facet; empty = every asset
     #[arg(long, value_name = "FACET", default_value = "")]
     facet: String,
@@ -339,6 +385,77 @@ struct FacetSetArgs {
     /// How sure the evidence is, 0.0–1.0
     #[arg(long, value_name = "CONFIDENCE", default_value_t = 1.0)]
     confidence: f32,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DefineRuleArgs {
+    /// The rule's name (a rule of the same name is replaced)
+    #[arg(long, value_name = "NAME")]
+    name: String,
+    /// The keys, comma-separated, all of which must agree: serial, fqdn,
+    /// mac, ip, wwn, guid, cloud, name, class, manufacturer, model, place
+    #[arg(long, value_name = "KEYS", value_delimiter = ',', num_args = 1.., required = true)]
+    keys: Vec<String>,
+    /// The class the rule holds for (both assets of it); empty = every class
+    #[arg(long, value_name = "CLASS", default_value = "")]
+    class: String,
+    /// The lower, the earlier the rule is asked
+    #[arg(long, value_name = "PRIORITY", default_value_t = asum_stor::rules::DEFAULT_PRIORITY)]
+    priority: u32,
+    /// `true` = report the rule and what the rules would unite then,
+    /// change nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = false)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DeleteRuleArgs {
+    /// The rule's name
+    #[arg(long, value_name = "NAME")]
+    name: String,
+    /// `true` = report what would be deleted, change nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = false)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ListRuleArgs {}
+
+#[derive(clap::Args)]
+struct AuthorityArgs {
+    /// The field: `physical.place` (manufacturer, model, serial, place,
+    /// mass_kg), `physical` = every guarded field of the facet, `*` = every
+    /// guarded field
+    #[arg(long, value_name = "FACET")]
+    facet: String,
+    /// The source whose value counts: a family (disc, asim, aspm), `manual`
+    /// (what people write: set facet, a decided review), or `none` = take
+    /// the authority away
+    #[arg(long, value_name = "SOURCE")]
+    source: String,
+    /// `true` = report what would change, change nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = false)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ReconcileArgs {
+    /// `true` (default) = report what would be united and decided, change
+    /// nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = true)]
+    dry_run: bool,
     #[command(flatten)]
     common: Common,
 }
@@ -658,6 +775,154 @@ fn classes(a: ClassesArgs) {
     a.common.report(&serde_json::to_value(&all).unwrap_or_default(), &text);
 }
 
+/// One rule as a row.
+fn rule_row(r: &asum_stor::rules::Identify) -> Value {
+    json!({ "name": r.name, "keys": r.keys, "class": r.class, "priority": r.priority })
+}
+
+fn rule_text(r: &asum_stor::rules::Identify) -> String {
+    format!("{:>4}  {:<24} {:<28} {}", r.priority, r.name, r.keys.join(","), if r.class.is_empty() { "every class" } else { &r.class })
+}
+
+/// How many groups and assets a merge by `rules` would unite now.
+fn would_unite(s: &AsumStore, rules: &asum_stor::rules::Rules) -> (usize, usize) {
+    let g = s.merge_preview(rules).unwrap_or_else(|e| asum_failed(e));
+    (g.len(), g.iter().map(|x| x.absorbed.len() + 1).sum())
+}
+
+fn define_rule(a: DefineRuleArgs) {
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let mut rules = s.rules().unwrap_or_else(|e| asum_failed(e));
+    let replaced = rules.identify.iter().any(|r| r.name.trim().eq_ignore_ascii_case(a.name.trim()));
+    let keys: Vec<String> = a.keys.iter().map(|k| k.trim().to_lowercase()).filter(|k| !k.is_empty()).collect();
+    let rule = asum_stor::rules::Identify { name: a.name.trim().to_string(), keys, class: a.class.trim().to_lowercase(), priority: a.priority };
+    rules.define(rule.clone()).unwrap_or_else(|reason| fail(1116, &[("reason", &reason)]));
+    let (groups, assets) = would_unite(&s, &rules);
+    if !a.dry_run {
+        s.set_rules(&rules).unwrap_or_else(|e| asum_failed(e));
+    }
+    let what = if replaced { "replaced" } else { "defined" };
+    let class = if rule.class.is_empty() { "every class".to_string() } else { rule.class.clone() };
+    let params = [
+        ("name", rule.name.as_str()),
+        ("keys", &rule.keys.join(",")),
+        ("class", class.as_str()),
+        ("priority", &rule.priority.to_string()),
+        ("what", what),
+        ("groups", &groups.to_string()),
+        ("assets", &assets.to_string()),
+    ];
+    msg(if a.dry_run { 1040 } else { 1041 }, &params);
+    a.common.report(
+        &json!({ "dry_run": a.dry_run, "rule": rule_row(&rule), "replaced": replaced, "would_unite": { "groups": groups, "assets": assets } }),
+        &rule_text(&rule),
+    );
+}
+
+fn delete_rule(a: DeleteRuleArgs) {
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let mut rules = s.rules().unwrap_or_else(|e| asum_failed(e));
+    if !rules.remove(&a.name) {
+        fail(1120, &[("name", a.name.trim())]);
+    }
+    if !a.dry_run {
+        s.set_rules(&rules).unwrap_or_else(|e| asum_failed(e));
+    }
+    let left = rules.identify.len().to_string();
+    msg(if a.dry_run { 1043 } else { 1044 }, &[("name", a.name.trim()), ("left", &left)]);
+    if rules.identify.is_empty() {
+        msg(1045, &[]);
+    }
+    a.common.report(
+        &json!({ "dry_run": a.dry_run, "deleted": a.name.trim(), "left": rules.ordered().iter().map(|r| rule_row(r)).collect::<Vec<_>>() }),
+        &format!("{} deleted; {left} rule(s) left", a.name.trim()),
+    );
+}
+
+fn list_rules(common: &Common) {
+    let s = common.open_read();
+    let rules = s.rules().unwrap_or_else(|e| asum_failed(e));
+    let rows: Vec<Value> = rules.ordered().iter().map(|r| rule_row(r)).collect();
+    let authorities: Vec<Value> = rules
+        .precedence
+        .iter()
+        .map(|p| json!({ "field": p.field, "order": p.order, "authority": rules.authority(&p.field) }))
+        .collect();
+    msg(1042, &[("count", &rows.len().to_string()), ("authorities", &authorities.len().to_string())]);
+    let mut text: Vec<String> = rules.ordered().iter().map(|r| rule_text(r)).collect();
+    if !rules.ignore.is_empty() {
+        text.push(format!("ignored values: {}", rules.ignore.join(", ")));
+    }
+    for p in &rules.precedence {
+        text.push(format!("authority {}: {}", p.field, p.order.join(" > ")));
+    }
+    common.report(&json!({ "rules": rows, "ignore": rules.ignore, "authorities": authorities }), &text.join("\n"));
+}
+
+fn set_authority(a: AuthorityArgs) {
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let mut rules = s.rules().unwrap_or_else(|e| asum_failed(e));
+    let fields = rules.set_authority(&a.facet, &a.source).unwrap_or_else(|reason| fail(1116, &[("reason", &reason)]));
+    // the open reviews the rules then decide (at the next reconcile)
+    let decides = s
+        .reviews(false)
+        .unwrap_or_else(|e| store_failed(e))
+        .iter()
+        .filter(|r| rules.feeder_wins(&format!("{}.{}", r.facet, r.field), &r.family, &r.stored_by).is_some())
+        .count();
+    if !a.dry_run {
+        s.set_rules(&rules).unwrap_or_else(|e| asum_failed(e));
+    }
+    let source = a.source.trim().to_lowercase();
+    let f = fields.join(", ");
+    if source == "none" {
+        msg(if a.dry_run { 1046 } else { 1048 }, &[("fields", &f), ("source", "none"), ("decides", "0")]);
+    } else {
+        msg(if a.dry_run { 1046 } else { 1047 }, &[("fields", &f), ("source", &source), ("decides", &decides.to_string())]);
+    }
+    a.common.report(
+        &json!({ "dry_run": a.dry_run, "fields": fields, "source": source, "decides_open_reviews": decides }),
+        &format!("{f}: {source}"),
+    );
+}
+
+fn reconcile(a: ReconcileArgs) {
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let r = s.reconcile(a.dry_run).unwrap_or_else(|e| asum_failed(e));
+    let n_assets: usize = r.groups.iter().map(|g| g.absorbed.len() + 1).sum();
+    for g in &r.groups {
+        for c in &g.conflicts {
+            msg(1022, &[("serial", &g.serial), ("conflict", c)]);
+        }
+    }
+    for d in &r.decided {
+        msg(1052, &[
+            ("field", &d.field),
+            ("name", &d.name),
+            ("kept", &d.kept.to_string()),
+            ("kept_from", &d.kept_from),
+            ("dropped", &d.dropped.to_string()),
+            ("dropped_from", &d.dropped_from),
+            ("how", &d.how),
+        ]);
+    }
+    let (g, n, dc, open) = (r.groups.len().to_string(), n_assets.to_string(), r.decided.len().to_string(), r.open_reviews.to_string());
+    if r.groups.is_empty() && r.decided.is_empty() {
+        msg(1053, &[("open", &open)]);
+    } else if a.dry_run {
+        msg(1050, &[("groups", &g), ("assets", &n), ("decided", &dc), ("open", &open)]);
+    } else {
+        msg(1051, &[("groups", &g), ("assets", &n), ("decided", &dc), ("open", &open)]);
+    }
+    let mut text: Vec<String> = r
+        .groups
+        .iter()
+        .map(|x| format!("{} [{}]  {} ({}) ← {}", x.serial, x.rule, &x.primary[..12], x.primary_name, x.absorbed.iter().map(|h| &h[..12]).collect::<Vec<_>>().join(", ")))
+        .collect();
+    text.extend(r.decided.iter().map(|d| format!("{} on {}: {} ({}) kept, {} ({}) dropped", d.field, d.name, d.kept, d.kept_from, d.dropped, d.dropped_from)));
+    a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &text.join("\n"));
+}
+
 fn merge(a: MergeArgs) {
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
     let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| asum_failed(e));
@@ -861,8 +1126,13 @@ fn main() -> anyhow::Result<()> {
     match command_spec::clap_bridge::parse_nested_help_from::<Cli, _, _>(argv).cmd {
         Cmd::Ingest(a) => ingest(a),
         Cmd::Show(a) => show(a),
+        Cmd::List(ListArgs { what: Some(ListCmd::IdentificationRule(_)), common, .. }) => list_rules(&common),
         Cmd::List(a) => list(a),
         Cmd::Set(SetCmd::Facet(a)) => facet_set(a),
+        Cmd::Set(SetCmd::Authority(a)) => set_authority(a),
+        Cmd::Define(DefineCmd::IdentificationRule(a)) => define_rule(a),
+        Cmd::Delete(DeleteCmd::IdentificationRule(a)) => delete_rule(a),
+        Cmd::Reconcile(a) => reconcile(a),
         Cmd::Classes(a) => classes(a),
         Cmd::Merge(a) => merge(a),
         Cmd::Migrate(a) => migrate(a),
@@ -1040,6 +1310,62 @@ mod tests {
         assert_eq!(phys[1]["source"], "", "a writer that said no source");
     }
 
+    // tests: define identification-rule, delete identification-rule, list identification-rule
+    #[test]
+    fn identification_rule_commands_take_their_flags() {
+        let Cmd::Define(DefineCmd::IdentificationRule(a)) =
+            Cli::try_parse_from(["aoex-asum", "define", "identification-rule", "--name", "nic", "--keys", "mac,name"]).unwrap().cmd
+        else {
+            panic!("not define identification-rule")
+        };
+        assert_eq!((a.name.as_str(), a.keys.clone(), a.class.as_str(), a.priority, a.dry_run), ("nic", vec!["mac".to_string(), "name".to_string()], "", 100, false));
+        let Cmd::Define(DefineCmd::IdentificationRule(a)) = Cli::try_parse_from([
+            "aoex-asum", "define", "identification-rule", "--name", "p", "--keys", "serial", "--class", "printer", "--priority", "5", "--dry-run",
+        ])
+        .unwrap()
+        .cmd
+        else {
+            panic!("not define identification-rule")
+        };
+        assert_eq!((a.class.as_str(), a.priority, a.dry_run), ("printer", 5, true));
+        assert!(Cli::try_parse_from(["aoex-asum", "define", "identification-rule", "--name", "x"]).is_err(), "the keys are a must");
+        assert!(Cli::try_parse_from(["aoex-asum", "delete", "identification-rule"]).is_err(), "the name is a must");
+        let Cmd::Delete(DeleteCmd::IdentificationRule(a)) =
+            Cli::try_parse_from(["aoex-asum", "delete", "identification-rule", "--name", "nic", "--dry-run", "true"]).unwrap().cmd
+        else {
+            panic!("not delete identification-rule")
+        };
+        assert_eq!((a.name.as_str(), a.dry_run), ("nic", true));
+        // `list` alone lists assets; `list identification-rule` the rules, with the global flags
+        let Cmd::List(a) = Cli::try_parse_from(["aoex-asum", "list", "identification-rule", "--output", "text", "--store", "/x.redb"]).unwrap().cmd else {
+            panic!("not list")
+        };
+        assert!(matches!(a.what, Some(ListCmd::IdentificationRule(_))));
+        assert_eq!((a.common.output.as_str(), a.common.path()), ("text", PathBuf::from("/x.redb")));
+        let Cmd::List(a) = Cli::try_parse_from(["aoex-asum", "list", "--class", "pump"]).unwrap().cmd else { panic!("not list") };
+        assert!(a.what.is_none());
+        // a rule row names what the rule is
+        let r = asum_stor::rules::Identify::new("nic", &["mac"]);
+        assert_eq!(rule_row(&r), json!({ "name": "nic", "keys": ["mac"], "class": "", "priority": 100 }));
+        assert!(rule_text(&r).contains("every class"));
+    }
+
+    // tests: set authority, reconcile
+    #[test]
+    fn set_authority_and_reconcile_take_their_flags() {
+        let Cmd::Set(SetCmd::Authority(a)) =
+            Cli::try_parse_from(["aoex-asum", "set", "authority", "--facet", "physical.place", "--source", "disc"]).unwrap().cmd
+        else {
+            panic!("not set authority")
+        };
+        assert_eq!((a.facet.as_str(), a.source.as_str(), a.dry_run), ("physical.place", "disc", false));
+        assert!(Cli::try_parse_from(["aoex-asum", "set", "authority", "--facet", "physical"]).is_err(), "the source is a must");
+        let Cmd::Reconcile(a) = Cli::try_parse_from(["aoex-asum", "reconcile"]).unwrap().cmd else { panic!("not reconcile") };
+        assert!(a.dry_run, "a reconcile is a dry run unless told otherwise");
+        let Cmd::Reconcile(a) = Cli::try_parse_from(["aoex-asum", "reconcile", "--dry-run", "false"]).unwrap().cmd else { panic!("not reconcile") };
+        assert!(!a.dry_run);
+    }
+
     // tests: classes
     #[test]
     fn classes_lists_the_builtin_catalogue_with_unique_codes() {
@@ -1078,7 +1404,7 @@ mod tests {
         for pat in ["msg(", "fail("] {
             for (i, _) in src.match_indices(pat) {
                 let rest = &src[i + pat.len()..];
-                let rest = rest.strip_prefix("if a.real { ").unwrap_or(rest);
+                let rest = rest.strip_prefix("if a.real { ").or_else(|| rest.strip_prefix("if a.dry_run { ")).unwrap_or(rest);
                 let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(0);
                 if end > 0 {
                     if let Ok(n) = rest[..end].parse::<u16>() {
