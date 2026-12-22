@@ -983,7 +983,7 @@ mod tests {
         let Cmd::List(a) = Cli::try_parse_from(["aoex-asum", "list"]).unwrap().cmd else { panic!("not list") };
         assert_eq!((a.facet.as_str(), a.class.as_str(), a.gaps, a.stale, a.common.output.as_str()), ("", "", false, 0, "json"));
         let Cmd::List(a) =
-            Cli::try_parse_from(["aoex-asum", "list", "--facet", "compute", "--gaps", "--output", "text"]).unwrap().cmd
+            Cli::try_parse_from(["aoex-asum", "list", "--facet", "compute", "--gaps", "true", "--output", "text"]).unwrap().cmd
         else {
             panic!("not list")
         };
