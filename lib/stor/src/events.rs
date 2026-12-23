@@ -37,6 +37,14 @@ pub struct AssetEvent {
     /// The event's own fields.
     #[serde(default)]
     pub data: serde_json::Value,
+    /// THE SEAL: the SHA-256 (hex) of the asset's previous event as it is
+    /// stored; empty on the first event and on events written before the
+    /// log was sealed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub prev: String,
+    /// The SHA-256 (hex) of the state this event left (`uasm.states`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub state: String,
 }
 
 fn key(id: &AssetId, seq: u64) -> Vec<u8> {
@@ -73,14 +81,19 @@ impl AsumStore {
             }
         }
         let seq = self.events(id)?.last().map(|e| e.seq).unwrap_or(0) + 1;
-        let ev = AssetEvent { seq, at, family: family.to_string(), what: what.to_string(), data };
-        let bytes = serde_json::to_vec(&ev).map_err(backend)?;
-        self.wait(self.kv.put(&self.events, &key(id, seq), &bytes)).map_err(backend)?;
         // the asset as this event leaves it (null = no longer in the register)
         let state = match self.wait(self.kv.get(&self.assets, &id.0)).map_err(backend)? {
             Some(b) => b.to_vec(),
             None => b"null".to_vec(),
         };
+        // the seal: the previous event as stored, and the state left
+        let prev = match seq {
+            1 => String::new(),
+            _ => self.wait(self.kv.get(&self.events, &key(id, seq - 1))).map_err(backend)?.map(|b| sha256_hex(&b)).unwrap_or_default(),
+        };
+        let ev = AssetEvent { seq, at, family: family.to_string(), what: what.to_string(), data, prev, state: sha256_hex(&state) };
+        let bytes = serde_json::to_vec(&ev).map_err(backend)?;
+        self.wait(self.kv.put(&self.events, &key(id, seq), &bytes)).map_err(backend)?;
         self.wait(self.kv.put(&self.states, &key(id, seq), &state)).map_err(backend)?;
         // what a subscription wants is queued with the change itself
         self.enqueue(id, &ev)?;
@@ -111,6 +124,59 @@ impl AsumStore {
                 }
             }
         }
+        Ok(out)
+    }
+
+    /// Is the log of `id` as it was written? Every sealed event must name
+    /// the previous event as it is stored now and the state it left; the
+    /// sequence must have no hole. Events written before the log was
+    /// sealed are counted, not checked.
+    pub fn verify_history(&self, id: &AssetId) -> AssetResult<Sealed> {
+        let rows = self.wait(self.kv.scan(&self.events, ScanRange::prefix(id.0.to_vec()))).map_err(backend)?;
+        let mut out = Sealed { id: id.to_hex(), events: rows.len() as u64, ..Default::default() };
+        let mut before: Option<(u64, Vec<u8>, bool)> = None;
+        for (_, raw) in &rows {
+            let e: AssetEvent = match serde_json::from_slice(raw) {
+                Ok(e) => e,
+                Err(err) => {
+                    out.broken.push(format!("an event does not read: {err}"));
+                    continue;
+                }
+            };
+            let sealed = !e.state.is_empty();
+            if let Some((seq, praw, psealed)) = &before {
+                if e.seq != seq + 1 {
+                    out.broken.push(format!("event {} follows event {seq}: an event is missing", e.seq));
+                }
+                if sealed && *psealed && e.prev.is_empty() {
+                    out.broken.push(format!("event {} does not name event {seq}", e.seq));
+                }
+                if sealed && !e.prev.is_empty() && e.prev != sha256_hex(praw) {
+                    out.broken.push(format!("event {}: event {seq} is not as it was written", e.seq));
+                }
+                if *psealed && !sealed {
+                    out.broken.push(format!("event {} carries no seal after a sealed one", e.seq));
+                }
+            } else if e.seq != 1 {
+                out.broken.push(format!("the log starts at event {}: an event is missing", e.seq));
+            }
+            if sealed {
+                out.sealed += 1;
+                match self.wait(self.kv.get(&self.states, &key(id, e.seq))).map_err(backend)? {
+                    Some(st) if sha256_hex(&st) == e.state => {}
+                    Some(_) => out.broken.push(format!("event {}: the state it left is not as it was written", e.seq)),
+                    None => out.broken.push(format!("event {}: the state it left is gone", e.seq)),
+                }
+            }
+            before = Some((e.seq, raw.to_vec(), sealed));
+        }
+        out.state = if !out.broken.is_empty() {
+            "broken".into()
+        } else if out.sealed == 0 {
+            "unsealed".into()
+        } else {
+            "intact".into()
+        };
         Ok(out)
     }
 
@@ -198,6 +264,24 @@ impl AsumStore {
     pub fn event_count(&self) -> AssetResult<usize> {
         Ok(self.wait(self.kv.scan(&self.events, ScanRange::all())).map_err(backend)?.len())
     }
+}
+
+/// What [`AsumStore::verify_history`] found for one asset's log.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Sealed {
+    pub id: String,
+    /// `intact` · `broken` · `unsealed` (every event older than the seal)
+    pub state: String,
+    pub events: u64,
+    pub sealed: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub broken: Vec<String>,
+}
+
+/// SHA-256 of `b`, lower-case hex.
+pub fn sha256_hex(b: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }
 
 /// What [`AsumStore::verify_asset`] found for one asset.
@@ -333,6 +417,39 @@ mod tests {
         assert_eq!(what(&ia).last().unwrap(), "unrelated");
         assert_eq!(what(&ib).last().unwrap(), "unrelated");
         assert_eq!(s.verify_asset(&ia).unwrap().state, "agrees");
+    }
+
+    #[test]
+    fn the_log_is_sealed_and_a_changed_event_or_state_is_found() {
+        let s = store();
+        let a = host("seal.example.com", "seal");
+        let id = a.id;
+        s.put_asset(a).unwrap();
+        s.append_event(&id, "inspected", serde_json::json!({})).unwrap();
+        s.append_event(&id, "inspected", serde_json::json!({ "again": true })).unwrap();
+        let v = s.verify_history(&id).unwrap();
+        assert_eq!((v.state.as_str(), v.events, v.sealed), ("intact", 3, 3), "{v:?}");
+        // an event rewritten behind the log's back
+        let mut e2: super::AssetEvent = serde_json::from_slice(&s.wait(s.kv.get(&s.events, &super::key(&id, 2))).unwrap().unwrap()).unwrap();
+        e2.data = serde_json::json!({ "forged": true });
+        s.wait(s.kv.put(&s.events, &super::key(&id, 2), &serde_json::to_vec(&e2).unwrap())).unwrap();
+        let v = s.verify_history(&id).unwrap();
+        assert_eq!(v.state, "broken");
+        assert!(v.broken.iter().any(|b| b.contains("event 2 is not as it was written")), "{v:?}");
+        // a state rewritten
+        let t = host("seal2.example.com", "seal2");
+        let tid = t.id;
+        s.put_asset(t).unwrap();
+        s.wait(s.kv.put(&s.states, &super::key(&tid, 1), b"null")).unwrap();
+        assert!(s.verify_history(&tid).unwrap().broken.iter().any(|b| b.contains("state")));
+        // an event removed
+        let u = host("seal3.example.com", "seal3");
+        let uid = u.id;
+        s.put_asset(u).unwrap();
+        s.append_event(&uid, "inspected", serde_json::json!({})).unwrap();
+        s.append_event(&uid, "inspected", serde_json::json!({})).unwrap();
+        s.wait(s.kv.delete(&s.events, &super::key(&uid, 2))).unwrap();
+        assert!(s.verify_history(&uid).unwrap().broken.iter().any(|b| b.contains("missing")));
     }
 
     #[test]

@@ -89,7 +89,7 @@ mod prim_roots_diff;
 pub use ifas_entity;
 /// How an asset leaves: the request and the record of a disposal.
 pub use asfm_stor_prs::disposal;
-pub use events::{AssetEvent, Verdict};
+pub use events::{AssetEvent, Sealed, Verdict};
 pub use facets::{merge_json, AssetGap};
 pub use guard::{Feed, Guarded, Review};
 pub use manage::{Act, Audit, AuditRow};

@@ -200,7 +200,8 @@ enum Cmd {
     /// Deliver: events (send what the outbox holds; what fails stays).
     #[command(subcommand)]
     Deliver(DeliverCmd),
-    /// Verify: asset (the stored asset against its event log).
+    /// Verify: asset (the stored asset against its event log), history
+    /// (the log against its seal).
     #[command(subcommand)]
     Verify(VerifyCmd),
     #[command(hide = true)]
@@ -259,6 +260,10 @@ enum VerifyCmd {
     /// event keeps the asset as it left it; a write that left no event
     /// shows as drift. Changes nothing.
     Asset(VerifyAssetArgs),
+    /// Check that an asset's event log is as it was written: every event
+    /// is sealed with the hash of the one before it and of the state it
+    /// left; a changed or missing event or state is found. Changes nothing.
+    History(VerifyHistoryArgs),
 }
 
 #[derive(clap::Args, Clone)]
@@ -551,6 +556,21 @@ struct MigrateArgs {
 #[derive(clap::Args)]
 #[command(group(clap::ArgGroup::new("which").args(["id", "all"]).required(true)))]
 struct VerifyAssetArgs {
+    /// The asset's id, or the first hex digits of it
+    #[arg(long, value_name = "ID")]
+    id: Option<String>,
+    /// `true` = every asset the log knows, retired and merged-away ones included
+    #[arg(long, value_name = "ALL", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set)]
+    all: Option<bool>,
+    #[command(flatten)]
+    common: Common,
+}
+
+/// THE MUST SET: one asset's log, or every log.
+#[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("which").args(["id", "all"]).required(true)))]
+struct VerifyHistoryArgs {
     /// The asset's id, or the first hex digits of it
     #[arg(long, value_name = "ID")]
     id: Option<String>,
@@ -1233,6 +1253,36 @@ fn deliver_events(a: DeliverEventsArgs) {
     }
 }
 
+fn verify_history(a: VerifyHistoryArgs) {
+    let s = a.common.open_read();
+    let ids: Vec<ifas_entity::AssetId> = match (&a.id, a.all) {
+        (Some(id), _) if !id.trim().is_empty() => {
+            // an asset merged away or retired is named by the log, not the store
+            let p = id.trim().to_ascii_lowercase();
+            let all = s.logged_ids().unwrap_or_else(|e| store_failed(e));
+            let found: Vec<_> = all.into_iter().filter(|x| x.to_hex().starts_with(&p)).collect();
+            match found.len() {
+                1 => found,
+                0 => fail(1101, &[("key", id)]),
+                n => fail(1102, &[("prefix", id), ("count", &n.to_string())]),
+            }
+        }
+        (_, Some(true)) => s.logged_ids().unwrap_or_else(|e| store_failed(e)),
+        _ => fail(1117, &[]),
+    };
+    let logs: Vec<asum_stor::Sealed> = ids.iter().map(|id| s.verify_history(id).unwrap_or_else(|e| store_failed(e))).collect();
+    let n = |st: &str| logs.iter().filter(|l| l.state == st).count();
+    for l in logs.iter().filter(|l| l.state == "broken") {
+        msg(1043, &[("id", &l.id), ("reason", &l.broken.join("; "))]);
+    }
+    msg(1042, &[("checked", &logs.len().to_string()), ("intact", &n("intact").to_string()), ("broken", &n("broken").to_string()), ("unsealed", &n("unsealed").to_string())]);
+    let text = logs.iter().map(|l| format!("{}  {:<9} {} event(s), {} sealed  {}", &l.id[..12], l.state, l.events, l.sealed, l.broken.join("; "))).collect::<Vec<_>>().join("\n");
+    a.common.report(&json!({ "checked": logs.len(), "intact": n("intact"), "broken": n("broken"), "unsealed": n("unsealed"), "logs": logs }), &text);
+    if n("broken") > 0 {
+        std::process::exit(1);
+    }
+}
+
 // ── THE GENERATORS ─────────────────────────────────────────────────────
 
 fn gen_man(a: GenManArgs) {
@@ -1291,7 +1341,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
 /// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
-const READS: &[&str] = &["classes", "verify asset", "subscriptions"];
+const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions"];
 
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
@@ -1324,6 +1374,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
         Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),
+        Cmd::Verify(VerifyCmd::History(a)) => verify_history(a),
         Cmd::GenMan(a) => gen_man(a),
         Cmd::GenSpecsCli(a) => gen_specs_cli(a),
     }

@@ -81,6 +81,7 @@ kind: architecture
 - Every appended event keeps, under the same key in `uasm.states`, the asset as the event left it; `null` once the asset is retired or merged away.
 - The present of an asset is the state its latest event left; the stored record is that state plus the sightings (`provenance`, `first_seen`, `last_seen`), which are provenance and no event.
 - `verify_asset(id)` compares the stored record with the latest state, sightings aside, and answers `agrees`, `drift` (a write that left no event, naming the fields) or `unrecorded` (events written before the log kept states).
+- THE SEAL: every event carries `prev`, the SHA-256 of the asset's previous event as it is stored, and `state`, the SHA-256 of the state it left; `verify_history(id)` recomputes both and the sequence, and answers `intact`, `broken` (what is broken) or `unsealed`.
 - `aoex asum verify asset --id ID | --all true` runs it for one asset or every asset the log knows, retired and merged-away ones included; a drift is a warning (`ASUM1041W`) and the exit code 1.
 
 ## 4b. Register events out

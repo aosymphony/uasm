@@ -117,6 +117,12 @@ messages:
   1075:
     severity: I
     text: "dry run: {delivered} event(s) would be delivered, {given_up} given up — nothing was sent"
+  1042:
+    severity: I
+    text: "{checked} event log(s) checked against their seal: {intact} intact, {broken} broken, {unsealed} written before the seal"
+  1043:
+    severity: W
+    text: "the event log of {id} is not as it was written: {reason}"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
