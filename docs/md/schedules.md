@@ -32,6 +32,13 @@ aoex asum merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 - `migrate` takes in aspm's register or asim's store; a real run over an unchanged source writes nothing, and a further run from aspm brings its assets up to date.
 - `merge` runs as a dry run unless `--dry-run false`: a scheduled merge that should write says so.
 
+## The register follows aspm
+
+- `specs/example/triggers/aspm-follow.yaml`: a workflow-engine `file` trigger on aspm's register (`$AO_DATA/aspm/live/register.json`) that starts `aoex asum migrate --from aspm --real true` after each write (stable 5 s, never stacked, at most once a minute). Defined with `aoex wfen define trigger --file …/aspm-follow.yaml`, stopped with `aoex wfen disarm trigger --trigger aspm-follow`.
+- A take-in over an unchanged register writes nothing; a changed asset is brought up to date.
+- `aoex asum stats` answers the last real take-in from each family (`take_ins`: when, `age_seconds`, read, written, updated; `ASUM1094I`), so a register that stopped following shows its age.
+- aspm still keeps its own register: aspm writing into asum is a USER decision not yet taken.
+
 ## Starting on an event
 
 - A discovery run ending, or a file landing, is a workflow-engine trigger (`condition`, `file`): it starts `asum ingest` ([`wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md), Triggers).

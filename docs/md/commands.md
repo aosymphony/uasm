@@ -273,6 +273,7 @@ aoex asum stats
 ```
 
 - Answers the counts of assets, relationships, identity aliases, events and assets with gaps, and the counts by class and by facet.
+- Answers the last real take-in from each family (`take_ins`: `from`, `source`, `at`, `age_seconds`, read, written, updated, already present; `ASUM1094I` each): how old the register's copy of aspm or asim is. A dry run is no take-in.
 
 ## verify asset
 

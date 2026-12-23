@@ -53,6 +53,22 @@ use serde::{Deserialize, Serialize};
 use crate::guard::{same_value, Feed};
 use crate::{backend, AsumError, AsumResult, AsumStore};
 
+/// The last real take-in from one source family: when, from which file,
+/// and what it did. Kept as a register document (kind `take-in`, id the
+/// family), so `stats` answers how old the register's copy of aspm is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TakeIn {
+    pub from: String,
+    pub source: String,
+    pub at: DateTime<Utc>,
+    pub read: usize,
+    pub written: usize,
+    pub updated: usize,
+    pub already_present: usize,
+}
+
+const TAKE_IN: &str = "take-in";
+
 /// What a migration read, would write or wrote, found already there,
 /// merged, and could not reconcile.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -316,7 +332,25 @@ impl AsumStore {
         report.real = real;
         report.written = if real { report.would_write } else { 0 };
         report.updated = if real { report.would_update } else { 0 };
+        self.note_take_in(&report)?;
         Ok(report)
+    }
+
+    /// Keep a real run as the last take-in from its family.
+    fn note_take_in(&self, r: &MigrationReport) -> AsumResult<()> {
+        if !r.real {
+            return Ok(());
+        }
+        let t = TakeIn { from: r.from.clone(), source: r.source.clone(), at: Utc::now(), read: r.read, written: r.written, updated: r.updated, already_present: r.already_present };
+        self.put_document(TAKE_IN, &r.from, &t)?;
+        Ok(())
+    }
+
+    /// The last real take-in from each family, oldest first.
+    pub fn take_ins(&self) -> AsumResult<Vec<TakeIn>> {
+        let mut v: Vec<TakeIn> = self.documents_of(TAKE_IN)?;
+        v.sort_by_key(|t| t.at);
+        Ok(v)
     }
 
     /// Append `a`'s events from place `from` on to asset `id`. The account
@@ -541,6 +575,7 @@ impl AsumStore {
         let mut report = self.staged(real, |v| v.asim_in(&old, &path.display().to_string()))?;
         report.real = real;
         report.written = if real { report.would_write } else { 0 };
+        self.note_take_in(&report)?;
         Ok(report)
     }
 
@@ -1004,5 +1039,22 @@ mod tests {
         assert_eq!(v.class, "vm");
         assert_eq!(v.facets.present(), [FacetKind::Compute]);
         assert!(matches!(s.migrate_from_asim(&dir.path().join("none.redb"), false), Err(AsumError::Source { .. })));
+    }
+
+    #[test]
+    fn a_real_take_in_is_kept_and_a_dry_run_is_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("register.json");
+        std::fs::write(&p, r#"{"assets":{"PMP-01":{"name":"pump","class":"pump"}}}"#).unwrap();
+        let s = store();
+        s.migrate_from_aspm(&p, false).unwrap();
+        assert!(s.take_ins().unwrap().is_empty(), "a dry run is no take-in");
+        s.migrate_from_aspm(&p, true).unwrap();
+        let t = s.take_ins().unwrap();
+        assert_eq!((t.len(), t[0].from.as_str(), t[0].written), (1, "aspm", 1));
+        s.migrate_from_aspm(&p, true).unwrap();
+        let again = s.take_ins().unwrap();
+        assert_eq!((again.len(), again[0].written, again[0].already_present), (1, 0, 1), "the last one, not a list");
+        assert!(again[0].at >= t[0].at);
     }
 }

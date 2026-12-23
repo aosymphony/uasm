@@ -1401,6 +1401,8 @@ fn stats(a: StatsArgs) {
             *by_facet.entry(f.as_str().to_string()).or_default() += 1;
         }
     }
+    let take_ins = s.take_ins().unwrap_or_else(|e| asum_failed(e));
+    let now = chrono::Utc::now();
     let n = |v: usize| v.to_string();
     msg(1005, &[
         ("assets", &n(st.asset_count)),
@@ -1419,6 +1421,19 @@ fn stats(a: StatsArgs) {
     for (f, k) in &by_facet {
         text.push_str(&format!("\n  facet {f}: {k}"));
     }
+    for t in &take_ins {
+        let age = (now - t.at).num_seconds().max(0);
+        text.push_str(&format!("\nlast take-in from {}: {} ({} s ago), {} read, {} written, {} updated", t.from, t.at.to_rfc3339(), age, t.read, t.written, t.updated));
+        msg(1094, &[("from", &t.from), ("at", &t.at.to_rfc3339()), ("age", &age.to_string())]);
+    }
+    let take_ins: Vec<Value> = take_ins
+        .iter()
+        .map(|t| {
+            let mut v = serde_json::to_value(t).unwrap_or_default();
+            v["age_seconds"] = json!((now - t.at).num_seconds().max(0));
+            v
+        })
+        .collect();
     a.common.report(
         &json!({
             "assets": st.asset_count,
@@ -1428,6 +1443,7 @@ fn stats(a: StatsArgs) {
             "gaps": gaps,
             "by_class": by_class,
             "by_facet": by_facet,
+            "take_ins": take_ins,
         }),
         &text,
     );
