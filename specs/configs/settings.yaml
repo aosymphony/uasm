@@ -1,7 +1,7 @@
 # THE SETTINGS CATALOGUE of the family asum — the format is the fleet's
 # (owned by ao-cfgs, `cfgs-lib`; described in ao-cfgs docs/md/
 # configuration.md). `aoex cfgs help asum` shows it; `aoex cfgs set key --key <key>
-# --value <value>` changes a setting in the file it lives in; the fgui Configuration
+# --value <value>` changes a setting in the file it lives in; the guip Configuration
 # window lists it with every family's.
 #
 # asum.storage.register lives in `$AO_HOME/config/asum/asum.env`, the runs keys in
