@@ -123,6 +123,9 @@ messages:
   1043:
     severity: W
     text: "the event log of {id} is not as it was written: {reason}"
+  1080:
+    severity: I
+    text: "the register from {from} to {to}: {added} added, {removed} left, {changed} changed"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -184,6 +187,12 @@ messages:
   1128:
     severity: E
     text: "there is no subscription {name}"
+  1130:
+    severity: E
+    text: "{flag} {value} is no day (YYYY-MM-DD) or moment (RFC 3339)"
+  1131:
+    severity: E
+    text: "the filter is refused: {reason}"
   1117:
     severity: E
     text: "name the asset to check: --id ID, or --all true for every asset the log knows"

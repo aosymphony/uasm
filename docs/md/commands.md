@@ -71,6 +71,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `split` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
+| `diff` | survey | no | no |
 | `verify asset` | survey | no | no |
 | `verify history` | survey | no | no |
 | `subscriptions` | survey | no | no |
@@ -107,14 +108,17 @@ aoex asum show (--id HEX | --code NS:CODE | --serial MFR:SERIAL)
 ## list
 
 ```
-aoex asum list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS]
+aoex asum list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS] [--where FIELD OP VALUE]… [--at DAY]
 ```
 
 - `--facet` keeps the assets with the facet (stored, or implied by an old kind).
 - `--class` keeps the assets of the class.
-- `--gaps true` keeps the assets that lack a facet their class expects.
+- `--gaps true` keeps the assets that lack a facet or a required attribute their class expects.
 - `--stale DAYS` keeps the assets discovery saw once and has not seen for that many days; an asset no discovery ever saw is never stale; 0 = no filter.
-- Answers one row per asset: id, name, class, facets, gaps, last_seen (the last sighting by a discovery source; null = none).
+- `--where FIELD OP VALUE` keeps the assets the filter matches; repeat it, all must match. FIELD is read in the asset: `name`, `class`, `tags`, a facet's value (`physical.manufacturer`, `software.firmware`, `facets.` may lead), a class attribute (`attributes.udi`). OP: `=`, `!=`, `<`, `<=`, `>`, `>=`, `~` (contains). Text compares without case, numbers as numbers, dotted versions part by part (`2.10` > `2.4`); a list matches by one of its values; a field the asset lacks matches only `!=`. A filter that is none is refused (`ASUM1131E`).
+- `--at DAY` answers the register as of the end of that day (`YYYY-MM-DD`, UTC) or that moment (RFC 3339): each asset as its last event up to then left it, read from the event log; an asset retired or merged away by then is not in it. A value that is no day is refused (`ASUM1130E`).
+- Answers one row per asset: id, name, class, facets, gaps, missing_attributes, last_seen (the last sighting by a discovery source; null = none).
+- A query kept by name is a policy: `aoex asum set policy --command list --name secret-assets --where data.classification=secret`, run as `aoex asum list --policy secret-assets`.
 
 ## set facet
 
@@ -208,6 +212,16 @@ aoex asum migrate --from aspm|asim --source PATH [--real true|false]
 - The source is never changed.
 - Every merge with a stored asset is reported (`ASUM1033I`), every conflict is a warning (`ASUM1032W`).
 - A source that cannot be read is refused (`ASUM1110E`).
+
+## diff
+
+```
+aoex asum diff --from DAY [--to DAY]
+```
+
+- What changed in the register between two days (the end of each, UTC) or moments (RFC 3339); `--to` empty = now.
+- Answers `added` (in the register at `--to`, not at `--from`), `removed` (retired or merged away in between) and `changed` (with the fields that changed: `name`, `class`, `tags`, `facets`, `aliases` …), read from the event log (`ASUM1080I`).
+- A value that is no day is refused (`ASUM1130E`).
 
 ## stats
 
