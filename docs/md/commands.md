@@ -72,6 +72,8 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
 | `diff` | survey | no | no |
+| `import assets` | transfer | unless `--dry-run true` | unless `--dry-run true` |
+| `export assets` | survey | no | no |
 | `verify asset` | survey | no | no |
 | `verify history` | survey | no | no |
 | `subscriptions` | survey | no | no |
@@ -212,6 +214,30 @@ aoex asum migrate --from aspm|asim --source PATH [--real true|false]
 - The source is never changed.
 - Every merge with a stored asset is reported (`ASUM1033I`), every conflict is a warning (`ASUM1032W`).
 - A source that cannot be read is refused (`ASUM1110E`).
+
+## import assets
+
+```
+aoex asum import assets --file X.csv [--class CLASS] [--namespace NS] [--map FILE] [--dry-run true|false]
+```
+
+- One asset per row of a CSV table with a header row; all rows land, or none.
+- Keys: `code` (`namespace:code`, or a bare code in `--namespace`, default `asum`), `serial` with `manufacturer`, `fqdn`; a row needs one; `primary` names which is the primary key (else the first of code, serial, fqdn). An asset the register holds under it is updated, any other created.
+- `name`, `class` (else `--class`), `tags` (`;` between tags); `<facet>.<key>` a facet value (`physical.place`, `physical.meters.hours`, `data.classification`), taken as JSON where the field takes it (a number, a list), as text otherwise; `attr.<name>` a class attribute, checked against the class. An empty cell says nothing.
+- Every facet and attribute write is an event with the evidence family `csv` and the source `<file>#<row>`.
+- `--map FILE`: a JSON or YAML object renaming foreign headers (`{"Location": "physical.place", "Notes": ""}`; empty = ignore the column). Any other header is refused.
+- A refused row (`ASUM1086W`, one per row) refuses the import (`ASUM1133E`) and nothing is written. `--dry-run true` checks every row against the register and writes nothing (`ASUM1084I`); a real import says `ASUM1085S`.
+
+## export assets
+
+```
+aoex asum export assets [--format csv|json] [--class CLASS] [--facet FACET] [--where FIELD OP VALUE]… [--output-file F]
+```
+
+- The register, or the assets of a class, with a facet or that the filters match (as `list --where`).
+- CSV: one row per asset by id; the columns `id`, `primary`, `code`, `serial`, `manufacturer`, `fqdn`, `name`, `class`, `tags`, then every facet value (evidence aside) and every `attr.<name>` — what `import assets` reads, so an export imported into an empty register exports the same. A key of another kind (MAC, IP …) and a second key of one kind are in the JSON export only.
+- JSON: every asset whole with its attributes.
+- `--output-file` empty = stdout (`ASUM1087S`).
 
 ## diff
 

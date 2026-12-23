@@ -40,7 +40,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "define", "delete", "merge", "split", "migrate", "stats", "verify", "subscriptions", "deliver", "diff"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "define", "delete", "merge", "split", "migrate", "stats", "verify", "subscriptions", "deliver", "diff", "import", "export"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -195,6 +195,12 @@ enum Cmd {
     Migrate(MigrateArgs),
     /// What the store holds: assets, relationships, aliases, events, gaps.
     Stats(StatsArgs),
+    /// Import: assets (a CSV table, all rows or none).
+    #[command(subcommand)]
+    Import(ImportCmd),
+    /// Export: assets (the register or a part of it as CSV or JSON).
+    #[command(subcommand)]
+    Export(ExportCmd),
     /// What changed in the register between two days: the assets added,
     /// those that left it (retired, merged away) and those changed, with
     /// the fields that changed — read from the event log.
@@ -225,6 +231,22 @@ enum SetCmd {
     /// an attribute the class does not name, or a value not of its type,
     /// is refused. Every write is an event.
     Attributes(AttributesSetArgs),
+}
+
+#[derive(Subcommand)]
+enum ImportCmd {
+    /// Import assets of any class from a CSV table: one asset per row, by
+    /// its code, serial or FQDN; names, classes, tags, facet values and
+    /// class attributes by column. All rows or none; `--dry-run true`
+    /// checks every row against the register and writes nothing.
+    Assets(ImportAssetsArgs),
+}
+
+#[derive(Subcommand)]
+enum ExportCmd {
+    /// Export the register, or the assets of a class, with a facet or that
+    /// filters match, as CSV (the columns the import reads) or JSON.
+    Assets(ExportAssetsArgs),
 }
 
 #[derive(Subcommand)]
@@ -604,6 +626,51 @@ struct DiffArgs {
     /// The later day or moment; empty = now
     #[arg(long, value_name = "TO", default_value = "")]
     to: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ImportAssetsArgs {
+    /// The CSV file: a header row, then one asset per row
+    #[arg(long, value_name = "FILE", value_parser = path_or_empty)]
+    file: PathBuf,
+    /// The class of a row without a `class` column value; empty = every row names its class
+    #[arg(long, value_name = "CLASS", default_value = "")]
+    class: String,
+    /// The namespace of a bare register code (`PMP-01` → `asum:PMP-01`)
+    #[arg(long, value_name = "NAMESPACE", default_value = "asum")]
+    namespace: String,
+    /// A JSON or YAML object renaming headers to the columns the import
+    /// reads (`{"Location": "physical.place", "Notes": ""}`, empty = ignore
+    /// the column); empty = the headers as they are
+    #[arg(long, value_name = "MAP", default_value = "", value_parser = path_or_empty)]
+    map: PathBuf,
+    /// `true` = check every row against the register and write nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = false)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ExportAssetsArgs {
+    /// `csv` (default) or `json`
+    #[arg(long, value_name = "FORMAT", default_value = "csv", value_parser = ["csv", "json"])]
+    format: String,
+    /// Only assets of this class; empty = every class
+    #[arg(long, value_name = "CLASS", default_value = "")]
+    class: String,
+    /// Only assets with this facet; empty = every asset
+    #[arg(long, value_name = "FACET", default_value = "")]
+    facet: String,
+    /// A filter `FIELD OP VALUE` as `list --where` reads it; repeat it
+    #[arg(long = "where", value_name = "WHERE")]
+    filters: Vec<String>,
+    /// The file written; empty = stdout
+    #[arg(long = "output-file", value_name = "OUTPUT_FILE", default_value = "", value_parser = path_or_empty)]
+    output_file: PathBuf,
     #[command(flatten)]
     common: Common,
 }
@@ -1091,6 +1158,68 @@ fn migrate(a: MigrateArgs) {
     a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &text);
 }
 
+fn import_assets(a: ImportAssetsArgs) {
+    let p = a.file.display().to_string();
+    let text = std::fs::read_to_string(&a.file).unwrap_or_else(|e| fail(9002, &[("path", &p), ("reason", &e.to_string())]));
+    let map: std::collections::BTreeMap<String, String> = if a.map.as_os_str().is_empty() {
+        Default::default()
+    } else {
+        let m = a.map.display().to_string();
+        let t = std::fs::read_to_string(&a.map).unwrap_or_else(|e| fail(9002, &[("path", &m), ("reason", &e.to_string())]));
+        serde_yaml::from_str(&t).unwrap_or_else(|e| fail(1132, &[("path", &m), ("reason", &e.to_string())]))
+    };
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let r = s.import_csv(&text, &p, a.class.trim(), a.namespace.trim(), &map, !a.dry_run).unwrap_or_else(|e| asum_failed(e));
+    let n = |v: usize| v.to_string();
+    for x in r.results.iter().filter(|x| x.outcome == "refused") {
+        msg(1086, &[("row", &n(x.row)), ("reason", &x.reason)]);
+    }
+    if r.refused > 0 {
+        a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &format!("refused: {} of {} row(s)", r.refused, r.rows));
+        fail(1133, &[("file", &p), ("refused", &n(r.refused)), ("rows", &n(r.rows))]);
+    }
+    if !a.dry_run {
+        deliver_after(&s);
+    }
+    msg(if a.dry_run { 1084 } else { 1085 }, &[("file", &p), ("rows", &n(r.rows)), ("created", &n(r.created)), ("updated", &n(r.updated))]);
+    let text = r.results.iter().map(|x| format!("{:>4} {:<8} {} {}", x.row, x.outcome, x.id.get(..12).unwrap_or(""), x.key)).collect::<Vec<_>>().join("\n");
+    a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &text);
+}
+
+fn export_assets(a: ExportAssetsArgs) {
+    let want = if a.facet.trim().is_empty() { None } else { Some(facet_kind(&a.facet)) };
+    let filters: Vec<asum_stor::query::Filter> = a
+        .filters
+        .iter()
+        .filter(|f| !f.trim().is_empty())
+        .map(|f| asum_stor::query::Filter::parse(f).unwrap_or_else(|why| fail(1131, &[("reason", &why)])))
+        .collect();
+    let s = a.common.open_read();
+    let assets: Vec<Asset> = s
+        .query_at(&filters, None)
+        .unwrap_or_else(|e| store_failed(e))
+        .into_iter()
+        .filter(|x| want.is_none_or(|f| x.has_facet(f)))
+        .filter(|x| a.class.trim().is_empty() || x.class_code() == a.class.trim())
+        .collect();
+    let body = if a.format == "json" {
+        let rows: Vec<Value> = assets
+            .iter()
+            .map(|x| json!({ "asset": x, "attributes": s.attributes(&x.id).unwrap_or_else(|e| asum_failed(e)) }))
+            .collect();
+        serde_json::to_string_pretty(&rows).unwrap_or_default() + "\n"
+    } else {
+        s.export_csv(&assets).unwrap_or_else(|e| asum_failed(e))
+    };
+    let to = a.output_file.display().to_string();
+    if to.is_empty() {
+        print!("{body}");
+    } else {
+        std::fs::write(&a.output_file, &body).unwrap_or_else(|e| fail(1134, &[("path", &to), ("reason", &e.to_string())]));
+    }
+    msg(1087, &[("count", &assets.len().to_string()), ("format", &a.format), ("to", if to.is_empty() { "stdout" } else { &to })]);
+}
+
 fn diff(a: DiffArgs) {
     let (from, to) = (moment(&a.from, "--from"), moment(&a.to, "--to"));
     if from > to {
@@ -1407,7 +1536,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
 /// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
-const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions"];
+const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions", "export assets"];
 
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
@@ -1440,6 +1569,8 @@ fn main() -> anyhow::Result<()> {
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
         Cmd::Diff(a) => diff(a),
+        Cmd::Import(ImportCmd::Assets(a)) => import_assets(a),
+        Cmd::Export(ExportCmd::Assets(a)) => export_assets(a),
         Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),
         Cmd::Verify(VerifyCmd::History(a)) => verify_history(a),
         Cmd::GenMan(a) => gen_man(a),

@@ -208,7 +208,7 @@ impl AsumStore {
         self.staged(true, |v| v.set_attributes_in(id, values))
     }
 
-    fn set_attributes_in(&self, id: &AssetId, values: &serde_json::Map<String, Value>) -> AsumResult<Value> {
+    pub(crate) fn set_attributes_in(&self, id: &AssetId, values: &serde_json::Map<String, Value>) -> AsumResult<Value> {
         let asset = self.read_asset(id)?.ok_or_else(|| AsumError::NotFound(id.to_hex()))?;
         let code = asset.class_code();
         let class = self.class(&code)?.filter(|c| !c.attributes.is_empty()).ok_or_else(|| {

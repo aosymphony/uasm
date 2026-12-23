@@ -126,6 +126,18 @@ messages:
   1080:
     severity: I
     text: "the register from {from} to {to}: {added} added, {removed} left, {changed} changed"
+  1084:
+    severity: I
+    text: "dry run of {file}: {rows} row(s) — {created} would be created, {updated} updated; nothing was written"
+  1085:
+    severity: S
+    text: "{file} imported: {rows} row(s) — {created} created, {updated} updated"
+  1086:
+    severity: W
+    text: "row {row} refused: {reason}"
+  1087:
+    severity: S
+    text: "{count} asset(s) exported as {format} to {to}"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -193,6 +205,15 @@ messages:
   1131:
     severity: E
     text: "the filter is refused: {reason}"
+  1132:
+    severity: E
+    text: "the map {path} is no object of header → column: {reason}"
+  1133:
+    severity: E
+    text: "the import of {file} is refused: {refused} of {rows} row(s) refused — nothing was written"
+  1134:
+    severity: E
+    text: "the export cannot be written to {path}: {reason}"
   1117:
     severity: E
     text: "name the asset to check: --id ID, or --all true for every asset the log knows"

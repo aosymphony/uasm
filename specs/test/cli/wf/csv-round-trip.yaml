@@ -1,0 +1,65 @@
+# AO workflow — scenario: csv-round-trip
+#
+# The register as a table: three discovered assets with their facets are
+# exported as CSV, imported into an empty register (a dry run first), and
+# exported again — the same table. A table with a refused row lands
+# nothing and names the row; a map renames a foreign header.
+name: csv-round-trip
+description: |-
+  Scenario: CSV export, import into an empty store (dry run, then real),
+  export again equal; a refused row refuses all; a header map; JSON export.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    STORE2: '$CASE_TMP/asum2.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: export-the-register
+  command: >-
+    aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json "${FIXTURES}"/db-01.json "${FIXTURES}"/ct-console.json > /dev/null
+    && aoex asum export assets --store "${STORE}" --output-file "${SCRATCH}"/one.csv 2> "${SCRATCH}"/e.err
+    && grep -q "ASUM1087S" "${SCRATCH}"/e.err
+    && head -1 "${SCRATCH}"/one.csv | grep -q "^id,primary,"
+    && test "$(python3 -c 'import csv,sys; print(len(list(csv.DictReader(open(sys.argv[1])))))' "${SCRATCH}"/one.csv)" -eq 3
+- name: import-into-an-empty-register
+  command: >-
+    aoex asum import assets --file "${SCRATCH}"/one.csv --dry-run true --store "${STORE2}" > "${SCRATCH}"/dry.json 2> "${SCRATCH}"/dry.err
+    && grep -q "ASUM1084I" "${SCRATCH}"/dry.err
+    && aoex util assert --file "${SCRATCH}"/dry.json --path created --eq 3
+    && aoex asum stats --store "${STORE2}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path assets --eq 0
+    && aoex asum import assets --file "${SCRATCH}"/one.csv --store "${STORE2}" > /dev/null 2> "${SCRATCH}"/real.err
+    && grep -q "ASUM1085S" "${SCRATCH}"/real.err
+    && aoex asum export assets --store "${STORE2}" --output-file "${SCRATCH}"/two.csv
+    && cmp "${SCRATCH}"/one.csv "${SCRATCH}"/two.csv
+- name: a-refused-row-lands-nothing
+  command: >-
+    printf 'code,name,colour\nX-1,x,red\n' > "${SCRATCH}"/bad.csv;
+    rc=0; aoex asum import assets --file "${SCRATCH}"/bad.csv --class pump --store "${STORE2}" > /dev/null 2> "${SCRATCH}"/bad.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1086W" "${SCRATCH}"/bad.err && grep -q "ASUM1133E" "${SCRATCH}"/bad.err
+    && aoex asum stats --store "${STORE2}" > "${SCRATCH}"/s1.json
+    && aoex util assert --file "${SCRATCH}"/s1.json --path assets --eq 3
+- name: a-map-renames-a-header
+  command: >-
+    printf 'Asset No,Location,Notes\nP-7,hall 2,spare\n' > "${SCRATCH}"/foreign.csv
+    && printf '{"Asset No": "code", "Location": "physical.place", "Notes": ""}\n' > "${SCRATCH}"/map.json
+    && aoex asum import assets --file "${SCRATCH}"/foreign.csv --map "${SCRATCH}"/map.json --class pump --store "${STORE2}" > /dev/null
+    && aoex asum show --code asum:P-7 --store "${STORE2}" > "${SCRATCH}"/p7.json
+    && aoex util assert --file "${SCRATCH}"/p7.json --path asset.facets.physical.place --eq "hall 2"
+    && aoex util assert --file "${SCRATCH}"/p7.json --path class --eq pump
+    && aoex asum export assets --format json --class pump --store "${STORE2}" > "${SCRATCH}"/pumps.json
+    && aoex util assert --file "${SCRATCH}"/pumps.json --len 1
+edges:
+- from: export-the-register
+  to: import-into-an-empty-register
+- from: import-into-an-empty-register
+  to: a-refused-row-lands-nothing
+- from: a-refused-row-lands-nothing
+  to: a-map-renames-a-header
