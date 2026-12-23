@@ -16,7 +16,7 @@ topic: plans
 
 - Bringing the registers of aspm and asim into the one register is a **project**: its families (`asum`, `aspm`, `asim`), a start, an end and its milestones.
 - Its automated steps are ASUM commands: `migrate --from aspm` and `migrate --from asim` as dry runs, then with `--real true`, then `merge`, then `list --gaps true`.
-- Its manual steps — "read the dry run's report", "resolve the merge conflicts" — are `work:` steps planned in `ao-proj` and run on the workflow engine ([`proj/docs/md/commands.md`](../../../proj/docs/md/commands.md)).
+- Its manual steps — "read the dry run's report", "resolve the merge conflicts" — are `work:` steps planned in `ao-proj` and run on the workflow engine ([`proj/docs/md/commands.md`](../../../../cl/proj/docs/md/commands.md)).
 
 ## The gaps
 
