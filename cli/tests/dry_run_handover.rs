@@ -107,7 +107,14 @@ impl Estate {
 
     /// What the store holds: its counts and every asset with its facets.
     fn state(&self, store: &str) -> String {
-        format!("{}\n{}", self.leaf(&["stats", "--store", store]), self.leaf(&["list", "--store", store]))
+        // a take-in's age moves with the clock, not with the store
+        let stats: String = self
+            .leaf(&["stats", "--store", store])
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("\"age_seconds\""))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        format!("{}\n{}", stats, self.leaf(&["list", "--store", store]))
     }
 
     fn handovers(&self) -> Vec<String> {
