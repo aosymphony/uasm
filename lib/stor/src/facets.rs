@@ -102,6 +102,31 @@ pub fn serial_key(f: &Facets) -> Option<IdentityKey> {
     key.validate().ok().map(|_| key)
 }
 
+/// The facets whose VALUES differ between `before` and `after`, by name.
+/// The evidence is provenance: a further sighting that only adds evidence
+/// changes no value.
+pub(crate) fn changed_facets(before: &Facets, after: &Facets) -> Vec<String> {
+    let (b, a) = (values_only(before), values_only(after));
+    FacetKind::ALL
+        .iter()
+        .filter(|k| b.get(k.as_str()) != a.get(k.as_str()))
+        .map(|k| k.as_str().to_string())
+        .collect()
+}
+
+/// The facets as JSON without their evidence lists.
+pub(crate) fn values_only(f: &Facets) -> Value {
+    let mut v = serde_json::to_value(f).unwrap_or_default();
+    if let Some(o) = v.as_object_mut() {
+        for (_, facet) in o.iter_mut() {
+            if let Some(m) = facet.as_object_mut() {
+                m.remove("evidence");
+            }
+        }
+    }
+    v
+}
+
 /// The class `code` in the built-in catalogue.
 pub fn class_of(code: &str) -> Option<AssetClass> {
     builtin_classes().into_iter().find(|c| c.code == code)

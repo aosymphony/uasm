@@ -67,6 +67,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
+| `verify asset` | survey | no | no |
 | `serve` | operate | through the activities it starts | per activity |
 
 ## ingest
@@ -165,6 +166,18 @@ aoex asum stats
 ```
 
 - Answers the counts of assets, relationships, identity aliases, events and assets with gaps, and the counts by class and by facet.
+
+## verify asset
+
+```
+aoex asum verify asset --id ID | --all true
+```
+
+- Checks that the stored asset is what its event log says: every event keeps the asset as it left it, and the stored record must equal the latest state, sightings aside.
+- `--id`: one asset (the first hex digits of its id do); `--all true`: every asset the log knows, retired and merged-away ones included. One of the two is a must (`ASUM1117E`).
+- Answers per asset `agrees`, `drift` (with the fields written without an event) or `unrecorded` (events older than the states), and the counts (`ASUM1040I`).
+- Every drift is a warning (`ASUM1041W`); a drift ends with exit code 1.
+- Changes nothing.
 
 ## serve — the REST API
 

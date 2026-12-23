@@ -78,6 +78,12 @@ messages:
   1033:
     severity: I
     text: "{asset} merged into {into} by {by}"
+  1040:
+    severity: I
+    text: "{checked} asset(s) checked against their event log: {agree} agree, {drift} drift, {unrecorded} written before the log kept states"
+  1041:
+    severity: W
+    text: "asset {id} ({name}) drifts from its event log: {reason}"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -118,6 +124,9 @@ messages:
   1116:
     severity: E
     text: "refused: {reason} — nothing was written"
+  1117:
+    severity: E
+    text: "name the asset to check: --id ID, or --all true for every asset the log knows"
   # ── the dry run (ao-clap command-spec dry_run; block 8120-8129 in
   # every family) ──────────────────────────────────────────────────
   8120:
