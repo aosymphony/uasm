@@ -72,6 +72,10 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
 | `verify asset` | survey | no | no |
+| `subscriptions` | survey | no | no |
+| `define subscription` | record | yes | yes |
+| `delete subscription` | record | yes | yes |
+| `deliver events` | operate | the outbox | yes |
 | `serve` | operate | through the activities it starts | per activity |
 
 ## ingest
@@ -223,6 +227,45 @@ aoex asum verify asset --id ID | --all true
 - Answers per asset `agrees`, `drift` (with the fields written without an event) or `unrecorded` (events older than the states), and the counts (`ASUM1040I`).
 - Every drift is a warning (`ASUM1041W`); a drift ends with exit code 1.
 - Changes nothing.
+
+## subscriptions
+
+```
+aoex asum subscriptions
+```
+
+- Answers every subscription: its name, the events it wants, its target, the variable of its signing key, who defined it and when, and what is still queued for it (`queued`, `failing`, `last_error`) (`ASUM1074I`).
+
+## define subscription
+
+```
+aoex asum define subscription --name NAME --on EVENTS --to TARGET [--secret-env VAR]
+```
+
+- The register events a subscriber wants, by name (`created,facet-set,merged,facet-conflict`; `*` = every event), and where they go (`ASUM1072S`); defining it again replaces it.
+- `--to https://…`: a POST of `{subscription, asset, event}` as JSON; `http://` only on the loopback. With `--secret-env VAR` the POST is signed: `X-AO-Timestamp` and `X-AO-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<body>">` with the key the variable holds; the key itself is never stored.
+- `--to wfen:<command>`: the `aoex` command is started with the event in `ASUM_EVENT` (a workflow-engine trigger: `wfen:wfen run --workflow notify-owner`).
+- `--to file:<absolute path>`: one JSON line per event.
+- A name, an event name or a target that is none is refused (`ASUM1127E`).
+
+## delete subscription
+
+```
+aoex asum delete subscription --name NAME
+```
+
+- Deletes the subscription and what is still queued for it (`ASUM1073S`); an unknown name is `ASUM1128E`.
+
+## deliver events
+
+```
+aoex asum deliver events [--dry-run true|false]
+```
+
+- Every event a subscription wants is queued in the same transaction as the change that made it; a changing command delivers its own after the commit.
+- This command delivers what the outbox still holds — the retry: a delivered event leaves the outbox, a failed one stays with its tries counted (`ASUM1071W`), and after 10 failed tries it is kept but no longer tried (`given_up`).
+- A queued event goes where its subscription points now.
+- Answers the counts (`ASUM1070I`); a failure ends with exit code 1. `--dry-run true` reports what would be delivered and sends nothing (`ASUM1075I`).
 
 ## serve — the REST API
 

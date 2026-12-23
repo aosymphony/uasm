@@ -83,6 +83,14 @@ kind: architecture
 - `verify_asset(id)` compares the stored record with the latest state, sightings aside, and answers `agrees`, `drift` (a write that left no event, naming the fields) or `unrecorded` (events written before the log kept states).
 - `aoex asum verify asset --id ID | --all true` runs it for one asset or every asset the log knows, retired and merged-away ones included; a drift is a warning (`ASUM1041W`) and the exit code 1.
 
+## 4b. Register events out
+
+- A subscription (`uasm.documents`, kind `subscription`): name, the events it wants (`*` = all), the target (`http(s)://…`, `wfen:<command>`, `file:<path>`), the variable naming its signing key, who defined it and when.
+- `append_event` queues the event for every subscription that wants it in the outbox (`uasm.documents`, kind `outbox`, key: queued time ‖ asset ‖ sequence ‖ subscription), in the transaction of the change: what is queued has been committed, a dry run queues nothing.
+- The CLI delivers the outbox after the commit of a changing command and on `deliver events`; a delivered event leaves the outbox (`delivered`), a failed one stays with its tries and last error (`undelivered`); after `MAX_ATTEMPTS` (10) it is kept and no longer tried.
+- HTTP delivery is fndn-http's: https, or http on the loopback; signed with HMAC-SHA256 over `<timestamp>.<body>` when a key is named.
+- Deleting a subscription deletes what is queued for it.
+
 ## 5. Facets
 
 - `set_facet(id, kind, values, evidence)` merges a JSON object into the facet, or adds the facet.

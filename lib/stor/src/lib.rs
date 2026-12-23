@@ -80,6 +80,7 @@ pub mod rules;
 pub mod servicemap;
 pub mod split;
 pub mod staged;
+pub mod subscriptions;
 #[cfg(test)]
 mod prim_roots_diff;
 

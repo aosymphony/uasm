@@ -82,6 +82,8 @@ impl AsumStore {
             None => b"null".to_vec(),
         };
         self.wait(self.kv.put(&self.states, &key(id, seq), &state)).map_err(backend)?;
+        // what a subscription wants is queued with the change itself
+        self.enqueue(id, &ev)?;
         Ok(ev)
     }
 

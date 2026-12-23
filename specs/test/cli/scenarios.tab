@@ -15,3 +15,4 @@ migrate-asim        journey  wf/migrate-asim.yaml
 migrate-aspm        journey  wf/migrate-aspm.yaml
 register-ingest     single   wf/register-ingest.yaml
 replay-agrees       single   wf/replay-agrees.yaml
+subscriptions       single   wf/subscriptions.yaml
