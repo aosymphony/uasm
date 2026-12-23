@@ -5,7 +5,7 @@ topic: policies
 
 # ASUM policies
 
-*The stored, named parameters of AO Universal Asset Management. ASUM's parameter policies are the fleet policy (ao-clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao/docs/md/policies.md#parameter-policies-in-every-family). ASUM has no entry policies and no governance file of its own.*
+*The stored, named parameters of AO Universal Asset Management. ASUM's parameter policies are the fleet policy (clap `policy-lib`), the same model, store and precedence as in [every family](../../../ao/docs/md/policies.md#parameter-policies-in-every-family). ASUM has no entry policies and no governance file of its own.*
 
 ## Parameter policies
 
@@ -20,7 +20,7 @@ aoex asum ingest --policy site-a --files /srv/disc/out/assets.json
 aoex asum get policy --command ingest --name site-a
 ```
 
-- ASUM ships no policy cards: `set policy` and `get policy` are the shared router's verbs.
+- ASUM ships no policy cards: `set policy` and `get policy` are the shared router's commands.
 
 ## The rules the register keeps
 
@@ -32,4 +32,4 @@ These are the register's own, not stored policies:
 | an empty value never overwrites a value | `set facet`, `ingest` |
 | in a merge, the asset known longest keeps its id | `merge`, `migrate` |
 | `merge` and `migrate` are dry runs unless told to write | `--dry-run false`, `--real true` |
-| a changing verb needs the `change` permission on an estate with accounts | the roles file of the account plane ([`user/docs/md/policies.md`](../../../usrm/docs/md/policies.md)) |
+| a changing command needs the `change` permission on an estate with accounts | the roles file of the account plane ([`user/docs/md/policies.md`](../../../usrm/docs/md/policies.md)) |

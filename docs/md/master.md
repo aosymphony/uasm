@@ -2,7 +2,7 @@
 kind: overview
 ---
 
-# ao-asum — the universal asset register
+# asum — the universal asset register
 
 ## The product reference of the one asset register — facets, classes, identity, the event log, merge and migration
 
@@ -24,7 +24,7 @@ kind: overview
 | standard | ISO 55000 — an asset is an "item, thing or entity that has potential or actual value to an organization" |
 | feeders | `ao-aspm` (the property activities), `ao-asim` (the ICT activities), `ao-disc` (discovery) |
 | crates | `asum-lib-stor` (the store) · `aoex-asum` (the family CLI) |
-| surfaces | CLI `aoex asum <verb>` (8 verbs, one card each) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
+| surfaces | CLI `aoex asum <verb>` (8 commands, one card each) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
 | state | one redb file, `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb` |
 | messages | `ASUM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
 
@@ -69,7 +69,7 @@ kind: overview
 
 - Every change of an asset is an event: `{seq, at, family, what, data}`.
 - The log is append-only: nothing in it is edited or deleted.
-- A changing verb names the account that ran it (`by` in the event data).
+- A changing command names the account that ran it (`by` in the event data).
 - A merged or deleted asset keeps its events; `show` reads the events of the assets merged into an asset as part of its history.
 - A later sighting by discovery is provenance on the asset; where it changes the asset's name, class, tags or meta, one `refreshed` event names the changes.
 - A sighting refreshes the tag keys it names (`key=value` replaces, `key=` removes, a plain tag is added) and the meta fields it says; every other tag and field stays.

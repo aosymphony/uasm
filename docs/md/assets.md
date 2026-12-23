@@ -22,7 +22,7 @@ kind: reference
 | class | what the asset is called | `ingest`, `migrate` | `merge` (when the kept asset has none) | never | `show`, `list --class`, `classes` |
 | gap | a facet the class expects and the asset lacks | computed | — | — | `show`, `list --gaps`, `stats` |
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
-| event | one fact in an asset's life | every changing verb | never | never | `show` |
+| event | one fact in an asset's life | every changing command | never | never | `show` |
 | CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (icsf) |
 | contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex asim create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex asim list contracts`, `show contract` |
 | cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex asim add cost`, `set depreciation` | `set depreciation` | never | `aoex asim list costs`, `report value` |
@@ -57,7 +57,7 @@ kind: reference
 
 | file | written by | read by |
 |---|---|---|
-| `$AO_DATA/asum/asum.redb` (or `$AO_ASUM_STORAGE_REGISTER`, or `--store`) | the changing verbs | every verb |
+| `$AO_DATA/asum/asum.redb` (or `$AO_ASUM_STORAGE_REGISTER`, or `--store`) | the changing commands | every command |
 | aspm's register file | aspm | `migrate --from aspm` (only read) |
 | asim's `asim.redb` | asim | `migrate --from asim` (a copy is opened) |
 | `$AO_DATA/asum/msgs/` | the message handler | the message views |

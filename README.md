@@ -1,4 +1,4 @@
-# ao-asum — universal asset management
+# asum — universal asset management
 
 The one asset register of the estate.
 
@@ -52,7 +52,7 @@ aoex asum list --gaps true
 | crate | what it is |
 |---|---|
 | `asum-lib-stor` | the store: the fndn AssetStore over redb kv and the graph store, the CI and register records, the event log, facets, gaps, merge by serial, migration |
-| `aoex-asum` | the family CLI — every verb with its card under `specs/run/wf/base/`, routed by the shared family router, its messages numbered `ASUM…` from `specs/msgs/messages.yaml` |
+| `aoex-asum` | the family CLI — every command with its card under `specs/run/wf/base/`, routed by the shared family router, its messages numbered `ASUM…` from `specs/msgs/messages.yaml` |
 
 | | |
 |---|---|
@@ -65,5 +65,5 @@ aoex asum list --gaps true
 
 - [master](docs/md/master.md) — the product reference.
 - [architecture](docs/md/architecture.md) — the store, the records, the event log, the migration.
-- [commands](docs/md/commands.md) — every verb and its flags.
+- [commands](docs/md/commands.md) — every command and its flags.
 - [assets](docs/md/assets.md) — what the register holds and what each command reads and writes.

@@ -45,7 +45,7 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 
 <!-- command-groups:end -->
 
-## Every verb of `aoex asum`, its flags and what it answers
+## Every command of `aoex asum`, its flags and what it answers
 
 *Consumers: operators, workflow authors*
 
@@ -53,11 +53,11 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 
 *Reference document*
 
-Every verb takes `--store STORE` (empty = `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`) and `--output json|text` (default `json`).
-Every verb has its card under `specs/run/wf/base/<verb>.yaml`.
+Every command takes `--store STORE` (empty = `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`) and `--output json|text` (default `json`).
+Every command has its card under `specs/run/wf/base/<verb>.yaml`.
 The man pages are `cli/man/aoex-asum-<verb>.1`.
 
-| verb | group | changes the store | the account gate |
+| command | group | changes the store | the account gate |
 |---|---|---|---|
 | `ingest` | record | yes | yes |
 | `show` | survey | no | no |
@@ -174,6 +174,6 @@ aoex asum serve [--listen ADDR]
 
 - THE REST API of asum ([`ao/docs/md/rest-api.md`](../../../ao/docs/md/rest-api.md)): its activities over HTTP under `/api/v1/asum`.
 - List and describe the activities, start one (`POST`, body `{param: value}`, `202` + `Location`), follow its runs, read the OpenAPI 3.1 document.
-- An ao-user Bearer session; the same permissions and the same account gate as the command line.
+- An usrm Bearer session; the same permissions and the same account gate as the command line.
 - `--listen ADDR`: default `127.0.0.1:` the family's port of `$AO_DATA/ao/fgui-ports.map` + 100.
-- The shared router's verb: not in `cli.yaml`, no card.
+- The shared router's command: not in `cli.yaml`, no card.

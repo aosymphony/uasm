@@ -20,9 +20,9 @@ topic: providers
 
 ## Where its state is kept
 
-- One redb file: `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`; `--store` on every verb ([`configs.md`](configs.md)).
+- One redb file: `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`; `--store` on every command ([`configs.md`](configs.md)).
 - The store's backend is the fndn `KvStore`: the embedded redb by default; the library takes any other kv backend, the CLI opens redb only.
 
 ## The account plane
 
-- A changing verb asks `usrl-lib` for its caller: the users file and the session key of the account plane ([`user/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).
+- A changing command asks `usrl-lib` for its caller: the users file and the session key of the account plane ([`user/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).

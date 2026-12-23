@@ -5,7 +5,7 @@ topic: schedules
 
 # ASUM schedules
 
-*When AO Universal Asset Management's commands run. ASUM ships no schedule of its own (no `specs/run/schedules/`, no card with `scheduled:`): a verb runs when you start it, schedule it or an event triggers it, with the workflow engine's schedules, calendars and triggers ([`wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md)).*
+*When AO Universal Asset Management's commands run. ASUM ships no schedule of its own (no `specs/run/schedules/`, no card with `scheduled:`): a command runs when you start it, schedule it or an event triggers it, with the workflow engine's schedules, calendars and triggers ([`wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md)).*
 
 ## Scheduling a ASUM command
 
@@ -19,12 +19,12 @@ aoex asum merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 
 - `--save-command NAME` stores the call with its values as a **stored command**, run by its name: `aoex asum disc-nightly`.
 - Stored commands, `--schedule`, what a scheduled call must name, calendars and triggers: [scheduling a command of any family](../../../ao/docs/md/schedules.md#scheduling-a-command-of-any-family).
-- Both flags are the shared router's; ASUM's verbs go through it.
+- Both flags are the shared router's; ASUM's commands go through it.
 - The schedule-map form: `aoex wfen schedule map assign --family asum --command stats --schedule nightly-0200`.
 
 ## Who runs a scheduled command
 
-- On an estate with accounts, a changing verb (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) needs the caller's session (`AO_SESSION`) and the `change` permission; without a session it is refused (`ASUM9010E`).
+- On an estate with accounts, a changing command (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) needs the caller's session (`AO_SESSION`) and the `change` permission; without a session it is refused (`ASUM9010E`).
 - On an estate without accounts the caller is `AO_USER`, else `USER`.
 
 ## What is not scheduled
