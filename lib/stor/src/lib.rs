@@ -1155,7 +1155,10 @@ mod tests {
         assert_eq!((st.asset_count, st.relationship_count), (2, 1));
         assert_eq!(s.wait(s.cmdb.impacted_by(&hid)).unwrap().len(), 1, "graph edge committed");
         assert!(s.wait(s.register.get(&did)).unwrap().is_some(), "register adoption committed");
-        assert_eq!(s.events(&hid).unwrap().len(), 1, "the creation event committed");
+        // the creation event, and the new edge as an event on each of its assets
+        let what = |id| s.events(id).unwrap().iter().map(|e| e.what.clone()).collect::<Vec<_>>();
+        assert_eq!(what(&hid), ["created", "related"], "the creation and the relationship committed");
+        assert_eq!(what(&did), ["created", "related"]);
     }
 
     #[test]
@@ -1197,7 +1200,7 @@ mod tests {
         assert_eq!(s.relationships_from(&did).unwrap().len(), 1);
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         assert_eq!(rt.block_on(s.cmdb.impacted_by(&hid)).unwrap().len(), 1);
-        assert_eq!(s.events(&hid).unwrap().len(), 1, "the log persists");
+        assert_eq!(s.events(&hid).unwrap().iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related"], "the log persists");
     }
 
     /// A switch as its driver wrote it before it read the serial (keyed on
@@ -1258,16 +1261,16 @@ mod tests {
         assert_eq!(a.provenance.len(), 2);
         // its history: the events, the relationship, the lifecycle
         let ev = s.events(&id).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed", "refreshed"]);
-        assert_eq!(ev[2].data["from"], endpoint.label());
-        assert_eq!(ev[2].data["key"], serial.label());
-        assert_eq!(ev[3].data["tags"], serde_json::json!({ "added": ["net.ports_up=48", "net.serial=FOC2301X0AB"], "removed": ["net.ports_up=24"] }));
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related", "inspected", "rekeyed", "refreshed"]);
+        assert_eq!(ev[3].data["from"], endpoint.label());
+        assert_eq!(ev[3].data["key"], serial.label());
+        assert_eq!(ev[4].data["tags"], serde_json::json!({ "added": ["net.ports_up=48", "net.serial=FOC2301X0AB"], "removed": ["net.ports_up=24"] }));
         assert_eq!(s.relationships_to(&id).unwrap().len(), 1);
         assert_eq!(rt.block_on(s.register.get(&id)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);
 
         // read again: nothing moves a second time
         s.put_asset(switch(Some("FOC2301X0AB"))).unwrap();
-        assert_eq!(s.events(&id).unwrap().len(), 4);
+        assert_eq!(s.events(&id).unwrap().len(), 5);
         // a sighting under the old key (the switch answered no serial once)
         // moves nothing back; what it says of the switch is taken
         s.put_asset(switch(None)).unwrap();
@@ -1276,8 +1279,8 @@ mod tests {
         assert!(a.tags.contains("net.ports_up=24") && !a.tags.contains("net.ports_up=48"), "it says what it read: {:?}", a.tags);
         assert!(a.tags.contains("net.serial=FOC2301X0AB"), "a key the sighting does not name stays");
         let ev = s.events(&id).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed", "refreshed", "refreshed"]);
-        assert_eq!(ev[4].data["tags"], serde_json::json!({ "added": ["net.ports_up=24"], "removed": ["net.ports_up=48"] }));
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related", "inspected", "rekeyed", "refreshed", "refreshed"]);
+        assert_eq!(ev[5].data["tags"], serde_json::json!({ "added": ["net.ports_up=24"], "removed": ["net.ports_up=48"] }));
     }
 
     /// An FC zone and a device as a SAN driver writes them: the zone names
@@ -1434,9 +1437,9 @@ mod tests {
         // its history stays: the events (and one more, naming the change),
         // the relationship, the lifecycle, the CI
         let ev = s.events(&zid).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "refreshed"]);
-        assert_eq!(ev[2].data["meta"]["zoneset"], serde_json::json!({ "from": "cfg_prod", "to": "cfg_2026" }));
-        assert_eq!(ev[2].data["tags"]["removed"], serde_json::json!(["fc.members=10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01"]));
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related", "inspected", "refreshed"]);
+        assert_eq!(ev[3].data["meta"]["zoneset"], serde_json::json!({ "from": "cfg_prod", "to": "cfg_2026" }));
+        assert_eq!(ev[3].data["tags"]["removed"], serde_json::json!(["fc.members=10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01"]));
         assert_eq!(s.relationships_from(&zid).unwrap().len(), 1);
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         assert_eq!(rt.block_on(s.register.get(&zid)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);
