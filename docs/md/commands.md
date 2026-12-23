@@ -91,6 +91,7 @@ aoex asum show (--id HEX | --code NS:CODE | --serial MFR:SERIAL)
 - `--id` takes the whole id or its first hex digits; an ambiguous prefix is refused (`ASUM1102E`).
 - Answers the asset, its class and class title, its facets, its gaps (null for a class outside the catalogue) and its history.
 - The history holds the events of the asset and of every asset merged into it; an event of a merged asset names it in `asset`.
+- Each asset's events keep the order of its log, whatever dates they carry: the events a migration copies in come before the `migrated` event of that run; the logs of merged assets are interleaved by time, on equal times the asset's own first.
 - `evidence`: one row per writer of each facet — the facet, the family, when, the confidence and the `source` (the URI the writer read it from; empty when it did not say); the text form lists them under the asset.
 - `reviews`: the asset's reviews (open and decided) — values a feeder brought that contradict another family's and were held back (section 5a of architecture.md).
 
