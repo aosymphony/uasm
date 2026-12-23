@@ -40,7 +40,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "define", "delete", "merge", "split", "migrate", "stats", "verify", "subscriptions", "deliver", "diff", "import", "export"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "define", "delete", "merge", "split", "migrate", "stats", "verify", "subscriptions", "deliver", "diff", "import", "export", "models"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -166,7 +166,11 @@ enum Cmd {
     /// The classes: the built-in catalogue and the estate's own, each with
     /// the facets it expects and the attributes of its own.
     Classes(ClassesArgs),
-    /// Define: class (an estate class, its facets and attributes).
+    /// The hardware model catalogue: the manufacturers with their aliases
+    /// and the models with their specifications.
+    Models(ModelsArgs),
+    /// Define: class (an estate class, its facets and attributes),
+    /// subscription, manufacturer, model.
     #[command(subcommand)]
     Define(DefineCmd),
     /// Delete: class (an estate class no asset is of).
@@ -235,6 +239,10 @@ enum SetCmd {
 
 #[derive(Subcommand)]
 enum ImportCmd {
+    /// Import models into the catalogue from the device-type files of the
+    /// NetBox library (YAML: manufacturer, model, part_number, the rest as
+    /// the specifications), every file or none.
+    Models(ImportModelsArgs),
     /// Import assets of any class from a CSV table: one asset per row, by
     /// its code, serial or FQDN; names, classes, tags, facet values and
     /// class attributes by column. All rows or none; `--dry-run true`
@@ -270,6 +278,14 @@ enum DefineCmd {
     /// `aoex` command started with the event in `ASUM_EVENT`) or
     /// `file:<path>` (one JSON line each). Defining it again replaces it.
     Subscription(DefineSubscriptionArgs),
+    /// Define a manufacturer of the model catalogue and the names it goes
+    /// by (`--aliases HPE,hp`); a name compares without case, blanks or
+    /// punctuation. An alias another manufacturer goes by is refused.
+    Manufacturer(DefineManufacturerArgs),
+    /// Define a model of the catalogue with its part number and its
+    /// specifications; once the catalogue holds a model, an asset whose
+    /// physical facet names a model it does not know has a gap.
+    Model(DefineModelArgs),
 }
 
 #[derive(Subcommand)]
@@ -631,6 +647,54 @@ struct DiffArgs {
 }
 
 #[derive(clap::Args)]
+struct DefineManufacturerArgs {
+    /// The manufacturer's name in the catalogue
+    #[arg(long, value_name = "NAME")]
+    name: String,
+    /// The other names it goes by, a comma list; empty = none
+    #[arg(long, value_name = "ALIASES", default_value = "")]
+    aliases: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DefineModelArgs {
+    /// The manufacturer (its name or an alias)
+    #[arg(long, value_name = "MANUFACTURER")]
+    manufacturer: String,
+    /// The model's name
+    #[arg(long, value_name = "MODEL")]
+    model: String,
+    /// The manufacturer's part number; empty = none
+    #[arg(long = "part-number", value_name = "PART_NUMBER", default_value = "")]
+    part_number: String,
+    /// A JSON or YAML file with the specifications (an object); empty = none
+    #[arg(long, value_name = "SPECS", default_value = "", value_parser = path_or_empty)]
+    specs: PathBuf,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ImportModelsArgs {
+    /// NetBox device-type YAML files
+    #[arg(long, value_name = "FILES", num_args = 1.., required = true)]
+    files: Vec<PathBuf>,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ModelsArgs {
+    /// Only this manufacturer's models (its name or an alias); empty = all
+    #[arg(long, value_name = "MANUFACTURER", default_value = "")]
+    manufacturer: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
 struct ImportAssetsArgs {
     /// The CSV file: a header row, then one asset per row
     #[arg(long, value_name = "FILE", value_parser = path_or_empty)]
@@ -754,6 +818,7 @@ fn row(a: &Asset, l: Option<&Lacks>) -> Value {
         "facets": a.facet_kinds(),
         "gaps": l.map(|l| l.facets.clone()),
         "missing_attributes": l.map(|l| l.attributes.clone()).unwrap_or_default(),
+        "unknown_model": l.map(|l| l.unknown_model.clone()).filter(|m| !m.is_empty()),
         "last_seen": last_sighting(a).map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
     })
 }
@@ -787,6 +852,9 @@ fn text_row(a: &Asset, l: Option<&Lacks>) -> String {
     };
     if let Some(g) = l.filter(|g| !g.attributes.is_empty()) {
         gaps.push_str(&format!("  lacks {}", g.attributes.join(",")));
+    }
+    if let Some(g) = l.filter(|g| !g.unknown_model.is_empty()) {
+        gaps.push_str(&format!("  unknown model {}", g.unknown_model));
     }
     format!("{}  {:<28} {:<18} {}{}", &a.id.to_hex()[..12], a.name, a.class_code(), facets.join(","), gaps)
 }
@@ -881,6 +949,8 @@ fn show(a: ShowArgs) {
             "facets": asset.facet_kinds(),
             "gaps": lacks.as_ref().map(|l| l.facets.clone()),
             "missing_attributes": lacks.as_ref().map(|l| l.attributes.clone()).unwrap_or_default(),
+            "unknown_model": lacks.as_ref().map(|l| l.unknown_model.clone()).filter(|m| !m.is_empty()),
+            "model": s.asset_model(&asset).unwrap_or_else(|e| store_failed(e)).and_then(|(_, m)| m),
             "attributes": attributes,
             "evidence": evidence,
             "reviews": reviews,
@@ -1156,6 +1226,85 @@ fn migrate(a: MigrateArgs) {
         r.conflicts.len()
     );
     a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &text);
+}
+
+fn yaml_file(p: &std::path::Path) -> Value {
+    let name = p.display().to_string();
+    let t = std::fs::read_to_string(p).unwrap_or_else(|e| fail(9002, &[("path", &name), ("reason", &e.to_string())]));
+    serde_yaml::from_str::<Value>(&t).unwrap_or_else(|e| fail(1136, &[("path", &name), ("reason", &e.to_string())]))
+}
+
+fn define_manufacturer(a: DefineManufacturerArgs) {
+    let aliases: Vec<String> = a.aliases.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
+    let s = a.common.open_for_write("asum");
+    let m = s.define_manufacturer(&a.name, aliases).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1135, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    msg(1090, &[("name", &m.name), ("aliases", &m.aliases.join(", "))]);
+    a.common.report(&serde_json::to_value(&m).unwrap_or_default(), &format!("{} ({})", m.name, m.aliases.join(", ")));
+}
+
+fn define_model(a: DefineModelArgs) {
+    let specs = if a.specs.as_os_str().is_empty() { Value::Null } else { yaml_file(&a.specs) };
+    let s = a.common.open_for_write("asum");
+    let (m, existed) = s.define_model(&a.manufacturer, &a.model, &a.part_number, specs, "").unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1135, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    msg(1091, &[("manufacturer", &m.manufacturer), ("model", &m.model), ("how", if existed { "redefined" } else { "defined" })]);
+    a.common.report(&serde_json::to_value(&m).unwrap_or_default(), &format!("{} {}", m.manufacturer, m.model));
+}
+
+/// A NetBox device-type file as (manufacturer, model, part number, specs).
+fn netbox_type(p: &std::path::Path) -> (String, String, String, Value) {
+    let name = p.display().to_string();
+    let mut v = yaml_file(p);
+    let Some(o) = v.as_object_mut() else { fail(1136, &[("path", &name), ("reason", "not a mapping")]) };
+    let take = |o: &mut serde_json::Map<String, Value>, k: &str| o.remove(k).and_then(|x| x.as_str().map(str::to_string)).unwrap_or_default();
+    let (maker, model, part) = (take(o, "manufacturer"), take(o, "model"), take(o, "part_number"));
+    if maker.trim().is_empty() || model.trim().is_empty() {
+        fail(1136, &[("path", &name), ("reason", "a device type names its manufacturer and its model")]);
+    }
+    (maker, model, part, v)
+}
+
+fn import_models(a: ImportModelsArgs) {
+    let types: Vec<(String, (String, String, String, Value))> = a.files.iter().map(|f| (f.display().to_string(), netbox_type(f))).collect();
+    let s = a.common.open_for_write("asum");
+    let (mut new, mut again) = (0usize, 0usize);
+    let rows = s
+        .atomically(|v| {
+            let mut rows = Vec::new();
+            for (file, (maker, model, part, specs)) in &types {
+                let (m, existed) = v.define_model(maker, model, part, specs.clone(), file)?;
+                if existed { again += 1 } else { new += 1 }
+                rows.push(m);
+            }
+            Ok(rows)
+        })
+        .unwrap_or_else(|e| match e {
+            AsumError::Refused(why) => fail(1135, &[("reason", &why)]),
+            e => asum_failed(e),
+        });
+    msg(1092, &[("files", &a.files.len().to_string()), ("new", &new.to_string()), ("again", &again.to_string())]);
+    let text = rows.iter().map(|m| format!("{:<28} {:<32} {}", m.manufacturer, m.model, m.part_number)).collect::<Vec<_>>().join("\n");
+    a.common.report(&serde_json::to_value(&rows).unwrap_or_default(), &text);
+}
+
+fn models(a: ModelsArgs) {
+    let s = a.common.open_read();
+    let makers = s.manufacturers().unwrap_or_else(|e| store_failed(e));
+    let want = if a.manufacturer.trim().is_empty() { None } else { Some(s.manufacturer_name(&a.manufacturer).unwrap_or_else(|e| store_failed(e))) };
+    let models: Vec<asum_stor::models::Model> = s
+        .models()
+        .unwrap_or_else(|e| store_failed(e))
+        .into_iter()
+        .filter(|m| want.as_ref().is_none_or(|w| &m.manufacturer == w))
+        .collect();
+    msg(1093, &[("manufacturers", &makers.len().to_string()), ("models", &models.len().to_string())]);
+    let text = models.iter().map(|m| format!("{:<28} {:<32} {}", m.manufacturer, m.model, m.part_number)).collect::<Vec<_>>().join("\n");
+    a.common.report(&json!({ "manufacturers": makers, "models": models }), &text);
 }
 
 fn import_assets(a: ImportAssetsArgs) {
@@ -1536,7 +1685,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
 /// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
-const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions", "export assets"];
+const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions", "export assets", "models"];
 
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
@@ -1570,6 +1719,10 @@ fn main() -> anyhow::Result<()> {
         Cmd::Stats(a) => stats(a),
         Cmd::Diff(a) => diff(a),
         Cmd::Import(ImportCmd::Assets(a)) => import_assets(a),
+        Cmd::Import(ImportCmd::Models(a)) => import_models(a),
+        Cmd::Define(DefineCmd::Manufacturer(a)) => define_manufacturer(a),
+        Cmd::Define(DefineCmd::Model(a)) => define_model(a),
+        Cmd::Models(a) => models(a),
         Cmd::Export(ExportCmd::Assets(a)) => export_assets(a),
         Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),
         Cmd::Verify(VerifyCmd::History(a)) => verify_history(a),

@@ -75,6 +75,7 @@ pub mod manage;
 pub mod merge;
 pub mod query;
 pub mod migrate;
+pub mod models;
 pub mod records;
 pub mod renamed_families;
 pub mod rules;

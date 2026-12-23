@@ -1,0 +1,22 @@
+# AO workflow template — asum/models
+#
+# The hardware model catalogue: the manufacturers with the names they go
+# by, and the models with their part numbers and specifications. Once it
+# holds a model, an asset whose physical facet names a model it does not
+# know has a gap.
+name: models
+kind: atomic
+# It changes nothing: it reports what is known.
+group: survey
+description: |-
+  The model catalogue: manufacturers with their aliases, models with their specifications
+runner: shell
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
+  MANUFACTURER: ''            # only this manufacturer's models (its name or an alias); empty = all
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: models
+  command: aoex asum models --manufacturer "${MANUFACTURER}" --store "${STORE}" --output "${OUTPUT}"

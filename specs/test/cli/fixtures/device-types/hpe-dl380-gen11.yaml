@@ -1,0 +1,17 @@
+# A device type in the shape of the NetBox device-type library.
+manufacturer: HPE
+model: ProLiant DL380 Gen11
+slug: hpe-proliant-dl380-gen11
+part_number: P52534-B21
+u_height: 2
+is_full_depth: true
+airflow: front-to-rear
+weight: 15.4
+weight_unit: kg
+power-ports:
+  - name: PSU1
+    type: iec-60320-c14
+    maximum_draw: 800
+  - name: PSU2
+    type: iec-60320-c14
+    maximum_draw: 800

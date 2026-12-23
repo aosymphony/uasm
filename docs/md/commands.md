@@ -74,6 +74,10 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `diff` | survey | no | no |
 | `import assets` | transfer | unless `--dry-run true` | unless `--dry-run true` |
 | `export assets` | survey | no | no |
+| `models` | survey | no | no |
+| `define manufacturer` | change | yes | yes |
+| `define model` | change | yes | yes |
+| `import models` | transfer | yes | yes |
 | `verify asset` | survey | no | no |
 | `verify history` | survey | no | no |
 | `subscriptions` | survey | no | no |
@@ -238,6 +242,19 @@ aoex asum export assets [--format csv|json] [--class CLASS] [--facet FACET] [--w
 - CSV: one row per asset by id; the columns `id`, `primary`, `code`, `serial`, `manufacturer`, `fqdn`, `name`, `class`, `tags`, then every facet value (evidence aside) and every `attr.<name>` — what `import assets` reads, so an export imported into an empty register exports the same. A key of another kind (MAC, IP …) and a second key of one kind are in the JSON export only.
 - JSON: every asset whole with its attributes.
 - `--output-file` empty = stdout (`ASUM1087S`).
+
+## models, define manufacturer, define model, import models
+
+```
+aoex asum models [--manufacturer NAME]
+aoex asum define manufacturer --name NAME [--aliases A,B]
+aoex asum define model --manufacturer NAME --model MODEL [--part-number P] [--specs FILE]
+aoex asum import models --files TYPE.yaml…
+```
+
+- The hardware model catalogue: a manufacturer is one name and the names it goes by (`Hewlett Packard Enterprise` = `HPE` = `hp`); names compare without case, blanks or punctuation. An alias another manufacturer goes by is refused (`ASUM1135E`).
+- A model is a manufacturer's model with its part number and its specifications (a JSON or YAML object as given). `import models` reads the device-type files of the NetBox library (`manufacturer`, `model`, `part_number`, the rest as the specifications), every file or none (`ASUM1092S`; a file that names no manufacturer or model: `ASUM1136E`). A manufacturer a model names is entered when it is not there.
+- Once the catalogue holds a model, an asset whose physical facet names a manufacturer and model it does not know has a gap: `list --gaps` shows `unknown model HPE ProLiant DL20 Gen10`, `show` gives `unknown_model`; `show` of a known one gives the catalogue's `model`.
 
 ## diff
 

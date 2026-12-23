@@ -1,0 +1,180 @@
+//! The hardware model catalogue: manufacturers with the names they go by,
+//! and models with their specifications.
+//!
+//! A manufacturer (`uasm.documents`, kind `manufacturer`) is one name and
+//! its aliases (`HPE`, `Hewlett Packard Enterprise`, `hp`); a model (kind
+//! `model`) is a manufacturer's model with its part number and its
+//! specifications (a JSON object — the NetBox device-type library's files
+//! read as they are: height, depth, weight, interfaces, power ports …).
+//! A name is compared without case, blanks or punctuation, and through
+//! the aliases, so `Siemens Healthineers` and `siemens-healthineers` are
+//! one.
+//! Once the catalogue holds a model, an asset whose physical facet names
+//! a manufacturer and a model the catalogue does not know has a gap: the
+//! model is unknown.
+
+use chrono::{DateTime, Utc};
+use ifas_entity::{Asset, AssetResult};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{AsumError, AsumResult, AsumStore};
+
+const MAKERS: &str = "manufacturer";
+const MODELS: &str = "model";
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Manufacturer {
+    pub name: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Model {
+    /// The manufacturer's name in the catalogue.
+    pub manufacturer: String,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part_number: String,
+    /// The specifications, as given.
+    #[serde(default)]
+    pub specs: Value,
+    /// Where it was read (a file), empty = by hand.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    pub defined_at: DateTime<Utc>,
+}
+
+/// A name as names compare: lower case, letters and digits only.
+pub fn norm(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
+fn model_id(maker: &str, model: &str) -> String {
+    format!("{}/{}", norm(maker), norm(model))
+}
+
+impl AsumStore {
+    /// Define (or redefine) a manufacturer and its aliases. An alias that
+    /// another manufacturer goes by is refused.
+    pub fn define_manufacturer(&self, name: &str, aliases: Vec<String>) -> AsumResult<Manufacturer> {
+        let name = name.trim();
+        if norm(name).is_empty() {
+            return Err(AsumError::Refused("a manufacturer has a name".into()));
+        }
+        let aliases: Vec<String> = aliases.into_iter().map(|a| a.trim().to_string()).filter(|a| !norm(a).is_empty()).collect();
+        for m in self.manufacturers()?.iter().filter(|m| norm(&m.name) != norm(name)) {
+            for a in std::iter::once(name.to_string()).chain(aliases.iter().cloned()) {
+                if norm(&m.name) == norm(&a) || m.aliases.iter().any(|x| norm(x) == norm(&a)) {
+                    return Err(AsumError::Refused(format!("{a} is a name of {}", m.name)));
+                }
+            }
+        }
+        let m = Manufacturer { name: name.to_string(), aliases };
+        self.put_document(MAKERS, &norm(name), &m)?;
+        Ok(m)
+    }
+
+    pub fn manufacturers(&self) -> AssetResult<Vec<Manufacturer>> {
+        self.documents_of(MAKERS)
+    }
+
+    /// The catalogue's name of a manufacturer, by its name or an alias;
+    /// the name as given when the catalogue does not know it.
+    pub fn manufacturer_name(&self, given: &str) -> AssetResult<String> {
+        let g = norm(given);
+        Ok(self
+            .manufacturers()?
+            .into_iter()
+            .find(|m| norm(&m.name) == g || m.aliases.iter().any(|a| norm(a) == g))
+            .map(|m| m.name)
+            .unwrap_or_else(|| given.trim().to_string()))
+    }
+
+    /// Define (or redefine) a model. Its manufacturer is entered in the
+    /// catalogue when it is not there; returns the model and whether it
+    /// was there.
+    pub fn define_model(&self, maker: &str, model: &str, part_number: &str, specs: Value, source: &str) -> AsumResult<(Model, bool)> {
+        if norm(maker).is_empty() || norm(model).is_empty() {
+            return Err(AsumError::Refused("a model has a manufacturer and a name".into()));
+        }
+        if !(specs.is_object() || specs.is_null()) {
+            return Err(AsumError::Refused("the specifications are a JSON object".into()));
+        }
+        let maker = self.manufacturer_name(maker)?;
+        if self.document::<Manufacturer>(MAKERS, &norm(&maker))?.is_none() {
+            self.put_document(MAKERS, &norm(&maker), &Manufacturer { name: maker.clone(), aliases: Vec::new() })?;
+        }
+        let id = model_id(&maker, model);
+        let existed = self.document::<Model>(MODELS, &id)?.is_some();
+        let m = Model {
+            manufacturer: maker,
+            model: model.trim().to_string(),
+            part_number: part_number.trim().to_string(),
+            specs: if specs.is_null() { serde_json::json!({}) } else { specs },
+            source: source.to_string(),
+            defined_at: Utc::now(),
+        };
+        self.put_document(MODELS, &id, &m)?;
+        Ok((m, existed))
+    }
+
+    pub fn models(&self) -> AssetResult<Vec<Model>> {
+        self.documents_of(MODELS)
+    }
+
+    /// The catalogue's model of `maker` and `model` (aliases followed).
+    pub fn model_of(&self, maker: &str, model: &str) -> AssetResult<Option<Model>> {
+        let maker = self.manufacturer_name(maker)?;
+        self.document(MODELS, &model_id(&maker, model))
+    }
+
+    /// The model an asset's physical facet names, and whether the
+    /// catalogue knows it: `None` when the facet names none or the
+    /// catalogue is empty.
+    pub fn asset_model(&self, a: &Asset) -> AssetResult<Option<(String, Option<Model>)>> {
+        let Some(p) = a.facets.physical.as_ref() else { return Ok(None) };
+        if p.model.trim().is_empty() {
+            return Ok(None);
+        }
+        if self.models()?.is_empty() {
+            return Ok(None);
+        }
+        let label = format!("{} {}", p.manufacturer.trim(), p.model.trim()).trim().to_string();
+        Ok(Some((label, self.model_of(&p.manufacturer, &p.model)?)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::testutil::*;
+    use ifas_entity::store::AssetStore;
+    use ifas_entity::{FacetEvidence, FacetKind};
+
+    #[test]
+    fn manufacturers_go_by_their_aliases_and_models_by_them() {
+        let s = store();
+        s.define_manufacturer("Hewlett Packard Enterprise", vec!["HPE".into(), "hp".into()]).unwrap();
+        assert!(s.define_manufacturer("HP Inc", vec!["HP".into()]).is_err(), "an alias another goes by");
+        assert_eq!(s.manufacturer_name("hpe").unwrap(), "Hewlett Packard Enterprise");
+        assert_eq!(s.manufacturer_name("Dell").unwrap(), "Dell");
+        let (m, existed) = s.define_model("HPE", "ProLiant DL380 Gen11", "P52534-B21", serde_json::json!({ "u_height": 2 }), "").unwrap();
+        assert!(!existed);
+        assert_eq!(m.manufacturer, "Hewlett Packard Enterprise");
+        assert_eq!(s.model_of("hewlett-packard-enterprise", "proliant dl380 gen11").unwrap().unwrap().specs["u_height"], 2);
+        assert!(s.define_model("", "x", "", serde_json::Value::Null, "").is_err());
+        assert!(s.define_model("x", "y", "", serde_json::json!([1]), "").is_err());
+        // an asset of a model the catalogue does not know has a gap
+        let a = host("srv.example.com", "srv");
+        let id = a.id;
+        s.put_asset(a).unwrap();
+        s.set_facet(&id, FacetKind::Physical, serde_json::json!({ "manufacturer": "HP", "model": "ProLiant DL360 Gen10" }), FacetEvidence::new("asum", 1.0)).unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert!(s.asset_model(&a).unwrap().unwrap().1.is_none());
+        assert_eq!(s.lacks(&a).unwrap().unwrap().unknown_model, "HP ProLiant DL360 Gen10");
+        s.define_model("hp", "ProLiant DL360 Gen10", "", serde_json::Value::Null, "").unwrap();
+        let a = s.get_asset(&id).unwrap().unwrap();
+        assert!(s.lacks(&a).unwrap().unwrap().unknown_model.is_empty());
+    }
+}
