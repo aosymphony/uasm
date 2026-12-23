@@ -68,6 +68,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `delete class` | record | yes | yes |
 | `set attributes` | record | yes | yes |
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
+| `split` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
 | `verify asset` | survey | no | no |
@@ -170,6 +171,19 @@ aoex asum merge [--dry-run true|false]
 - `--dry-run true` (the default) reports the groups and their conflicts and changes nothing (`ASUM1020I`).
 - `--dry-run false` merges them in one write transaction (`ASUM1021S`).
 - Every conflicting field is a warning (`ASUM1022W`); the kept asset's value stays.
+
+## split
+
+```
+aoex asum split --id ID --keys KEY… [--dry-run true|false]
+```
+
+- Takes the named keys off an asset into an asset of their own: a wrong merge undone.
+- When a merge brought the keys, the asset it took in comes back as the merge found it — its id, name, class, facets, sightings and tags — with the named keys; its events go on.
+- Keys that came no other way make a new asset of the same kind and class, named after the asset and the first key.
+- The asset split keeps its facets, its records and its relationships; it gets a `split` event, the other a `split-from` event.
+- A key is named as `show` names it (`fqdn:ct-console.example.com`); the primary key and a key the asset does not hold are refused (`ASUM1124E`).
+- `--dry-run true` (default) reports what would be split and changes nothing (`ASUM1060I`); `--dry-run false` writes in one transaction (`ASUM1061S`).
 
 ## migrate
 

@@ -93,6 +93,12 @@ messages:
   1052:
     severity: S
     text: "{count} attribute value(s) set on {id} ({name})"
+  1060:
+    severity: I
+    text: "dry run: {keys} would leave {from} for {to} ({how}) — nothing was written"
+  1061:
+    severity: S
+    text: "{keys} split off {from} into {to} ({how})"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -145,6 +151,9 @@ messages:
   1123:
     severity: E
     text: "the attribute values are refused: {reason} — nothing was written"
+  1124:
+    severity: E
+    text: "the split is refused: {reason} — nothing was written"
   1117:
     severity: E
     text: "name the asset to check: --id ID, or --all true for every asset the log knows"

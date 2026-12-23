@@ -78,6 +78,7 @@ pub mod records;
 pub mod renamed_families;
 pub mod rules;
 pub mod servicemap;
+pub mod split;
 pub mod staged;
 #[cfg(test)]
 mod prim_roots_diff;
