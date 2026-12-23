@@ -30,6 +30,7 @@ use asum_stor::manage::{is_stale, last_sighting};
 use asum_stor::{facets::gaps_of, AsumError, AsumStore};
 
 mod accounts;
+mod tenants;
 
 /// The verb → card surface, built from `specs/run/cli/cli.yaml` at COMPILE
 /// time by the shared codegen (ao-clap `surface_gen`): the binary carries
@@ -141,6 +142,11 @@ fn asum_failed(e: AsumError) -> ! {
                   deleted. aspm and asim feed the register; discovery streams into it."
 )]
 struct Cli {
+    /// The organisation whose register this is, on an estate that keeps its
+    /// organisations apart (setting asum.tenants.separate); empty = the
+    /// account's own. Only a role of asum.tenants.across-roles names another
+    #[arg(long, value_name = "TENANT", global = true, default_value = "")]
+    tenant: String,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -215,11 +221,11 @@ fn path_or_empty(s: &str) -> Result<PathBuf, String> {
 }
 
 impl Common {
+    /// The store: `--store`, else the estate's register — or, where the
+    /// estate keeps its organisations apart, the organisation's beside it
+    /// (the account decides; a refusal ends the run).
     fn path(&self) -> PathBuf {
-        match &self.store {
-            Some(p) if !p.as_os_str().is_empty() => p.clone(),
-            _ => asum_stor::default_path(),
-        }
+        tenants::store(asum_stor::default_path(), self.store.as_deref())
     }
     /// Open the store for a write (created when absent).
     fn open(&self) -> AsumStore {
@@ -697,6 +703,8 @@ fn migrate_source(v: &str) -> Result<String, String> {
 
 fn migrate(a: MigrateArgs) {
     let s = if a.real { a.common.open_for_write("asum") } else { a.common.open_read() };
+    // a store taken in by its path: across the organisations only
+    tenants::across_only("migrate");
     let r = match a.from.as_str() {
         "aspm" => s.migrate_from_aspm(&a.source, a.real),
         _ => s.migrate_from_asim(&a.source, a.real),
@@ -858,7 +866,9 @@ fn main() -> anyhow::Result<()> {
     if router().route(&argv)? {
         return Ok(());
     }
-    match command_spec::clap_bridge::parse_nested_help_from::<Cli, _, _>(argv).cmd {
+    let cli = command_spec::clap_bridge::parse_nested_help_from::<Cli, _, _>(argv);
+    tenants::set_flag(&cli.tenant);
+    match cli.cmd {
         Cmd::Ingest(a) => ingest(a),
         Cmd::Show(a) => show(a),
         Cmd::List(a) => list(a),
@@ -1073,9 +1083,10 @@ mod tests {
     #[test]
     fn the_message_catalog_parses_and_carries_every_number_the_code_emits() {
         let cat = msgh_lib::Catalog::from_yaml(MSG_CATALOG).expect("the catalog parses");
-        let src = include_str!("main.rs");
+        // the organisations kept apart say theirs from tenants.rs
+        let src = [include_str!("main.rs"), include_str!("tenants.rs")].concat();
         let mut numbers: Vec<u16> = Vec::new();
-        for pat in ["msg(", "fail("] {
+        for pat in ["msg(", "fail(", "refuse("] {
             for (i, _) in src.match_indices(pat) {
                 let rest = &src[i + pat.len()..];
                 let rest = rest.strip_prefix("if a.real { ").unwrap_or(rest);

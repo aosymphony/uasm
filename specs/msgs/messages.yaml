@@ -6,7 +6,8 @@
 # Message id: ASUM<NNNN><severity>, e.g. ASUM1001S.
 #   severity: I info · W warning · E error · S success · T trace
 # Numbering blocks keep ids stable as the family grows:
-#   9001-9099  the store, the files, the account plane
+#   9001-9099  the store, the files, the account plane (9050-9059: the
+#              organisations kept apart)
 #   1000-1099  the register — what a verb did
 #   1100-1199  the register — what a verb refused, one per rule
 family: asum
@@ -35,6 +36,28 @@ messages:
   9013:
     severity: E
     text: "signed in as {user}: --by {by} names another account"
+  # ── the organisations kept apart (setting asum.tenants.separate) ──
+  9050:
+    severity: E
+    text: "--tenant {tenant}: this estate keeps one register for every organisation (setting asum.tenants.separate)"
+  9051:
+    severity: E
+    text: "{user} belongs to no organisation, and this estate keeps its organisations apart — `aoex usrm set account-level --user {user} --organisation <name>`"
+  9052:
+    severity: E
+    text: "{user} works in the organisation {own}, not in {tenant}"
+  9053:
+    severity: E
+    text: "{user} works in the organisation {own}: its register is the organisation's, not {store}"
+  9054:
+    severity: E
+    text: "{name} is not an organisation's name — lowercase letters, digits, - _ and ."
+  9055:
+    severity: E
+    text: "there is no organisation {tenant} (aoex usrm list organisations)"
+  9056:
+    severity: E
+    text: "{command} reads another store by its path: where the organisations are kept apart, only a role across them runs it"
   # ── what a verb did ──────────────────────────────────────────────
   1001:
     severity: S

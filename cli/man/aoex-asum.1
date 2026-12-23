@@ -4,10 +4,13 @@
 .SH NAME
 aoex\-asum \- the asum family CLI
 .SH SYNOPSIS
-\fBaoex\-asum\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+\fBaoex\-asum\fR [\fB\-\-tenant\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
 The family executor: the one asset register of the estate. An asset is anything of value; what it is made of is its facets (physical, compute, software, connectivity, data, autonomy), and what it is called is its class. Every change of an asset is an event, and nothing in the log is edited or deleted. aspm and asim feed the register; discovery streams into it.
 .SH OPTIONS
+.TP
+\fB\-\-tenant\fR \fI<TENANT>\fR [default: ]
+The organisation whose register this is, on an estate that keeps its organisations apart (setting asum.tenants.separate); empty = the account\*(Aqs own. Only a role of asum.tenants.across\-roles names another
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)

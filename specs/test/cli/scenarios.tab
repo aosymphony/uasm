@@ -12,3 +12,4 @@ merge-by-serial     journey  wf/merge-by-serial.yaml
 migrate-asim        journey  wf/migrate-asim.yaml
 migrate-aspm        journey  wf/migrate-aspm.yaml
 register-ingest     single   wf/register-ingest.yaml
+tenants-separate    single   wf/tenants-separate.yaml

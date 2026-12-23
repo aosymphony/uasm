@@ -119,6 +119,7 @@ dependencies = [
  "clap_mangen",
  "command-spec",
  "fndn-asset-entity",
+ "fndn-prim",
  "msgh-lib",
  "serde_json",
  "serde_yaml",
