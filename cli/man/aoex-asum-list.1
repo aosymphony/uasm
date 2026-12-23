@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH list 1  "list " 
 .SH NAME
-list \- The register, or the part of it with a facet, of a class, or with gaps
+list \- The register, or the part of it with a facet, of a class, with gaps, or that filters over any field match — today, or as of a past day
 .SH SYNOPSIS
-\fBlist\fR [\fB\-\-facet\fR] [\fB\-\-class\fR] [\fB\-\-gaps\fR] [\fB\-\-stale\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+\fBlist\fR [\fB\-\-facet\fR] [\fB\-\-class\fR] [\fB\-\-gaps\fR] [\fB\-\-stale\fR] [\fB\-\-where\fR] [\fB\-\-at\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
-The register, or the part of it with a facet, of a class, or with gaps
+The register, or the part of it with a facet, of a class, with gaps, or that filters over any field match — today, or as of a past day
 .SH OPTIONS
 .TP
 \fB\-\-facet\fR \fI<FACET>\fR [default: ]
@@ -16,7 +16,7 @@ Only assets with this facet; empty = every asset
 Only assets of this class; empty = every class
 .TP
 \fB\-\-gaps\fR [\fI<GAPS>\fR] [default: false]
-`true` = only assets that lack a facet their class expects
+`true` = only assets that lack a facet or a required attribute their class expects
 .br
 
 .br
@@ -30,6 +30,12 @@ false
 .TP
 \fB\-\-stale\fR \fI<STALE>\fR [default: 0]
 Only assets discovery saw once and has not seen for this many days; 0 = no filter. An asset no discovery ever saw is never stale
+.TP
+\fB\-\-where\fR \fI<WHERE>\fR
+A filter over any field, `FIELD OP VALUE` — `physical.manufacturer=Siemens`, `software.firmware<2.4`, `name~pump`, `attributes.udi!=`; OP is =, !=, <, <=, >, >= or ~ (contains); repeat it (all must match)
+.TP
+\fB\-\-at\fR \fI<AT>\fR [default: ]
+The register as of this day (`YYYY\-MM\-DD`, its end) or moment (RFC 3339), read from the event log; empty = now
 .TP
 \fB\-\-store\fR \fI<STORE>\fR
 The store — one redb file. Empty = `$AO_ASUM_STORAGE_REGISTER`, else the family\*(Aqs store under the data root (`$AO_DATA/asum/asum.redb`)

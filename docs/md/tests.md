@@ -13,10 +13,10 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
-| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 4 |
-| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 2 |
-| unit tests | `#[test]` in the crates' `src/` | 87 |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 14 cases in 14 scenario files |
+| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 5 |
+| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 9 |
+| unit tests | `#[test]` in the crates' `src/` | 102 |
 | integration tests | `#[test]` in the crates' `tests/` | 3 |
 
 ### Rust tests per crate
@@ -24,11 +24,11 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-asum` | 15 | 3 | 0 |
-| `asum-lib-stor` | 72 | 0 | 0 |
+| `asum-lib-stor` | 87 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-11 commands; 8 have every test kind their class requires.
+28 commands; 12 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -36,40 +36,69 @@ A scenario with cases names them; `exit` in the check column means only the exit
 
 | command | kind | test | check | what it proves |
 |---|---|---|---|---|
+| `classes` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `classes` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `classes` | unit | `aoex-asum` `classes_lists_the_builtin_catalogue_with_unique_codes` | test | classes lists the builtin catalogue with unique codes |
+| `classes` | unit | `asum-lib-stor` `attribute_specs_parse_and_values_are_typed` | test | attribute specs parse and values are typed |
+| `classes` | unit | `asum-lib-stor` `an_estate_class_stands_beside_the_builtin_ones_and_its_required_attributes_are_gaps` | test | an estate class stands beside the builtin ones and its required attributes are gaps |
+| `define class` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
+| `define manufacturer` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `define model` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `define subscription` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
+| `delete class` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `delete policy` | — | — | — | excluded by the test plan |
+| `delete subscription` | cli | `subscriptions` | exit | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
+| `deliver events` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
+| `diff` | cli | `register-as-of` | asserted | filters over any field; the register as of a past moment; the change between two moments. |
+| `diff` | unit | `asum-lib-stor` `lib_default_path` | test | lib default path |
+| `diff` | unit | `asum-lib-stor` `lib_default_path_2` | test | lib default path 2 |
+| `export assets` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
 | `get policy` | — | — | — | excluded by the test plan |
+| `import assets` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
+| `import models` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `ingest` | cli | `aspm-and-discovery` | exit | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
+| `ingest` | cli | `aspm-follow` | exit | stats answers the last take-in from aspm (when, what it did) |
+| `ingest` | cli | `csv-round-trip` | exit | CSV export, import into an empty store (dry run, then real), export again equal |
+| `ingest` | cli | `estate-classes` | exit | estate classes with expected facets and typed attributes |
 | `ingest` | cli | `facets-and-gaps` | exit | facets written by key=value and by JSON, merged with their evidence |
 | `ingest` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
+| `ingest` | cli | `merge-split` | exit | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `ingest` | cli | `migrate-asim` | exit | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
+| `ingest` | cli | `models` | exit | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `ingest` | cli | `register-as-of` | exit | filters over any field; the register as of a past moment; the change between two moments. |
 | `ingest` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `ingest` | cli | `replay-agrees` | exit | every write an event, relationships included |
+| `ingest` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `ingest` | unit | `asum-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `ingest` | unit | `asum-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `ingest` | unit | `asum-lib-stor` `ingest_is_all_or_nothing` | test | ingest is all or nothing |
-| `ingest` | integration | `iclm:asset-register` (asset-register) | exit | bind a host the asset register holds and one it does not, under each value of the setting iclm.assets.check. |
 | `ingest` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `list` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `list` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `list` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
+| `list` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `list` | cli | `register-as-of` | asserted | filters over any field; the register as of a past moment; the change between two moments. |
 | `list` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `list` | cli | `replay-agrees` | asserted | every write an event, relationships included |
+| `list` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `list` | unit | `aoex-asum` `list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps` | test | list takes its filters and a row names id class facets and gaps |
 | `list` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
 | `list` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `merge` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
-| `merge` | cli | `asim:asset-rules` (asset-rules) | asserted | the estate's own rules say which assets are one. |
+| `merge` | cli | `merge-split` | exit | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `merge` | unit | `asum-lib-stor` `the_cover_follows_a_merge_and_holds_back_a_delete` | test | the cover follows a merge and holds back a delete |
 | `merge` | unit | `asum-lib-stor` `wrong_plans_are_refused_and_entries_follow_a_merge` | test | wrong plans are refused and entries follow a merge |
 | `merge` | unit | `asum-lib-stor` `merge_json_keeps_the_patch_and_names_conflicts` | test | merge json keeps the patch and names conflicts |
 | `merge` | unit | `asum-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `merge` | unit | `asum-lib-stor` `delete_and_merge` | test | delete and merge |
 | `merge` | unit | `asum-lib-stor` `a_disposal_needs_two_people_is_written_off_and_follows_a_merge` | test | a disposal needs two people is written off and follows a merge |
-| `merge` | unit | 4 more in `asum-lib-stor` | test | |
-| `merge` | integration | `asim:asset-rules` (asset-rules) | asserted | the estate's own rules say which assets are one. |
+| `merge` | unit | 5 more in `asum-lib-stor` | test | |
 | `merge` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `migrate` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
+| `migrate` | cli | `aspm-follow` | exit | stats answers the last take-in from aspm (when, what it did) |
 | `migrate` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
+| `migrate` | cli | `merge-split` | exit | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `migrate` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `migrate` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `migrate` | unit | `asum-lib-stor` `the_aspm_register_migrates_once_and_its_source_stays` | test | the aspm register migrates once and its source stays |
@@ -78,37 +107,76 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `migrate` | unit | `asum-lib-stor` `a_further_run_brings_a_taken_over_asset_up_to_date` | test | a further run brings a taken over asset up to date |
 | `migrate` | unit | `asum-lib-stor` `what_other_families_fed_in_survives_a_further_run` | test | what other families fed in survives a further run |
 | `migrate` | unit | `asum-lib-stor` `a_place_another_family_wrote_is_kept_and_aspms_waits_for_review` | test | a place another family wrote is kept and aspms waits for review |
-| `migrate` | unit | 4 more in `asum-lib-stor` | test | |
+| `migrate` | unit | 5 more in `asum-lib-stor` | test | |
 | `migrate` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `models` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `models` | unit | `asum-lib-stor` `the_body_of_an_asset_is_judged_by_its_model` | test | the body of an asset is judged by its model |
+| `models` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
+| `set attributes` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
+| `set facet` | cli | `models` | exit | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `set facet` | cli | `register-as-of` | exit | filters over any field; the register as of a past moment; the change between two moments. |
+| `set facet` | cli | `replay-agrees` | exit | every write an event, relationships included |
+| `set facet` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `set facet` | unit | `aoex-asum` `the_set_facet_card_is_the_generated_atomic_card` | test | the set facet card is the generated atomic card |
 | `set facet` | unit | `aoex-asum` `set_facet_json_says_what_empty_means` | test | set facet json says what empty means |
 | `set facet` | unit | `asum-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `set facet` | unit | `asum-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
-| `set facet` | integration | `disc:bmc-redfish` (bmc-redfish) | exit | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `set policy` | — | — | — | excluded by the test plan |
 | `show` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
+| `show` | cli | `aspm-follow` | asserted | stats answers the last take-in from aspm (when, what it did) |
+| `show` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
+| `show` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `show` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
+| `show` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `show` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
+| `show` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `show` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
-| `show` | cli | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
-| `show` | cli | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
+| `show` | cli | `replay-agrees` | asserted | every write an event, relationships included |
 | `show` | unit | `aoex-asum` `show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix` | test | show needs exactly one key and finds the asset by id prefix |
 | `show` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
-| `show` | integration | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
-| `show` | integration | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `split` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
+| `split` | unit | `asum-lib-stor` `a_merge_split_again_brings_the_merged_asset_back` | test | a merge split again brings the merged asset back |
+| `split` | unit | `asum-lib-stor` `the_primary_key_and_an_unknown_key_are_refused` | test | the primary key and an unknown key are refused |
 | `stats` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
+| `stats` | cli | `aspm-follow` | asserted | stats answers the last take-in from aspm (when, what it did) |
+| `stats` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
+| `stats` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `stats` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
+| `stats` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `stats` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `stats` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `stats` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `stats` | unit | `aoex-asum` `stats_counts_what_the_store_holds` | test | stats counts what the store holds |
+| `subscriptions` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
+| `subscriptions` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
+| `verify asset` | cli | `replay-agrees` | asserted | every write an event, relationships included |
+| `verify history` | cli | `replay-agrees` | asserted | every write an event, relationships included |
 
 ## 3. Not tested yet
 
-Every command has every required kind.
+A required kind without a test, and the rule that requires it.
+
+| command | missing | required because |
+|---|---|---|
+| `define class` | unit | a spec command of a family with Rust crates |
+| `define manufacturer` | unit | a spec command of a family with Rust crates |
+| `define model` | unit | a spec command of a family with Rust crates |
+| `define subscription` | unit | a spec command of a family with Rust crates |
+| `delete class` | unit | a spec command of a family with Rust crates |
+| `delete subscription` | unit | a spec command of a family with Rust crates |
+| `deliver events` | unit | a spec command of a family with Rust crates |
+| `export assets` | unit | a spec command of a family with Rust crates |
+| `export assets` | integration | the command word export |
+| `import assets` | unit | a spec command of a family with Rust crates |
+| `import assets` | integration | the command word import |
+| `import models` | unit | a spec command of a family with Rust crates |
+| `import models` | integration | the command word import |
+| `set attributes` | unit | a spec command of a family with Rust crates |
+| `verify asset` | unit | a spec command of a family with Rust crates |
+| `verify history` | unit | a spec command of a family with Rust crates |
 
 ## 4. Called, the result not checked
 

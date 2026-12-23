@@ -1,0 +1,23 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH import 1  "import " 
+.SH NAME
+import \- Import: assets (a CSV table, all rows or none)
+.SH SYNOPSIS
+\fBimport\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Import: assets (a CSV table, all rows or none)
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH SUBCOMMANDS
+.TP
+import\-models(1)
+Import models into the catalogue from the device\-type files of the NetBox library (YAML: manufacturer, model, part_number, the rest as the specifications), every file or none
+.TP
+import\-assets(1)
+Import assets of any class from a CSV table: one asset per row, by its code, serial or FQDN; names, classes, tags, facet values and class attributes by column. All rows or none; `\-\-dry\-run true` checks every row against the register and writes nothing
+.TP
+import\-help(1)
+Print this message or the help of the given subcommand(s)
