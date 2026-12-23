@@ -757,7 +757,7 @@ fn facet_set(a: FacetSetArgs) {
         .set_facet(&asset.id, kind, values, FacetEvidence::new(a.family.clone(), a.confidence))
         .unwrap_or_else(|e| asum_failed(e));
     msg(1010, &[("facet", kind.as_str()), ("id", &asset.id.to_hex()), ("name", &asset.name), ("family", &a.family)]);
-    a.common.report(&json!({ "id": asset.id.to_hex(), "facet": kind, "asset": asset }), &text_row(&asset));
+    a.common.report(&json!({ "id": asset.id.to_hex(), "facet": kind, "asset": asset }), &text_row(&asset, None));
 }
 
 fn classes(a: ClassesArgs) {
