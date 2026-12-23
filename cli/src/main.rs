@@ -27,6 +27,7 @@ use ifas_entity::store::AssetStore;
 use ifas_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
 use serde_json::{json, Value};
 use asum_stor::manage::{is_stale, last_sighting};
+use asum_stor::classes::{Attribute, Lacks};
 use asum_stor::{facets::gaps_of, AsumError, AsumStore};
 
 mod accounts;
@@ -39,7 +40,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats", "verify"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "define", "delete", "merge", "migrate", "stats", "verify"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -161,8 +162,15 @@ enum Cmd {
     /// Set: facet (write what an asset is made of).
     #[command(subcommand)]
     Set(SetCmd),
-    /// The built-in class catalogue: each class and the facets it expects.
+    /// The classes: the built-in catalogue and the estate's own, each with
+    /// the facets it expects and the attributes of its own.
     Classes(ClassesArgs),
+    /// Define: class (an estate class, its facets and attributes).
+    #[command(subcommand)]
+    Define(DefineCmd),
+    /// Delete: class (an estate class no asset is of).
+    #[command(subcommand)]
+    Delete(DeleteCmd),
     /// Unite the assets that are one by the estate's rules.
     ///
     /// Without rules of its own the estate has one: the same serial number,
@@ -196,6 +204,26 @@ enum SetCmd {
     /// it, merged when it has it; every write is an event and names who
     /// wrote it.
     Facet(FacetSetArgs),
+    /// Set attribute values of an asset, each checked against its class:
+    /// an attribute the class does not name, or a value not of its type,
+    /// is refused. Every write is an event.
+    Attributes(AttributesSetArgs),
+}
+
+#[derive(Subcommand)]
+enum DefineCmd {
+    /// Define an estate class beside the built-in catalogue: the facets
+    /// an asset of it is expected to have and the attributes of its own
+    /// (a required one an asset lacks is a gap). Defining it again
+    /// replaces it.
+    Class(DefineClassArgs),
+}
+
+#[derive(Subcommand)]
+enum DeleteCmd {
+    /// Delete an estate class; refused while an asset is of it, and for a
+    /// built-in class.
+    Class(DeleteClassArgs),
 }
 
 #[derive(Subcommand)]
@@ -315,7 +343,7 @@ struct ListArgs {
     /// Only assets of this class; empty = every class
     #[arg(long, value_name = "CLASS", default_value = "")]
     class: String,
-    /// `true` = only assets that lack a facet their class expects
+    /// `true` = only assets that lack a facet or a required attribute their class expects
     #[arg(long, value_name = "GAPS", num_args = 0..=1, default_missing_value = "true",
           action = clap::ArgAction::Set, default_value_t = false)]
     gaps: bool,
@@ -356,6 +384,49 @@ struct FacetSetArgs {
 
 #[derive(clap::Args)]
 struct ClassesArgs {
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DefineClassArgs {
+    /// The class code: lower-case letters, digits and `-` (`infusion-pump`);
+    /// a built-in code is refused
+    #[arg(long, value_name = "CODE")]
+    code: String,
+    /// What the class is called; empty = its code
+    #[arg(long, value_name = "TITLE", default_value = "")]
+    title: String,
+    /// The facets an asset of the class is expected to have, a comma list
+    /// (`physical,connectivity`); empty = none
+    #[arg(long, value_name = "EXPECTS", default_value = "")]
+    expects: String,
+    /// An attribute of the class, `name[:type][:required]` — type `text`
+    /// (the default), `number`, `bool` or `date`; repeat it (`--attribute
+    /// udi:text:required --attribute safety-class`)
+    #[arg(long, value_name = "ATTRIBUTE")]
+    attribute: Vec<String>,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DeleteClassArgs {
+    /// The estate class's code
+    #[arg(long, value_name = "CODE")]
+    code: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct AttributesSetArgs {
+    /// The asset's id, or the first hex digits of it
+    #[arg(long, value_name = "ID")]
+    id: String,
+    /// A value, `name=value`; repeat it; the class names the attributes
+    #[arg(long = "set", value_name = "SET", required = true)]
+    set: Vec<String>,
     #[command(flatten)]
     common: Common,
 }
@@ -466,14 +537,22 @@ fn pick(s: &AsumStore, p: &Pick) -> Asset {
     found.unwrap_or_else(|e| store_failed(e)).unwrap_or_else(|| fail(1101, &[("key", &key)]))
 }
 
-/// The summary row of an asset.
-fn row(a: &Asset) -> Value {
+/// What `a` lacks of what its class expects (built-in or the estate's).
+fn lacks_of(s: &AsumStore, a: &Asset) -> Option<Lacks> {
+    s.lacks(a).unwrap_or_else(|e| asum_failed(e))
+}
+
+/// The summary row of an asset: `gaps` the facets its class expects and it
+/// lacks (null for a class nobody defined), `missing_attributes` the
+/// required attributes of its class it lacks.
+fn row(a: &Asset, l: Option<&Lacks>) -> Value {
     json!({
         "id": a.id.to_hex(),
         "name": a.name,
         "class": a.class_code(),
         "facets": a.facet_kinds(),
-        "gaps": gaps_of(a),
+        "gaps": l.map(|l| l.facets.clone()),
+        "missing_attributes": l.map(|l| l.attributes.clone()).unwrap_or_default(),
         "last_seen": last_sighting(a).map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
     })
 }
@@ -499,12 +578,15 @@ fn evidence_rows(a: &Asset) -> Vec<Value> {
     out
 }
 
-fn text_row(a: &Asset) -> String {
+fn text_row(a: &Asset, l: Option<&Lacks>) -> String {
     let facets: Vec<&str> = a.facet_kinds().iter().map(|f| f.as_str()).collect();
-    let gaps = match gaps_of(a) {
-        Some(g) if !g.is_empty() => format!("  gaps {}", g.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(",")),
+    let mut gaps = match l {
+        Some(g) if !g.facets.is_empty() => format!("  gaps {}", g.facets.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(",")),
         _ => String::new(),
     };
+    if let Some(g) = l.filter(|g| !g.attributes.is_empty()) {
+        gaps.push_str(&format!("  lacks {}", g.attributes.join(",")));
+    }
     format!("{}  {:<28} {:<18} {}{}", &a.id.to_hex()[..12], a.name, a.class_code(), facets.join(","), gaps)
 }
 
@@ -550,7 +632,9 @@ fn show(a: ShowArgs) {
     let s = a.common.open_read();
     let asset = pick(&s, &a.pick);
     let history = s.history(&asset.id).unwrap_or_else(|e| store_failed(e));
-    let class = asum_stor::facets::class_of(&asset.class_code());
+    let class = s.class(&asset.class_code()).unwrap_or_else(|e| asum_failed(e));
+    let lacks = lacks_of(&s, &asset);
+    let attributes = s.attributes(&asset.id).unwrap_or_else(|e| asum_failed(e));
     let events: Vec<Value> = history
         .iter()
         .map(|(on, e)| {
@@ -569,7 +653,7 @@ fn show(a: ShowArgs) {
         .into_iter()
         .filter(|r| r.asset == asset.id.to_hex())
         .collect();
-    let mut text = text_row(&asset);
+    let mut text = text_row(&asset, lacks.as_ref());
     for e in &evidence {
         text.push_str(&format!(
             "\n  {:<12} {:<8} {:.2} {} {}",
@@ -593,7 +677,9 @@ fn show(a: ShowArgs) {
             "class": asset.class_code(),
             "class_title": class.as_ref().map(|c| c.title.clone()),
             "facets": asset.facet_kinds(),
-            "gaps": gaps_of(&asset),
+            "gaps": lacks.as_ref().map(|l| l.facets.clone()),
+            "missing_attributes": lacks.as_ref().map(|l| l.attributes.clone()).unwrap_or_default(),
+            "attributes": attributes,
             "evidence": evidence,
             "reviews": reviews,
             "asset": asset,
@@ -608,17 +694,18 @@ fn list(a: ListArgs) {
     let s = a.common.open_read();
     let assets = s.all_assets().unwrap_or_else(|e| store_failed(e));
     let now = chrono::Utc::now();
-    let rows: Vec<&Asset> = assets
+    let rows: Vec<(&Asset, Option<Lacks>)> = assets
         .iter()
         .filter(|x| want.is_none_or(|f| x.has_facet(f)))
         .filter(|x| a.class.trim().is_empty() || x.class_code() == a.class.trim())
-        .filter(|x| !a.gaps || gaps_of(x).is_some_and(|g| !g.is_empty()))
         .filter(|x| a.stale == 0 || is_stale(x, now, a.stale))
+        .map(|x| (x, lacks_of(&s, x)))
+        .filter(|(_, l)| !a.gaps || l.as_ref().is_some_and(|g| !g.is_empty()))
         .collect();
     msg(1002, &[("count", &rows.len().to_string())]);
     a.common.report(
-        &Value::Array(rows.iter().map(|x| row(x)).collect()),
-        &rows.iter().map(|x| text_row(x)).collect::<Vec<_>>().join("\n"),
+        &Value::Array(rows.iter().map(|(x, l)| row(x, l.as_ref())).collect()),
+        &rows.iter().map(|(x, l)| text_row(x, l.as_ref())).collect::<Vec<_>>().join("\n"),
     );
 }
 
@@ -674,14 +761,72 @@ fn facet_set(a: FacetSetArgs) {
 }
 
 fn classes(a: ClassesArgs) {
-    let all = builtin_classes();
+    let s = a.common.open_read();
+    let all = s.all_classes().unwrap_or_else(|e| asum_failed(e));
     msg(1004, &[("count", &all.len().to_string())]);
     let text = all
         .iter()
-        .map(|c| format!("{:<18} {:<26} {}", c.code, c.title, c.expects.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(",")))
+        .map(|c| {
+            let attrs = c.attributes.iter().map(|x| format!("{}:{}{}", x.name, x.kind, if x.required { ":required" } else { "" })).collect::<Vec<_>>();
+            format!(
+                "{:<18} {:<26} {:<8} {}{}",
+                c.code,
+                c.title,
+                c.origin,
+                c.expects.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(","),
+                if attrs.is_empty() { String::new() } else { format!("  attributes {}", attrs.join(",")) }
+            )
+        })
         .collect::<Vec<_>>()
         .join("\n");
     a.common.report(&serde_json::to_value(&all).unwrap_or_default(), &text);
+}
+
+/// A comma list of facet names (empty = none).
+fn facet_list(v: &str) -> Vec<FacetKind> {
+    v.split(',').map(str::trim).filter(|x| !x.is_empty()).map(facet_kind).collect()
+}
+
+fn define_class(a: DefineClassArgs) {
+    let expects = facet_list(&a.expects);
+    let attributes: Vec<Attribute> = a
+        .attribute
+        .iter()
+        .map(|x| Attribute::parse(x).unwrap_or_else(|why| fail(1120, &[("reason", &why)])))
+        .collect();
+    let s = a.common.open_for_write("asum");
+    let (c, existed) = s.define_class(&a.code, &a.title, expects, attributes).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1120, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    msg(1050, &[("code", &c.code), ("how", if existed { "redefined" } else { "defined" }), ("facets", &c.expects.len().to_string()), ("attributes", &c.attributes.len().to_string())]);
+    a.common.report(&serde_json::to_value(&c).unwrap_or_default(), &format!("{} {}", c.code, if existed { "redefined" } else { "defined" }));
+}
+
+fn delete_class(a: DeleteClassArgs) {
+    let s = a.common.open_for_write("asum");
+    let gone = s.delete_class(a.code.trim()).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1121, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    if !gone {
+        fail(1122, &[("code", a.code.trim())]);
+    }
+    msg(1051, &[("code", a.code.trim())]);
+    a.common.report(&json!({ "code": a.code.trim(), "deleted": true }), &format!("{} deleted", a.code.trim()));
+}
+
+fn set_attributes(a: AttributesSetArgs) {
+    let values = set_values(&a.set);
+    let Some(map) = values.as_object().filter(|o| !o.is_empty()).cloned() else { fail(1109, &[]) };
+    let s = a.common.open_for_write("asum");
+    let asset = by_id(&s, &a.id);
+    let all = s.set_attributes(&asset.id, &map).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1123, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    msg(1052, &[("count", &map.len().to_string()), ("id", &asset.id.to_hex()), ("name", &asset.name)]);
+    a.common.report(&json!({ "id": asset.id.to_hex(), "attributes": all }), &format!("{} {}", &asset.id.to_hex()[..12], all));
 }
 
 fn merge(a: MergeArgs) {
@@ -917,6 +1062,9 @@ fn main() -> anyhow::Result<()> {
         Cmd::List(a) => list(a),
         Cmd::Set(SetCmd::Facet(a)) => facet_set(a),
         Cmd::Classes(a) => classes(a),
+        Cmd::Define(DefineCmd::Class(a)) => define_class(a),
+        Cmd::Delete(DeleteCmd::Class(a)) => delete_class(a),
+        Cmd::Set(SetCmd::Attributes(a)) => set_attributes(a),
         Cmd::Merge(a) => merge(a),
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
@@ -1047,12 +1195,13 @@ mod tests {
         let assets = s.all_assets().unwrap();
         assert_eq!(assets.len(), 3);
         for x in &assets {
-            let r = row(x);
+            let l = s.lacks(x).unwrap();
+            let r = row(x, l.as_ref());
             assert_eq!(r["id"], json!(x.id.to_hex()));
             assert_eq!(r["class"], json!(x.class_code()));
             assert!(r["facets"].is_array());
             assert!(r["last_seen"].is_string(), "discovery saw it: {r}");
-            let t = text_row(x);
+            let t = text_row(x, l.as_ref());
             assert!(t.starts_with(&x.id.to_hex()[..12]) && t.contains(&x.name), "{t}");
             // the text row says `gaps` exactly when the class expects a facet the asset lacks
             assert_eq!(t.contains("  gaps "), gaps_of(x).is_some_and(|g| !g.is_empty()), "{t}");

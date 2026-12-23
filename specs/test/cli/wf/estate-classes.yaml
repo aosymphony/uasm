@@ -1,0 +1,79 @@
+# AO workflow — scenario: estate-classes
+#
+# The estate defines classes of its own beside the built-in catalogue: a
+# medical infusion pump with its UDI and an OT controller with its safety
+# class and network zone. An asset of such a class lacks what the class
+# expects — facets and required attributes — until they are written; an
+# attribute the class does not name, a value not of its type, a built-in
+# code and a class still in use are refused.
+name: estate-classes
+description: |-
+  Scenario: estate classes with expected facets and typed attributes; the
+  gaps by attribute; the refusals.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: two-classes-of-the-estate
+  command: >-
+    aoex asum define class --code infusion-pump --title "Infusion pump" --expects physical,connectivity
+    --attribute udi:text:required --attribute safety-class --attribute dose-ml:number --store "${STORE}" > /dev/null 2> "${SCRATCH}"/d.err
+    && grep -q "ASUM1050S" "${SCRATCH}"/d.err
+    && aoex asum define class --code plc --title "Programmable controller" --expects compute,connectivity
+    --attribute network-zone:text:required --attribute sil:number --store "${STORE}" > /dev/null
+    && aoex asum classes --store "${STORE}" > "${SCRATCH}"/classes.json
+    && python3 -c 'import json,sys; c={x["code"]: x for x in json.load(open(sys.argv[1]))}; sys.exit(not (c["pump"]["origin"]=="builtin" and c["plc"]["origin"]=="estate" and c["infusion-pump"]["attributes"][0]=={"name":"udi","kind":"text","required":True}))' "${SCRATCH}"/classes.json
+    && aoex asum classes --store "${STORE}" --output text | grep -E "^plc .*estate .*network-zone:text:required"
+- name: an-asset-of-the-class-lacks-its-attributes
+  command: >-
+    python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); a["class"]="infusion-pump"; json.dump(a, open(sys.argv[2], "w"))' "${FIXTURES}"/ct-console.json "${SCRATCH}"/pump.json
+    && aoex asum ingest --store "${STORE}" --files "${SCRATCH}"/pump.json > /dev/null
+    && aoex asum list --gaps true --store "${STORE}" > "${SCRATCH}"/gaps.json
+    && aoex util assert --file "${SCRATCH}"/gaps.json --len 1
+    && aoex util assert --file "${SCRATCH}"/gaps.json --path 0.class --eq infusion-pump
+    && aoex util assert --file "${SCRATCH}"/gaps.json --path 0.missing_attributes.0 --eq udi
+    && aoex asum list --gaps true --store "${STORE}" --output text | grep -q "lacks udi"
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/stats.json
+    && aoex util assert --file "${SCRATCH}"/stats.json --path gaps --eq 1
+- name: attributes-are-typed-and-close-the-gap
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/gaps.json);
+    rc=0; aoex asum set attributes --id "$id" --set colour=red --store "${STORE}" > /dev/null 2> "${SCRATCH}"/a.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1123E" "${SCRATCH}"/a.err
+    && rc=0 && { aoex asum set attributes --id "$id" --set dose-ml=much --store "${STORE}" > /dev/null 2> "${SCRATCH}"/n.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "ASUM1123E" "${SCRATCH}"/n.err
+    && aoex asum set attributes --id "$id" --set "udi=(01)04012345678901" --set dose-ml=2.5 --store "${STORE}" > "${SCRATCH}"/set.json 2> "${SCRATCH}"/set.err
+    && grep -q "ASUM1052S" "${SCRATCH}"/set.err
+    && aoex util assert --file "${SCRATCH}"/set.json --path attributes.dose-ml --eq 2.5
+    && aoex asum list --gaps true --store "${STORE}" > "${SCRATCH}"/nogaps.json
+    && aoex util assert --file "${SCRATCH}"/nogaps.json --len 0
+    && aoex asum show --id "$id" --store "${STORE}" > "${SCRATCH}"/show.json
+    && aoex util assert --file "${SCRATCH}"/show.json --path attributes.udi --eq "(01)04012345678901"
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; sys.exit(e[-1]["what"]!="attributes-set")' "${SCRATCH}"/show.json
+- name: what-does-not-fit-is-refused
+  command: >-
+    rc=0; aoex asum define class --code pump --store "${STORE}" > /dev/null 2> "${SCRATCH}"/b.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1120E" "${SCRATCH}"/b.err
+    && rc=0 && { aoex asum define class --code x --attribute dose:litre --store "${STORE}" > /dev/null 2> "${SCRATCH}"/t.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "ASUM1120E" "${SCRATCH}"/t.err
+    && rc=0 && { aoex asum delete class --code nothing --store "${STORE}" > /dev/null 2> "${SCRATCH}"/n.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "ASUM1122E" "${SCRATCH}"/n.err
+    && rc=0 && { aoex asum delete class --code infusion-pump --store "${STORE}" > /dev/null 2> "${SCRATCH}"/u.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "ASUM1121E" "${SCRATCH}"/u.err
+    && aoex asum delete class --code plc --store "${STORE}" > /dev/null 2> "${SCRATCH}"/del.err
+    && grep -q "ASUM1051S" "${SCRATCH}"/del.err
+edges:
+- from: two-classes-of-the-estate
+  to: an-asset-of-the-class-lacks-its-attributes
+- from: an-asset-of-the-class-lacks-its-attributes
+  to: attributes-are-typed-and-close-the-gap
+- from: attributes-are-typed-and-close-the-gap
+  to: what-does-not-fit-is-refused

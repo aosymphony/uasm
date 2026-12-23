@@ -64,6 +64,9 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `list` | survey | no | no |
 | `set facet` | record | yes | yes |
 | `classes` | survey | no | no |
+| `define class` | record | yes | yes |
+| `delete class` | record | yes | yes |
+| `set attributes` | record | yes | yes |
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
@@ -127,7 +130,35 @@ aoex asum set facet --id HEX --facet FACET [--set KEY=VALUE]… [--output json O
 aoex asum classes
 ```
 
-- Answers the built-in catalogue: code, title and the facets each class expects.
+- Answers every class: the built-in catalogue (`origin` `builtin`) and the estate's own (`origin` `estate`) — code, title, the facets each class expects and its attributes.
+
+## define class
+
+```
+aoex asum define class --code CODE [--title TITLE] [--expects FACETS] [--attribute NAME[:TYPE][:required]]…
+```
+
+- Defines an estate class beside the built-in catalogue; defining it again replaces it (`ASUM1050S`).
+- `--expects`: the facets an asset of the class is expected to have, a comma list (`physical,connectivity`).
+- `--attribute`: an attribute of the class; type `text` (default), `number`, `bool` or `date`; `required` makes a missing value a gap. Repeat it.
+- A built-in code, a bad code, an unknown facet or type, an attribute named twice is refused (`ASUM1120E`).
+
+## delete class
+
+```
+aoex asum delete class --code CODE
+```
+
+- Deletes an estate class (`ASUM1051S`); refused for a built-in class and while an asset is of the class (`ASUM1121E`); an unknown code is `ASUM1122E`.
+
+## set attributes
+
+```
+aoex asum set attributes --id ID --set NAME=VALUE…
+```
+
+- Writes attribute values of an asset, each checked against its class: an attribute the class does not name, or a value not of its type, is refused and nothing is written (`ASUM1123E`).
+- Every write is an `attributes-set` event (`ASUM1052S`); `show` answers the asset's `attributes` and `missing_attributes`, `list --gaps true` lists the assets that lack a required one.
 
 ## merge
 

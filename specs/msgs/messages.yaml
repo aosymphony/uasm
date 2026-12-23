@@ -84,6 +84,15 @@ messages:
   1041:
     severity: W
     text: "asset {id} ({name}) drifts from its event log: {reason}"
+  1050:
+    severity: S
+    text: "class {code} {how}: {facets} expected facet(s), {attributes} attribute(s)"
+  1051:
+    severity: S
+    text: "class {code} deleted"
+  1052:
+    severity: S
+    text: "{count} attribute value(s) set on {id} ({name})"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -124,6 +133,18 @@ messages:
   1116:
     severity: E
     text: "refused: {reason} — nothing was written"
+  1120:
+    severity: E
+    text: "the class is refused: {reason} — nothing was written"
+  1121:
+    severity: E
+    text: "the class is not deleted: {reason}"
+  1122:
+    severity: E
+    text: "there is no estate class {code}"
+  1123:
+    severity: E
+    text: "the attribute values are refused: {reason} — nothing was written"
   1117:
     severity: E
     text: "name the asset to check: --id ID, or --all true for every asset the log knows"

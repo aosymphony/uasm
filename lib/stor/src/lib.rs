@@ -63,6 +63,7 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub mod classes;
 pub mod contracts;
 pub mod costs;
 pub mod documents;
