@@ -1045,7 +1045,7 @@ mod tests {
     fn a_real_take_in_is_kept_and_a_dry_run_is_not() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("register.json");
-        std::fs::write(&p, r#"{"assets":{"PMP-01":{"name":"pump","class":"pump"}}}"#).unwrap();
+        std::fs::write(&p, r#"{"assets":{"PMP-01":{"name":"pump","class":"pump","state":"in-service"}}}"#).unwrap();
         let s = store();
         s.migrate_from_aspm(&p, false).unwrap();
         assert!(s.take_ins().unwrap().is_empty(), "a dry run is no take-in");
