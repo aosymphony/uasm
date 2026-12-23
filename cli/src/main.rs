@@ -24,11 +24,11 @@ use std::path::PathBuf;
 
 use clap::{CommandFactory, Parser, Subcommand};
 use ifas_entity::store::AssetStore;
-use ifas_entity::{builtin_classes, Asset, FacetEvidence, FacetKind, Relationship};
+use ifas_entity::{Asset, FacetEvidence, FacetKind, Relationship};
 use serde_json::{json, Value};
 use asum_stor::manage::{is_stale, last_sighting};
 use asum_stor::classes::{Attribute, Lacks};
-use asum_stor::{facets::gaps_of, AsumError, AsumStore};
+use asum_stor::{AsumError, AsumStore};
 
 mod accounts;
 
@@ -1078,6 +1078,8 @@ fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use asum_stor::facets::gaps_of;
+    use ifas_entity::builtin_classes;
 
     #[test]
     fn the_clap_tree_is_consistent() {
