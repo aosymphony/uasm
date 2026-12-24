@@ -6,7 +6,8 @@
 # Message id: ASUM<NNNN><severity>, e.g. ASUM1001S.
 #   severity: I info · W warning · E error · S success · T trace
 # Numbering blocks keep ids stable as the family grows:
-#   9001-9099  the store, the files, the account plane
+#   9001-9099  the store, the files, the account plane (9050-9059: the
+#              organisations kept apart)
 #   1000-1099  the register — what a verb did
 #   1100-1199  the register — what a verb refused, one per rule
 family: asum
@@ -35,6 +36,28 @@ messages:
   9013:
     severity: E
     text: "signed in as {user}: --by {by} names another account"
+  # ── the organisations kept apart (setting asum.tenants.separate) ──
+  9050:
+    severity: E
+    text: "--tenant {tenant}: this estate keeps one register for every organisation (setting asum.tenants.separate)"
+  9051:
+    severity: E
+    text: "{user} belongs to no organisation, and this estate keeps its organisations apart — `aoex usrm set account-level --user {user} --organisation <name>`"
+  9052:
+    severity: E
+    text: "{user} works in the organisation {own}, not in {tenant}"
+  9053:
+    severity: E
+    text: "{user} works in the organisation {own}: its register is the organisation's, not {store}"
+  9054:
+    severity: E
+    text: "{name} is not an organisation's name — lowercase letters, digits, - _ and ."
+  9055:
+    severity: E
+    text: "there is no organisation {tenant} (aoex usrm list organisations)"
+  9056:
+    severity: E
+    text: "{command} reads another store by its path: where the organisations are kept apart, only a role across them runs it"
   # ── what a verb did ──────────────────────────────────────────────
   1001:
     severity: S
@@ -78,21 +101,46 @@ messages:
   1033:
     severity: I
     text: "{asset} merged into {into} by {by}"
+  # ── identification rules, authority, reconciliation ──────────────
   1040:
     severity: I
-    text: "{checked} asset(s) checked against their event log: {agree} agree, {drift} drift, {unrecorded} written before the log kept states"
+    text: "define dry run: identification rule {name} ({keys}; class {class}; priority {priority}) would be {what}; by the rules then {groups} group(s) of {assets} asset(s) are one — nothing changed"
   1041:
-    severity: W
-    text: "asset {id} ({name}) drifts from its event log: {reason}"
-  1050:
     severity: S
-    text: "class {code} {how}: {facets} expected facet(s), {attributes} attribute(s)"
+    text: "identification rule {name} {what} ({keys}; class {class}; priority {priority}); by the rules now {groups} group(s) of {assets} asset(s) are one — aoex asum reconcile unites them"
+  1042:
+    severity: I
+    text: "{count} identification rule(s), {authorities} field(s) with an authority"
+  1043:
+    severity: I
+    text: "delete dry run: identification rule {name} would be deleted; {left} rule(s) would be left — nothing changed"
+  1044:
+    severity: S
+    text: "identification rule {name} deleted; {left} rule(s) left"
+  1045:
+    severity: W
+    text: "no identification rule is left: merge and reconcile join no assets until one is defined"
+  1046:
+    severity: I
+    text: "set authority dry run: {fields} — {source} would be the authority, its value kept over every other source's; {decides} open review(s) it would decide at the next reconcile — nothing changed"
+  1047:
+    severity: S
+    text: "authority set: {fields} — {source}; {decides} open review(s) it decides at the next reconcile (aoex asum reconcile)"
+  1048:
+    severity: S
+    text: "authority taken away: {fields} — the guard asks a person again"
+  1050:
+    severity: I
+    text: "reconcile dry run: {groups} group(s) of {assets} asset(s) would be united, {decided} value(s) decided by the rules' authority, {open} review(s) left to a person — nothing changed"
   1051:
     severity: S
-    text: "class {code} deleted"
+    text: "reconciled: {groups} group(s) of {assets} asset(s) united, {decided} value(s) decided by the rules' authority, {open} review(s) left to a person"
   1052:
-    severity: S
-    text: "{count} attribute value(s) set on {id} ({name})"
+    severity: W
+    text: "{field} on {name}: {kept} ({kept_from}) kept, {dropped} ({dropped_from}) dropped — by the authority ({how})"
+  1053:
+    severity: I
+    text: "nothing to reconcile: no assets are one and no open review is decided by the rules ({open} left to a person)"
   # ── what a verb refused, one per rule ────────────────────────────
   1101:
     severity: E
@@ -135,7 +183,10 @@ messages:
     text: "refused: {reason} — nothing was written"
   1120:
     severity: E
-    text: "the class is refused: {reason} — nothing was written"
+    text: "no identification rule {name} — aoex asum list identification-rule names them"
+  1117:
+    severity: E
+    text: "name the asset to check: --id ID, or --all true for every asset the log knows"
   1121:
     severity: E
     text: "the class is not deleted: {reason}"
@@ -145,9 +196,24 @@ messages:
   1123:
     severity: E
     text: "the attribute values are refused: {reason} — nothing was written"
-  1117:
+  1140:
+    severity: I
+    text: "{checked} asset(s) checked against their event log: {agree} agree, {drift} drift, {unrecorded} written before the log kept states"
+  1141:
+    severity: W
+    text: "asset {id} ({name}) drifts from its event log: {reason}"
+  1144:
+    severity: S
+    text: "class {code} {how}: {facets} expected facet(s), {attributes} attribute(s)"
+  1145:
+    severity: S
+    text: "class {code} deleted"
+  1146:
+    severity: S
+    text: "{count} attribute value(s) set on {id} ({name})"
+  1147:
     severity: E
-    text: "name the asset to check: --id ID, or --all true for every asset the log knows"
+    text: "the class is refused: {reason} — nothing was written"
   # ── the dry run (ao-clap command-spec dry_run; block 8120-8129 in
   # every family) ──────────────────────────────────────────────────
   8120:
