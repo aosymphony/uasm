@@ -8,6 +8,17 @@ about_long: |-
   what it is called is its class. Every change of an asset is an
   event, and nothing in the log is edited or deleted. aspm and
   asim feed the register; discovery streams into it.
+parameters:
+  tenant:
+    help: |-
+      The organisation whose register this is, on an estate
+      that keeps its organisations apart (setting
+      asum.tenants.separate); empty = the account's own. Only
+      a role of asum.tenants.across-roles names another
+    type: string
+    value: TENANT
+    default: ''
+    global: true
 commands:
   classes:
     about: |-
@@ -36,7 +47,8 @@ commands:
   define:
     about: |-
       Define: class (an estate class, its facets and attributes),
-      subscription, manufacturer, model
+      subscription, manufacturer, model, identification-rule (when two
+      assets are one)
     compiled: true
     commands:
       class:
@@ -75,6 +87,71 @@ commands:
             type: string
             value: ATTRIBUTE
             repeatable: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+      identification-rule:
+        about: |-
+          Define (or replace, by name) an identification rule: two assets
+          that hold the same value for every key of it are one. Of two
+          assets, the first rule by priority that finds a value of every
+          key on both sides decides — one when they agree, two when they
+          differ
+        parameters:
+          name:
+            help: |-
+              The rule's name (a rule of the same name is replaced)
+            type: string
+            value: NAME
+            required: true
+          keys:
+            help: |-
+              The keys, comma-separated, all of which must agree:
+              serial, fqdn, mac, ip, wwn, guid, cloud, name, class,
+              manufacturer, model, place
+            type: string
+            value: KEYS
+            required: true
+            repeatable: true
+          class:
+            help: |-
+              The class the rule holds for (both assets of it); empty
+              = every class
+            type: string
+            value: CLASS
+            default: ''
+          priority:
+            help: |-
+              The lower, the earlier the rule is asked
+            type: uint
+            value: PRIORITY
+            default: '100'
+          dry-run:
+            help: |-
+              `true` = report the rule and what the rules would unite
+              then, change nothing
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
           store:
             help: |-
               The store — one redb file. Empty =
@@ -239,7 +316,9 @@ commands:
             - text
             global: true
   delete:
-    about: 'Delete: class (an estate class no asset is of)'
+    about: |-
+      Delete: class (an estate class no asset is of),
+      identification-rule
     compiled: true
     commands:
       class:
@@ -253,6 +332,43 @@ commands:
             type: string
             value: CODE
             required: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+      identification-rule:
+        about: Delete an identification rule
+        parameters:
+          name:
+            help: |-
+              The rule's name
+            type: string
+            value: NAME
+            required: true
+          dry-run:
+            help: |-
+              `true` = report what would be deleted, change nothing
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
           store:
             help: |-
               The store — one redb file. Empty =
@@ -672,7 +788,9 @@ commands:
     about: |-
       The register, or the part of it with a facet, of a class, with
       gaps, or that filters over any field match — today, or as of a
-      past day
+      past day; `list identification-rule`: the estate's
+      identification rules
+    compiled: true
     parameters:
       facet:
         help: |-
@@ -740,6 +858,11 @@ commands:
         - json
         - text
         global: true
+    commands:
+      identification-rule:
+        about: |-
+          The estate's identification rules in the order they are asked,
+          the values that say nothing, and the fields with an authority
   merge:
     about: Unite the assets that are one by the estate's rules
     about_long: |-
@@ -866,8 +989,52 @@ commands:
         - json
         - text
         global: true
+  reconcile:
+    about: Reconcile the register by the estate's rules
+    about_long: |-
+      Reconcile the register by the estate's rules.
+
+      Unites the assets the identification rules make one — where
+      two of them hold different values of a guarded field
+      (manufacturer, model, serial, place, mass), the value of the
+      source with the authority is kept, not the older asset's — and
+      decides every open review the authority decides. `--dry-run
+      true` (the default) reports what it would do and changes
+      nothing.
+    parameters:
+      dry-run:
+        help: |-
+          `true` (default) = report what would be united and
+          decided, change nothing
+        type: enum
+        value: DRY_RUN
+        default: 'true'
+        possible_values:
+        - 'true'
+        - 'false'
+      store:
+        help: |-
+          The store — one redb file. Empty =
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
+        type: path
+        value: STORE
+        global: true
+      output:
+        help: |-
+          How the verb answers on stdout: `json` (default) or
+          `text` (one readable line per row)
+        type: enum
+        value: OUTPUT
+        default: json
+        possible_values:
+        - json
+        - text
+        global: true
   set:
-    about: 'Set: facet (write what an asset is made of)'
+    about: |-
+      Set: facet (write what an asset is made of), authority (whose
+      word counts for a field)
     compiled: true
     commands:
       attributes:
@@ -890,6 +1057,56 @@ commands:
             value: SET
             required: true
             repeatable: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+      authority:
+        about: |-
+          Make one source the authority for a field: its value is kept
+          over every other source's, in a feed and in a reconcile, and
+          nobody is asked
+        parameters:
+          facet:
+            help: |-
+              The field: `physical.place` (manufacturer, model,
+              serial, place, mass_kg), `physical` = every guarded
+              field of the facet, `*` = every guarded field
+            type: string
+            value: FACET
+            required: true
+          source:
+            help: |-
+              The source whose value counts: a family (disc, asim,
+              aspm), `manual` (what people write: set facet, a decided
+              review), or `none` = take the authority away
+            type: string
+            value: SOURCE
+            required: true
+          dry-run:
+            help: |-
+              `true` = report what would change, change nothing
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
           store:
             help: |-
               The store — one redb file. Empty =
@@ -1046,6 +1263,19 @@ commands:
             - attribute
             - store
             - output
+          define identification-rule:
+            about: |-
+              Define (or replace, by name) an identification rule: two assets
+              that hold the same value for every key of it are one. Of two
+              assets, the first rule by priority that finds a value of every
+              key on both sides decides — one when they agree, two when they
+              differ
+            parameters:
+            - keys
+            - class
+            - priority
+            - store
+            - output
           define manufacturer:
             about: |-
               Define a manufacturer of the model catalogue and the names it
@@ -1087,6 +1317,11 @@ commands:
               a built-in class
             parameters:
             - code
+            - store
+            - output
+          delete identification-rule:
+            about: Delete an identification rule
+            parameters:
             - store
             - output
           delete subscription:
@@ -1159,7 +1394,8 @@ commands:
             about: |-
               The register, or the part of it with a facet, of a class, with
               gaps, or that filters over any field match — today, or as of a
-              past day
+              past day; `list identification-rule`: the estate's
+              identification rules
             parameters:
             - facet
             - class
@@ -1169,6 +1405,10 @@ commands:
             - at
             - store
             - output
+          list identification-rule:
+            about: |-
+              The estate's identification rules in the order they are asked,
+              the values that say nothing, and the fields with an authority
           merge:
             about: Unite the assets that are one by the estate's rules
             parameters:
@@ -1189,6 +1429,11 @@ commands:
             - manufacturer
             - store
             - output
+          reconcile:
+            about: Reconcile the register by the estate's rules
+            parameters:
+            - store
+            - output
           set attributes:
             about: |-
               Set attribute values of an asset, each checked against its
@@ -1197,6 +1442,15 @@ commands:
             parameters:
             - id
             - set
+            - store
+            - output
+          set authority:
+            about: |-
+              Make one source the authority for a field: its value is kept
+              over every other source's, in a feed and in a reconcile, and
+              nobody is asked
+            parameters:
+            - facet
             - store
             - output
           set facet:
