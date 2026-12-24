@@ -1,0 +1,105 @@
+# AO workflow — scenario: register-reconcile
+#
+# Two sources, one asset: aspm's CT scanner (place "radiology" on the
+# register) and the CT console discovery read over SNMP (place "room 2"),
+# the same serial. The estate defines its identification rules (one
+# replaced, one for a class, one deleted again), makes discovery the
+# authority for the place, and reconciles: the dry run names the group
+# and the decided place and changes nothing, the real run unites the two
+# and keeps discovery's place, and a second run finds nothing left.
+name: register-reconcile
+description: |-
+  Scenario: identification rules defined, listed and deleted; discovery
+  made the authority for the place; a reconcile unites a registered and
+  a discovered asset and the authoritative source's place wins.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: journey
+tasks:
+- name: two-sources
+  command: >-
+    aoex asum migrate --from aspm --source "${FIXTURES}"/aspm-assets.json --real true --store "${STORE}" > /dev/null
+    && aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/ct-console-disc.json > /dev/null
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path assets --eq 4
+- name: the-identification-rules
+  command: >-
+    aoex asum list identification-rule --store "${STORE}" > "${SCRATCH}"/r0.json 2> "${SCRATCH}"/r0.err
+    && grep -q "ASUM1042I" "${SCRATCH}"/r0.err
+    && aoex util assert --file "${SCRATCH}"/r0.json --path rules.0.name --eq serial
+    && aoex asum define identification-rule --name serial --keys serial --priority 10 --dry-run true --store "${STORE}" > "${SCRATCH}"/d0.json 2> "${SCRATCH}"/d0.err
+    && grep -q "ASUM1040I" "${SCRATCH}"/d0.err
+    && aoex util assert --file "${SCRATCH}"/d0.json --path would_unite.groups --eq 1
+    && aoex asum list identification-rule --store "${STORE}" > "${SCRATCH}"/r1.json
+    && aoex util assert --file "${SCRATCH}"/r1.json --path rules.0.priority --eq 100
+    && aoex asum define identification-rule --name serial --keys serial --priority 10 --store "${STORE}" > /dev/null 2> "${SCRATCH}"/d1.err
+    && grep -q "ASUM1041S" "${SCRATCH}"/d1.err
+    && aoex asum define identification-rule --name scanner-by-name --keys name,ip --class ct-scanner --priority 50 --store "${STORE}" > /dev/null
+    && aoex asum list identification-rule --store "${STORE}" > "${SCRATCH}"/r2.json
+    && aoex util assert --file "${SCRATCH}"/r2.json --path rules --len 2
+    && aoex util assert --file "${SCRATCH}"/r2.json --path rules.0.priority --eq 10
+    && aoex util assert --file "${SCRATCH}"/r2.json --path rules.1.class --eq ct-scanner
+    && aoex asum delete identification-rule --name scanner-by-name --dry-run true --store "${STORE}" > /dev/null 2> "${SCRATCH}"/x0.err
+    && grep -q "ASUM1043I" "${SCRATCH}"/x0.err
+    && aoex asum delete identification-rule --name scanner-by-name --store "${STORE}" > /dev/null 2> "${SCRATCH}"/x1.err
+    && grep -q "ASUM1044S" "${SCRATCH}"/x1.err
+    && aoex asum list identification-rule --store "${STORE}" > "${SCRATCH}"/r3.json
+    && aoex util assert --file "${SCRATCH}"/r3.json --path rules --len 1
+    && ! aoex asum delete identification-rule --name scanner-by-name --store "${STORE}" 2> "${SCRATCH}"/x2.err
+    && grep -q "ASUM1120E" "${SCRATCH}"/x2.err
+    && ! aoex asum define identification-rule --name weak --keys model,manufacturer --store "${STORE}" 2> "${SCRATCH}"/d2.err
+    && grep -q "ASUM1116E" "${SCRATCH}"/d2.err
+- name: discovery-is-the-authority-for-the-place
+  command: >-
+    aoex asum set authority --facet physical.place --source disc --dry-run true --store "${STORE}" > /dev/null 2> "${SCRATCH}"/a0.err
+    && grep -q "ASUM1046I" "${SCRATCH}"/a0.err
+    && aoex asum list identification-rule --store "${STORE}" > "${SCRATCH}"/r4.json
+    && aoex util assert --file "${SCRATCH}"/r4.json --path authorities --len 0
+    && aoex asum set authority --facet physical.place --source disc --store "${STORE}" > /dev/null 2> "${SCRATCH}"/a1.err
+    && grep -q "ASUM1047S" "${SCRATCH}"/a1.err
+    && aoex asum list identification-rule --store "${STORE}" > "${SCRATCH}"/r5.json
+    && aoex util assert --file "${SCRATCH}"/r5.json --path authorities.0.authority --eq disc
+- name: the-dry-run-names-the-group-and-the-place
+  command: >-
+    aoex asum reconcile --store "${STORE}" > "${SCRATCH}"/dry.json 2> "${SCRATCH}"/dry.err
+    && grep -q "ASUM1050I" "${SCRATCH}"/dry.err
+    && grep -q "ASUM1052W" "${SCRATCH}"/dry.err
+    && aoex util assert --file "${SCRATCH}"/dry.json --path groups --len 1
+    && aoex util assert --file "${SCRATCH}"/dry.json --path groups.0.rule --eq serial
+    && aoex util assert --file "${SCRATCH}"/dry.json --path decided.0.kept --eq "room 2"
+    && aoex util assert --file "${SCRATCH}"/dry.json --path decided.0.kept_from --eq disc
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s1.json
+    && aoex util assert --file "${SCRATCH}"/s1.json --path assets --eq 4
+- name: the-authoritative-place-wins
+  command: >-
+    aoex asum reconcile --dry-run false --store "${STORE}" > /dev/null 2> "${SCRATCH}"/real.err
+    && grep -q "ASUM1051S" "${SCRATCH}"/real.err
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s2.json
+    && aoex util assert --file "${SCRATCH}"/s2.json --path assets --eq 3
+    && aoex asum show --code aspm:CT-01 --store "${STORE}" > "${SCRATCH}"/ct.json
+    && aoex util assert --file "${SCRATCH}"/ct.json --path name --eq "CT scanner"
+    && aoex util assert --file "${SCRATCH}"/ct.json --path asset.facets.physical.place --eq "room 2"
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; sys.exit(not any(x.get("what")=="authority-decided" for x in e))' "${SCRATCH}"/ct.json
+- name: nothing-left-to-reconcile
+  command: >-
+    aoex asum reconcile --dry-run false --store "${STORE}" > /dev/null 2> "${SCRATCH}"/again.err
+    && grep -q "ASUM1053I" "${SCRATCH}"/again.err
+edges:
+- from: two-sources
+  to: the-identification-rules
+- from: the-identification-rules
+  to: discovery-is-the-authority-for-the-place
+- from: discovery-is-the-authority-for-the-place
+  to: the-dry-run-names-the-group-and-the-place
+- from: the-dry-run-names-the-group-and-the-place
+  to: the-authoritative-place-wins
+- from: the-authoritative-place-wins
+  to: nothing-left-to-reconcile
