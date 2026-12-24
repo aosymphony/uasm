@@ -13,22 +13,22 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 6 cases in 6 scenario files |
-| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 4 |
-| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 2 |
-| unit tests | `#[test]` in the crates' `src/` | 88 |
-| integration tests | `#[test]` in the crates' `tests/` | 3 |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 8 cases in 8 scenario files |
+| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 5 |
+| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 3 |
+| unit tests | `#[test]` in the crates' `src/` | 103 |
+| integration tests | `#[test]` in the crates' `tests/` | 4 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-asum` | 15 | 3 | 0 |
-| `asum-lib-stor` | 73 | 0 | 0 |
+| `aoex-asum` | 22 | 4 | 0 |
+| `asum-lib-stor` | 81 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-11 commands; 8 have every test kind their class requires.
+16 commands; 13 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -38,6 +38,14 @@ A scenario with cases names them; `exit` in the check column means only the exit
 |---|---|---|---|---|
 | `classes` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `classes` | unit | `aoex-asum` `classes_lists_the_builtin_catalogue_with_unique_codes` | test | classes lists the builtin catalogue with unique codes |
+| `define identification-rule` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `define identification-rule` | unit | `aoex-asum` `identification_rule_commands_take_their_flags` | test | identification rule commands take their flags |
+| `define identification-rule` | unit | `asum-lib-stor` `rules_are_defined_replaced_ordered_and_deleted_by_name` | test | rules are defined replaced ordered and deleted by name |
+| `define identification-rule` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `delete identification-rule` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `delete identification-rule` | unit | `aoex-asum` `identification_rule_commands_take_their_flags` | test | identification rule commands take their flags |
+| `delete identification-rule` | unit | `asum-lib-stor` `rules_are_defined_replaced_ordered_and_deleted_by_name` | test | rules are defined replaced ordered and deleted by name |
+| `delete identification-rule` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `delete policy` | — | — | — | excluded by the test plan |
 | `get policy` | — | — | — | excluded by the test plan |
 | `ingest` | cli | `aspm-and-discovery` | exit | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
@@ -45,17 +53,26 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `ingest` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `ingest` | cli | `migrate-asim` | exit | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `ingest` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `ingest` | cli | `register-reconcile` | exit | identification rules defined, listed and deleted |
+| `ingest` | cli | `tenants-separate` | exit | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `ingest` | unit | `asum-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `ingest` | unit | `asum-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `ingest` | unit | `asum-lib-stor` `ingest_is_all_or_nothing` | test | ingest is all or nothing |
 | `ingest` | integration | `iclm:asset-register` (asset-register) | exit | bind a host the asset register holds and one it does not, under each value of the setting iclm.assets.check. |
 | `ingest` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `ingest` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
 | `list` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `list` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `list` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `list` | cli | `tenants-separate` | asserted | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `list` | unit | `aoex-asum` `list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps` | test | list takes its filters and a row names id class facets and gaps |
 | `list` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
 | `list` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `list` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
+| `list identification-rule` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `list identification-rule` | unit | `aoex-asum` `identification_rule_commands_take_their_flags` | test | identification rule commands take their flags |
+| `list identification-rule` | unit | `asum-lib-stor` `rules_are_defined_replaced_ordered_and_deleted_by_name` | test | rules are defined replaced ordered and deleted by name |
+| `list identification-rule` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `merge` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `merge` | cli | `asim:asset-rules` (asset-rules) | asserted | the estate's own rules say which assets are one. |
@@ -72,6 +89,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `migrate` | cli | `merge-by-serial` | exit | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `migrate` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `migrate` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
+| `migrate` | cli | `register-reconcile` | exit | identification rules defined, listed and deleted |
 | `migrate` | unit | `asum-lib-stor` `the_aspm_register_migrates_once_and_its_source_stays` | test | the aspm register migrates once and its source stays |
 | `migrate` | unit | `asum-lib-stor` `a_aspm_asset_with_a_known_serial_merges_into_the_stored_one` | test | a aspm asset with a known serial merges into the stored one |
 | `migrate` | unit | `asum-lib-stor` `the_maker_every_event_and_every_field_of_aspms_own_register_come_along` | test | the maker every event and every field of aspms own register come along |
@@ -80,18 +98,33 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `migrate` | unit | `asum-lib-stor` `a_place_another_family_wrote_is_kept_and_aspms_waits_for_review` | test | a place another family wrote is kept and aspms waits for review |
 | `migrate` | unit | 4 more in `asum-lib-stor` | test | |
 | `migrate` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `migrate` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
+| `reconcile` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `reconcile` | unit | `aoex-asum` `set_authority_and_reconcile_take_their_flags` | test | set authority and reconcile take their flags |
+| `reconcile` | unit | `asum-lib-stor` `two_sources_one_asset_and_the_authority_wins_the_place` | test | two sources one asset and the authority wins the place |
+| `reconcile` | unit | `asum-lib-stor` `an_open_review_the_authority_decides_is_closed` | test | an open review the authority decides is closed |
+| `reconcile` | unit | `asum-lib-stor` `an_earlier_rule_whose_values_differ_keeps_two_assets_apart` | test | an earlier rule whose values differ keeps two assets apart |
+| `reconcile` | unit | `asum-lib-stor` `a_class_rule_holds_for_its_class_only` | test | a class rule holds for its class only |
+| `reconcile` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `set authority` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `set authority` | unit | `aoex-asum` `set_authority_and_reconcile_take_their_flags` | test | set authority and reconcile take their flags |
+| `set authority` | unit | `asum-lib-stor` `two_sources_one_asset_and_the_authority_wins_the_place` | test | two sources one asset and the authority wins the place |
+| `set authority` | unit | `asum-lib-stor` `an_authority_is_one_source_over_every_other_one` | test | an authority is one source over every other one |
+| `set authority` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `set facet` | unit | `aoex-asum` `the_set_facet_card_is_the_generated_atomic_card` | test | the set facet card is the generated atomic card |
 | `set facet` | unit | `aoex-asum` `set_facet_json_says_what_empty_means` | test | set facet json says what empty means |
 | `set facet` | unit | `asum-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `set facet` | unit | `asum-lib-stor` `a_class_and_facets_already_set_are_kept` | test | a class and facets already set are kept |
 | `set facet` | integration | `disc:bmc-redfish` (bmc-redfish) | exit | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
+| `set facet` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
 | `set policy` | — | — | — | excluded by the test plan |
 | `show` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `show` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `show` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `show` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `show` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
 | `show` | cli | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | cli | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | unit | `aoex-asum` `show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix` | test | show needs exactly one key and finds the asset by id prefix |
@@ -99,12 +132,16 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | integration | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | integration | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `show` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
 | `stats` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `stats` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `stats` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `stats` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `stats` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `stats` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `stats` | cli | `tenants-separate` | asserted | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `stats` | unit | `aoex-asum` `stats_counts_what_the_store_holds` | test | stats counts what the store holds |
+| `stats` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
 
 ## 3. Not tested yet
 
