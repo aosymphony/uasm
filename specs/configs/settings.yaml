@@ -1,7 +1,7 @@
 # THE SETTINGS CATALOGUE of the family asum — the format is the fleet's
 # (owned by ao-cfgs, `cfgs-lib`; described in ao-cfgs docs/md/
 # configuration.md). `aoex cfgs help asum` shows it; `aoex cfgs set key --key <key>
-# --value <value>` changes a setting in the file it lives in; the fgui Configuration
+# --value <value>` changes a setting in the file it lives in; the guip Configuration
 # window lists it with every family's.
 #
 # asum.storage.register lives in `$AO_HOME/config/asum/asum.env`, the runs keys in
@@ -98,3 +98,42 @@ settings:
       - { value: default, gives: "automatic: fast unless a step needs the scheduler (the fleet default auto)" }
       - { value: "no", gives: "every step of asum takes a slot and leaves a job record, as before the fast path" }
     applies: [next-command, "restart:ao-wfen.service"]
+  - key: asum.tenants.separate
+    group: security
+    scope: estate
+    store: env-file
+    file: config/asum/asum.env
+    env: AO_ASUM_TENANTS_SEPARATE
+    label: Organisations kept apart
+    type: bool
+    default: false
+    help: >-
+      true: every organisation of the estate (aoex usrm list organisations)
+      has a asum store of its own (its assets, relationships, aliases, events and gaps), and an account works only in the
+      one it belongs to, for reading and for changing, on the command line,
+      in its cards and through the REST API. false: one store holds the whole
+      estate's. The process environment can turn it on, never off. The store
+      that held everything stays where it is, for the roles that work in
+      every organisation.
+    examples:
+      - { value: "true", gives: "an account of one organisation never sees another's asum records" }
+      - { value: "false", gives: "one asum store for the estate" }
+    applies: [next-command]
+  - key: asum.tenants.across-roles
+    group: security
+    scope: estate
+    store: env-file
+    file: config/asum/asum.env
+    env: AO_ASUM_TENANTS_ACROSS_ROLES
+    label: Roles that work in every organisation
+    type: string
+    default: "admin,ao-platform-admin"
+    help: >-
+      The roles, comma separated, whose accounts work in every organisation's
+      asum store (--tenant, or the REST header AO-Tenant, names it) when
+      asum.tenants.separate is on. Read from $AO_HOME/config/asum/asum.env
+      only: a person's environment does not widen it.
+    examples:
+      - { value: "admin", gives: "only administrators name another organisation" }
+      - { value: "admin,record-rules", gives: "the service account of the record events too" }
+    applies: [next-command]

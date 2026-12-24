@@ -5,6 +5,11 @@
 //! A contract is a document of the register; that it COVERS an asset is the
 //! asset's record of the discipline [`COVER`] (key = the contract), so the
 //! cover follows a merge of the asset. Dates are days.
+//!
+//! A contract covers the assets of ANOTHER REGISTER too — the physical
+//! assets of aspm ([`REGISTERS`]): by REFERENCE, the register's name and
+//! the asset's code in it ([`Cover`], a document of its own), never a copy
+//! of the asset. What the asset is stays the other register's answer.
 
 use chrono::{Datelike, Months, NaiveDate, Utc};
 use ifas_entity::AssetId;
@@ -18,6 +23,12 @@ const KIND: &str = "contract";
 pub const COVER: &str = "contract";
 /// The kinds of contract.
 pub const KINDS: &[&str] = &["warranty", "lease", "support", "subscription", "maintenance"];
+/// The other registers whose assets a contract covers by reference: aspm,
+/// the register of the physical assets.
+pub const REGISTERS: &[&str] = &["aspm"];
+/// The register of this store's own assets, as `--register` names it.
+pub const OWN: &str = "asum";
+const COVER_KIND: &str = "contract-cover";
 /// How often a contract's cost is due.
 pub const PERIODS: &[&str] = &["once", "month", "quarter", "year"];
 
@@ -38,6 +49,10 @@ pub struct Contract {
     /// The supplier's own number of it.
     #[serde(default)]
     pub reference: String,
+    /// What it covers, e.g. `parts and labour`, `parts only`, `on-site
+    /// within 24 hours`; empty = not said.
+    #[serde(default)]
+    pub coverage: String,
     pub start: NaiveDate,
     /// The last day it runs; none = until it is cancelled.
     #[serde(default)]
@@ -118,6 +133,32 @@ pub fn months_between(from: NaiveDate, to: NaiveDate) -> u32 {
     match from.checked_add_months(Months::new(n)) {
         Some(d) if d > to => n - 1,
         _ => n,
+    }
+}
+
+/// THAT A CONTRACT COVERS AN ASSET OF ANOTHER REGISTER: a reference — the
+/// register ([`REGISTERS`]) and the asset's code in it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Cover {
+    pub contract: String,
+    pub register: String,
+    pub asset: String,
+    pub since: NaiveDate,
+    #[serde(default)]
+    pub by: String,
+}
+
+fn cover_key(contract: &str, register: &str, asset: &str) -> String {
+    format!("{contract}\u{0}{register}\u{0}{asset}")
+}
+
+/// A register a contract covers assets of by reference, as it is typed.
+pub fn register(s: &str) -> AsumResult<String> {
+    let r = s.trim().to_ascii_lowercase();
+    if REGISTERS.contains(&r.as_str()) {
+        Ok(r)
+    } else {
+        refused(format!("{s:?} is no register a contract covers by reference — {}", REGISTERS.join(", ")))
     }
 }
 
@@ -284,7 +325,7 @@ impl AsumStore {
     pub fn delete_contract(&self, id: &str) -> AsumResult<()> {
         self.atomically(|s| {
             let c = s.contract(id)?;
-            let n = s.covered(&c.id)?.len();
+            let n = s.covered(&c.id)?.len() + s.covered_elsewhere(&c.id)?.len();
             if n > 0 {
                 return refused(format!("contract {} covers {n} asset(s) — cancel it, or take them out first", c.id));
             }
@@ -335,6 +376,79 @@ impl AsumStore {
     }
 }
 
+impl AsumStore {
+    /// Put an asset of another register under a contract, by reference.
+    /// A contract already over is refused; whether the asset exists is the
+    /// caller's question to that register.
+    pub fn cover_elsewhere(&self, id: &str, register: &str, asset: &str, day: NaiveDate) -> AsumResult<Cover> {
+        let (register, asset) = (self::register(register)?, asset.trim().to_string());
+        if asset.is_empty() {
+            return refused("the asset's code is empty");
+        }
+        self.atomically(|s| {
+            let c = s.contract(id)?;
+            if matches!(c.state(day), "expired" | "cancelled") {
+                return refused(format!("contract {} is {}", c.id, c.state(day)));
+            }
+            let k = cover_key(&c.id, &register, &asset);
+            if s.document::<Cover>(COVER_KIND, &k)?.is_some() {
+                return refused(format!("contract {} covers {register}:{asset} already", c.id));
+            }
+            let x = Cover { contract: c.id.clone(), register: register.clone(), asset: asset.clone(), since: day, by: s.writer.lock().by.clone().unwrap_or_default() };
+            s.put_document(COVER_KIND, &k, &x)?;
+            let mut c = c;
+            c.history.push(s.stamp(format!("covers {register}:{asset}")));
+            s.put_document(KIND, &c.id, &c)?;
+            Ok(x)
+        })
+    }
+
+    /// Take an asset of another register out of a contract.
+    pub fn uncover_elsewhere(&self, id: &str, register: &str, asset: &str) -> AsumResult<()> {
+        let register = self::register(register)?;
+        self.atomically(|s| {
+            let mut c = s.contract(id)?;
+            let k = cover_key(&c.id, &register, asset.trim());
+            if s.document::<Cover>(COVER_KIND, &k)?.is_none() {
+                return refused(format!("contract {} does not cover {register}:{}", c.id, asset.trim()));
+            }
+            s.delete_document(COVER_KIND, &k)?;
+            c.history.push(s.stamp(format!("no longer covers {register}:{}", asset.trim())));
+            Ok(s.put_document(KIND, &c.id, &c)?)
+        })
+    }
+
+    /// The assets of other registers a contract covers, by register, then code.
+    pub fn covered_elsewhere(&self, id: &str) -> AsumResult<Vec<Cover>> {
+        let id = id.trim();
+        let mut v: Vec<Cover> = self.documents_of::<Cover>(COVER_KIND)?.into_iter().filter(|c| c.contract == id).collect();
+        v.sort_by(|a, b| (&a.register, &a.asset).cmp(&(&b.register, &b.asset)));
+        Ok(v)
+    }
+
+    /// The contracts over an asset of another register, by their last day.
+    pub fn contracts_elsewhere(&self, register: &str, asset: &str) -> AsumResult<Vec<Contract>> {
+        let (register, asset) = (self::register(register)?, asset.trim());
+        let mut v = Vec::new();
+        for x in self.documents_of::<Cover>(COVER_KIND)? {
+            if x.register == register && x.asset == asset {
+                v.push(self.contract(&x.contract)?);
+            }
+        }
+        v.sort_by(|a, b| (a.last_day().unwrap_or(NaiveDate::MAX), &a.id).cmp(&(b.last_day().unwrap_or(NaiveDate::MAX), &b.id)));
+        Ok(v)
+    }
+
+    /// THE WARRANTIES AN ASSET IS UNDER on `day`: the contracts of kind
+    /// `warranty` over it that are in effect — of this register
+    /// (`register` = [`OWN`], the asset by its id or code as
+    /// [`AsumStore::find`] reads it) or of another one, by reference.
+    pub fn warranties_on(&self, register: &str, asset: &str, day: NaiveDate) -> AsumResult<Vec<Contract>> {
+        let all = if register.trim().eq_ignore_ascii_case(OWN) { self.contracts_on(&self.find(asset)?.id)? } else { self.contracts_elsewhere(register, asset)? };
+        Ok(all.into_iter().filter(|c| c.kind == "warranty" && c.in_effect(day)).collect())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,7 +461,7 @@ mod tests {
 
     pub(crate) fn lease(id: &str) -> Contract {
         Contract {
-            id: id.into(), kind: "lease".into(), supplier: "Leasing example.org".into(), reference: String::new(),
+            id: id.into(), kind: "lease".into(), supplier: "Leasing example.org".into(), reference: String::new(), coverage: String::new(),
             start: d("2026-01-31"), end: Some(d("2026-12-30")), notice_days: 60, cost_cents: 10_000, currency: "eur".into(),
             period: "month".into(), owner: "ops".into(), cancelled_on: None, history: vec![],
         }
@@ -435,5 +549,34 @@ mod tests {
             assert!(amount(s).is_err(), "{s}");
         }
         assert_eq!((show_amount(1_400_050), show_amount(-5)), ("14000.50".to_string(), "-0.05".to_string()));
+    }
+
+    #[test]
+    fn a_contract_covers_a_physical_asset_by_reference() {
+        let s = store();
+        s.set_actor("ann");
+        let w = Contract { kind: "warranty".into(), coverage: "parts and labour".into(), reference: "MK-77".into(), ..lease("W-9") };
+        s.create_contract(w).unwrap();
+        s.create_contract(lease("L-9")).unwrap();
+        let day = d("2026-06-01");
+        let x = s.cover_elsewhere("W-9", "ASPM", " PMP-0101 ", day).unwrap();
+        assert_eq!((x.register.as_str(), x.asset.as_str(), x.by.as_str()), ("aspm", "PMP-0101", "ann"));
+        assert!(s.cover_elsewhere("W-9", "aspm", "PMP-0101", day).is_err(), "covered already");
+        assert!(s.cover_elsewhere("W-9", "plnt", "PMP-0101", day).is_err(), "no such register");
+        assert!(s.cover_elsewhere("W-9", "aspm", " ", day).is_err(), "no code");
+        assert!(s.cover_elsewhere("W-9", "aspm", "PMP-0102", d("2027-06-01")).is_err(), "expired");
+        s.cover_elsewhere("L-9", "aspm", "PMP-0101", day).unwrap();
+        assert_eq!(s.covered_elsewhere("W-9").unwrap().len(), 1);
+        assert_eq!(s.contracts_elsewhere("aspm", "PMP-0101").unwrap().len(), 2);
+        let on = s.warranties_on("aspm", "PMP-0101", day).unwrap();
+        assert_eq!((on.len(), on[0].id.as_str(), on[0].coverage.as_str()), (1, "W-9", "parts and labour"));
+        assert!(s.warranties_on("aspm", "PMP-0101", d("2027-01-01")).unwrap().is_empty(), "over");
+        assert!(s.warranties_on("aspm", "PMP-0999", day).unwrap().is_empty());
+        assert!(s.delete_contract("W-9").is_err(), "it covers an asset");
+        assert!(s.contract("W-9").unwrap().history.iter().any(|h| h.what == "covers aspm:PMP-0101"));
+        s.uncover_elsewhere("W-9", "aspm", "PMP-0101").unwrap();
+        assert!(s.uncover_elsewhere("W-9", "aspm", "PMP-0101").is_err());
+        s.delete_contract("W-9").unwrap();
+        assert_eq!(s.contracts_elsewhere("aspm", "PMP-0101").unwrap()[0].id, "L-9");
     }
 }
