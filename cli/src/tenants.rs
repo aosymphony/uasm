@@ -41,15 +41,11 @@ pub const SETTINGS_FILE: &str = "config/asum/asum.env";
 /// (a card, a rule's action): `--tenant`'s default. A request only — the
 /// account behind the command decides again.
 pub const TENANT_ENV: &str = "AO_TENANT";
-/// `KEY=value` of an env file (quotes and `export ` allowed).
+/// `KEY=value` of an env file, read in the fleet's one env dialect
+/// (`fndn_prim::envfile`: `export `, matching quotes, the last one wins).
 fn env_file_value(path: &Path, name: &str) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
-    text.lines().rev().find_map(|l| {
-        let l = l.trim();
-        let l = l.strip_prefix("export ").unwrap_or(l);
-        let (k, v) = l.split_once('=')?;
-        (k.trim() == name).then(|| v.trim().trim_matches('"').trim_matches('\'').to_string())
-    })
+    fndn_prim::envfile::value(&text, name).map(str::to_string)
 }
 
 /// The estate's own answer: a person's environment never loosens it.
@@ -158,7 +154,7 @@ fn refuse(number: u16, params: &[(&str, &str)]) -> ! {
     std::process::exit(1)
 }
 
-/// THE STORE OF THIS COMMAND: `base` is the estate's store (`$AO_ASUM_STORE`,
+/// THE STORE OF THIS COMMAND: `base` is the estate's store (`$AO_ASUM_STORAGE_REGISTER`,
 /// else the data root's), `named` the `--store` flag. A refusal ends the run
 /// before any store is opened.
 pub fn store(base: PathBuf, named: Option<&Path>) -> PathBuf {
