@@ -310,7 +310,7 @@ mod tests {
         assert!(s.add_cost(&ids[0], cost("2026-01-01", "other", 0, "EUR")).is_err());
         s.create_contract(Contract {
             id: "M".into(), kind: "maintenance".into(), supplier: "x".into(), reference: String::new(), start: d("2026-01-01"), end: None,
-            notice_days: 0, cost_cents: 1_001, currency: "EUR".into(), period: "once".into(), owner: String::new(), cancelled_on: None, history: vec![],
+            notice_days: 0, cost_cents: 1_001, currency: "EUR".into(), period: "once".into(), owner: String::new(), cancelled_on: None, history: vec![], coverage: String::new(),
         }).unwrap();
         s.cover("M", &ids[0], d("2026-01-01")).unwrap();
         s.cover("M", &ids[1], d("2026-01-01")).unwrap();
