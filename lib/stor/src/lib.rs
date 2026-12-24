@@ -75,6 +75,7 @@ pub mod manage;
 pub mod merge;
 pub mod query;
 pub mod migrate;
+pub mod reconcile;
 pub mod records;
 pub mod renamed_families;
 pub mod rules;
@@ -96,6 +97,7 @@ pub use facets::{merge_json, AssetGap};
 pub use guard::{Feed, Guarded, Review};
 pub use manage::{Act, Audit, AuditRow};
 pub use merge::MergeGroup;
+pub use reconcile::{Decision, Reconciliation};
 pub use migrate::MigrationReport;
 
 /// Why a asum operation said no.

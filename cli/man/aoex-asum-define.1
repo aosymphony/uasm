@@ -1,0 +1,20 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH define 1  "define " 
+.SH NAME
+define \- Define: identification\-rule (when two assets are one)
+.SH SYNOPSIS
+\fBdefine\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Define: identification\-rule (when two assets are one)
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH SUBCOMMANDS
+.TP
+define\-identification\-rule(1)
+Define (or replace, by name) an identification rule: two assets that hold the same value for every key of it are one. Of two assets, the first rule by priority that finds a value of every key on both sides decides — one when they agree, two when they differ
+.TP
+define\-help(1)
+Print this message or the help of the given subcommand(s)
