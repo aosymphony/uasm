@@ -87,6 +87,28 @@ fn a_change_needs_a_session_and_the_change_permission() {
     assert!(asum(&data, &users, None, &["merge", "--store", &store_s]).0);
     let (ok, err) = asum(&data, &users, None, &["merge", "--dry-run", "false", "--store", &store_s]);
     assert!(!ok && err.contains("ASUM9010E"), "{err}");
+    // the estate's rules: a dry run and the list are not gated, a change is
+    let define = ["define", "identification-rule", "--name", "nic", "--keys", "mac,name", "--store", &store_s];
+    let (ok, err) = asum(&data, &users, None, &[&define[..], &["--dry-run", "true"]].concat());
+    assert!(ok && err.contains("ASUM1040I"), "{err}");
+    let (ok, err) = asum(&data, &users, None, &define);
+    assert!(!ok && err.contains("ASUM9010E"), "{err}");
+    let (ok, err) = asum(&data, &users, Some(&vic), &define);
+    assert!(!ok && err.contains("ASUM9012E"), "{err}");
+    let (ok, err) = asum(&data, &users, Some(&ann), &define);
+    assert!(ok && err.contains("ASUM1041S"), "{err}");
+    let authority = ["set", "authority", "--facet", "physical.place", "--source", "disc", "--store", &store_s];
+    let (ok, err) = asum(&data, &users, Some(&vic), &authority);
+    assert!(!ok && err.contains("ASUM9012E"), "{err}");
+    let (ok, err) = asum(&data, &users, Some(&ann), &authority);
+    assert!(ok && err.contains("ASUM1047S"), "{err}");
+    let (ok, err) = asum(&data, &users, None, &["list", "identification-rule", "--store", &store_s]);
+    assert!(ok && err.contains("ASUM1042I"), "{err}");
+    assert!(asum(&data, &users, None, &["reconcile", "--store", &store_s]).0, "a reconcile dry run is not gated");
+    let (ok, err) = asum(&data, &users, None, &["reconcile", "--dry-run", "false", "--store", &store_s]);
+    assert!(!ok && err.contains("ASUM9010E"), "{err}");
+    let (ok, err) = asum(&data, &users, Some(&ann), &["delete", "identification-rule", "--name", "nic", "--store", &store_s]);
+    assert!(ok && err.contains("ASUM1044S"), "{err}");
     // reading is not gated
     assert!(asum(&data, &users, None, &["list", "--store", &store_s]).0);
 }

@@ -26,7 +26,7 @@ tasks:
   command: >-
     aoex asum define class --code infusion-pump --title "Infusion pump" --expects physical,connectivity
     --attribute udi:text:required --attribute safety-class --attribute dose-ml:number --store "${STORE}" > /dev/null 2> "${SCRATCH}"/d.err
-    && grep -q "ASUM1050S" "${SCRATCH}"/d.err
+    && grep -q "ASUM1144S" "${SCRATCH}"/d.err
     && aoex asum define class --code plc --title "Programmable controller" --expects compute,connectivity
     --attribute network-zone:text:required --attribute sil:number --store "${STORE}" > /dev/null
     && aoex asum classes --store "${STORE}" > "${SCRATCH}"/classes.json
@@ -51,7 +51,7 @@ tasks:
     && rc=0 && { aoex asum set attributes --id "$id" --set dose-ml=much --store "${STORE}" > /dev/null 2> "${SCRATCH}"/n.err || rc=$?; }
     && test "$rc" -ne 0 && grep -q "ASUM1123E" "${SCRATCH}"/n.err
     && aoex asum set attributes --id "$id" --set "udi=(01)04012345678901" --set dose-ml=2.5 --store "${STORE}" > "${SCRATCH}"/set.json 2> "${SCRATCH}"/set.err
-    && grep -q "ASUM1052S" "${SCRATCH}"/set.err
+    && grep -q "ASUM1146S" "${SCRATCH}"/set.err
     && aoex util assert --file "${SCRATCH}"/set.json --path attributes.dose-ml --eq 2.5
     && aoex asum list --gaps true --store "${STORE}" > "${SCRATCH}"/nogaps.json
     && aoex util assert --file "${SCRATCH}"/nogaps.json --len 0
@@ -61,15 +61,15 @@ tasks:
 - name: what-does-not-fit-is-refused
   command: >-
     rc=0; aoex asum define class --code pump --store "${STORE}" > /dev/null 2> "${SCRATCH}"/b.err || rc=$?;
-    test "$rc" -ne 0 && grep -q "ASUM1120E" "${SCRATCH}"/b.err
+    test "$rc" -ne 0 && grep -q "ASUM1147E" "${SCRATCH}"/b.err
     && rc=0 && { aoex asum define class --code x --attribute dose:litre --store "${STORE}" > /dev/null 2> "${SCRATCH}"/t.err || rc=$?; }
-    && test "$rc" -ne 0 && grep -q "ASUM1120E" "${SCRATCH}"/t.err
+    && test "$rc" -ne 0 && grep -q "ASUM1147E" "${SCRATCH}"/t.err
     && rc=0 && { aoex asum delete class --code nothing --store "${STORE}" > /dev/null 2> "${SCRATCH}"/n.err || rc=$?; }
     && test "$rc" -ne 0 && grep -q "ASUM1122E" "${SCRATCH}"/n.err
     && rc=0 && { aoex asum delete class --code infusion-pump --store "${STORE}" > /dev/null 2> "${SCRATCH}"/u.err || rc=$?; }
     && test "$rc" -ne 0 && grep -q "ASUM1121E" "${SCRATCH}"/u.err
     && aoex asum delete class --code plc --store "${STORE}" > /dev/null 2> "${SCRATCH}"/del.err
-    && grep -q "ASUM1051S" "${SCRATCH}"/del.err
+    && grep -q "ASUM1145S" "${SCRATCH}"/del.err
 edges:
 - from: two-classes-of-the-estate
   to: an-asset-of-the-class-lacks-its-attributes
