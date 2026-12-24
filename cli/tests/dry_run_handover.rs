@@ -16,7 +16,9 @@
 //!   tells a dry run from a real one, and the real path still works).
 //!
 //! Every change of asum is in the table: `ingest`, `set facet`, `migrate
-//! --real true`, `merge --dry-run false`.
+//! --real true`, `merge --dry-run false`, `define identification-rule`,
+//! `set authority`, `delete identification-rule`, `reconcile --dry-run
+//! false`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -105,7 +107,8 @@ impl Estate {
         text(&o.stdout)
     }
 
-    /// What the store holds: its counts and every asset with its facets.
+    /// What the store holds: its counts, every asset with its facets, and
+    /// the estate's rules.
     fn state(&self, store: &str) -> String {
         // a take-in's age moves with the clock, not with the store
         let stats: String = self
@@ -114,7 +117,12 @@ impl Estate {
             .filter(|l| !l.trim_start().starts_with("\"age_seconds\""))
             .map(|l| format!("{l}\n"))
             .collect();
-        format!("{}\n{}", stats, self.leaf(&["list", "--store", store]))
+        format!(
+            "{}\n{}\n{}",
+            stats,
+            self.leaf(&["list", "--store", store]),
+            self.leaf(&["list", "identification-rule", "--store", store])
+        )
     }
 
     fn handovers(&self) -> Vec<String> {
@@ -155,10 +163,12 @@ struct Change {
 /// A store with a server and a console (`a`), and one where the register
 /// and discovery name the same serial (`b`: a group `merge` would unite).
 fn changes(e: &Estate) -> Vec<Change> {
-    let (a, b) = (e.store("a.redb"), e.store("b.redb"));
+    let (a, b, c) = (e.store("a.redb"), e.store("b.redb"), e.store("c.redb"));
     e.leaf(&["ingest", "--store", &a, "--files", &fixture("web-01.json")]);
-    e.leaf(&["migrate", "--from", "aspm", "--source", &fixture("aspm-assets.json"), "--real", "true", "--store", &b]);
-    e.leaf(&["ingest", "--store", &b, "--files", &fixture("ct-console.json")]);
+    for st in [&b, &c] {
+        e.leaf(&["migrate", "--from", "aspm", "--source", &fixture("aspm-assets.json"), "--real", "true", "--store", st]);
+        e.leaf(&["ingest", "--store", st, "--files", &fixture("ct-console-disc.json")]);
+    }
     let list: serde_json::Value = serde_json::from_str(&e.leaf(&["list", "--store", &a])).unwrap();
     let id = list.pointer("/0/id").or_else(|| list.pointer("/assets/0/id")).and_then(|v| v.as_str()).unwrap_or_else(|| panic!("no asset id in {list}")).to_string();
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
@@ -167,6 +177,10 @@ fn changes(e: &Estate) -> Vec<Change> {
         Change { name: "set facet", call: s(&["set", "facet", "--id", &id[..12], "--facet", "data", "--set", "classification=health", "--store", &a]), own_dry_run: false },
         Change { name: "migrate", call: s(&["migrate", "--from", "aspm", "--source", &fixture("aspm-assets.json"), "--real", "true", "--store", &a]), own_dry_run: false },
         Change { name: "merge", call: s(&["merge", "--dry-run", "false", "--store", &b]), own_dry_run: true },
+        Change { name: "define identification-rule", call: s(&["define", "identification-rule", "--name", "nic", "--keys", "mac,name", "--store", &a]), own_dry_run: true },
+        Change { name: "set authority", call: s(&["set", "authority", "--facet", "physical.place", "--source", "disc", "--store", &c]), own_dry_run: true },
+        Change { name: "delete identification-rule", call: s(&["delete", "identification-rule", "--name", "nic", "--store", &a]), own_dry_run: true },
+        Change { name: "reconcile", call: s(&["reconcile", "--dry-run", "false", "--store", &c]), own_dry_run: true },
     ]
 }
 

@@ -16,7 +16,7 @@ use ifas_entity::store::AssetStore;
 use ifas_entity::{Asset, AssetId, IdentityKey};
 use serde::{Deserialize, Serialize};
 
-use crate::rules::Rules;
+use crate::rules::{Rules, Verdict};
 use crate::{AsumResult, AsumStore};
 
 /// One set of assets that are one.
@@ -32,6 +32,13 @@ pub struct MergeGroup {
     pub absorbed: Vec<String>,
     /// Every field where they held different values (the primary's kept).
     pub conflicts: Vec<String>,
+    /// The identify rule that made them one.
+    #[serde(default)]
+    pub rule: String,
+    /// The fields an authority decided in a reconciliation
+    /// ([`crate::reconcile`]): whose value is kept, whose dropped.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub authority: Vec<String>,
 }
 
 /// Which of two assets keeps its id in a merge: the one the register has
@@ -46,8 +53,11 @@ pub(crate) fn elder<'a>(a: &'a Asset, b: &'a Asset) -> (&'a Asset, &'a Asset) {
 }
 
 /// The groups of assets the rules make one, each ordered primary first and
-/// named by the first thing two of its members share.
-pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, Vec<Asset>)> {
+/// named by the first thing two of its members share, with the rule that
+/// joined them. Two assets that share a mark are joined only when the
+/// rules' verdict ([`Rules::verdict`]) says they are one: a rule of an
+/// earlier priority whose values differ keeps them apart.
+pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, String, Vec<Asset>)> {
     // union-find over asset indices, joined by shared marks
     let mut parent: Vec<usize> = (0..assets.len()).collect();
     fn find(p: &mut [usize], i: usize) -> usize {
@@ -63,7 +73,7 @@ pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, Vec<Asset>
         }
         r
     }
-    let mut first_holder: BTreeMap<String, usize> = BTreeMap::new();
+    let mut holders: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     let mut label: BTreeMap<String, String> = BTreeMap::new();
     let marks: Vec<Vec<String>> = assets.iter().map(|a| rules.marks(a)).collect();
     for (i, a) in assets.iter().enumerate() {
@@ -73,17 +83,18 @@ pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, Vec<Asset>
             }
         }
         for k in marks[i].clone() {
-            match first_holder.get(&k) {
-                Some(&j) => {
-                    let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
-                    if ri != rj {
-                        parent[ri] = rj;
-                    }
+            let held = holders.entry(k).or_default();
+            for &j in held.iter() {
+                let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
+                if ri == rj {
+                    break;
                 }
-                None => {
-                    first_holder.insert(k, i);
+                if matches!(rules.verdict(a, &assets[j]), Verdict::Same(_)) {
+                    parent[ri] = rj;
+                    break;
                 }
             }
+            held.push(i);
         }
     }
     let mut by_root: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
@@ -103,7 +114,16 @@ pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, Vec<Asset>
             *seen.entry(m).or_insert(0) += 1;
         }
         let shared = seen.iter().find(|(_, n)| **n > 1).map(|(m, _)| m.to_string()).unwrap_or_default();
-        out.push((label.get(&shared).cloned().unwrap_or(shared), group));
+        let rule = group
+            .iter()
+            .enumerate()
+            .flat_map(|(x, a)| group[x + 1..].iter().map(move |b| (a, b)))
+            .find_map(|(a, b)| match rules.verdict(a, b) {
+                Verdict::Same(r) => Some(r),
+                _ => None,
+            })
+            .unwrap_or_default();
+        out.push((label.get(&shared).cloned().unwrap_or(shared), rule, group));
     }
     out
 }
@@ -126,10 +146,16 @@ impl AsumStore {
         self.merge_in(&Rules::default())
     }
 
-    fn merge_in(&self, rules: &Rules) -> AsumResult<Vec<MergeGroup>> {
+    /// What a merge by `rules` would unite now (the rules need not be the
+    /// estate's yet): computed on a staging view, nothing written.
+    pub fn merge_preview(&self, rules: &Rules) -> AsumResult<Vec<MergeGroup>> {
+        self.staged(false, |v| v.merge_in(rules))
+    }
+
+    pub(crate) fn merge_in(&self, rules: &Rules) -> AsumResult<Vec<MergeGroup>> {
         let assets = self.all_assets()?;
         let mut out = Vec::new();
-        for (serial, group) in groups(rules, &assets) {
+        for (serial, rule, group) in groups(rules, &assets) {
             let primary: AssetId = group[0].id;
             let mut absorbed = Vec::new();
             let mut conflicts = Vec::new();
@@ -144,6 +170,8 @@ impl AsumStore {
                 primary_name: group[0].name.clone(),
                 absorbed,
                 conflicts,
+                rule,
+                authority: Vec::new(),
             });
         }
         Ok(out)
