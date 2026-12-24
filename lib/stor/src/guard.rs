@@ -148,12 +148,12 @@ pub fn same_value(field: &str, a: &Value, b: &Value) -> bool {
     }
 }
 
-fn facet_json(asset: &Asset, facet: &str) -> AssetResult<Value> {
+pub(crate) fn facet_json(asset: &Asset, facet: &str) -> AssetResult<Value> {
     Ok(serde_json::to_value(&asset.facets).map_err(backend)?.get(facet).cloned().unwrap_or(Value::Null))
 }
 
 /// The families a facet's evidence names, sorted, once each.
-fn families(facet: &Value) -> Vec<String> {
+pub(crate) fn families(facet: &Value) -> Vec<String> {
     let mut v: Vec<String> = facet
         .get("evidence")
         .and_then(Value::as_array)
@@ -164,7 +164,7 @@ fn families(facet: &Value) -> Vec<String> {
     v
 }
 
-fn evidence_of(facet: &Value) -> Vec<FacetEvidence> {
+pub(crate) fn evidence_of(facet: &Value) -> Vec<FacetEvidence> {
     facet
         .get("evidence")
         .and_then(Value::as_array)
@@ -222,7 +222,7 @@ impl AsumStore {
 
     /// The families that wrote the stored value of `key`: its writer
     /// record's, else those the facet's evidence names.
-    fn writers(&self, id: &AssetId, key: &str, old: &Value, stored_by: &[String]) -> AssetResult<Vec<String>> {
+    pub(crate) fn writers(&self, id: &AssetId, key: &str, old: &Value, stored_by: &[String]) -> AssetResult<Vec<String>> {
         let field = key.split_once('.').map_or(key, |(_, f)| f);
         if let Some(w) = self.record(id, WRITER_DISCIPLINE, key)?.filter(|w| w.get("value").is_some_and(|v| same_value(field, v, old))) {
             if let Some(a) = w.get("families").and_then(Value::as_array) {

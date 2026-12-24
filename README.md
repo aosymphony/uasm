@@ -1,6 +1,6 @@
 # asum — universal asset management
 
-The one asset register of the estate.
+The one asset register of the estate: every asset — a pump, a vehicle, a CT scanner, a server, a VM, a SaaS subscription — once, with no physical/ICT split, for the operators who keep the register and the families that work on it (aspm, asim, disc, plnt).
 
 > **product · asset management** · surfaces: **CLI** (`aoex asum`) · **GUI** (the Assets window) · **REST** (`aoex asum serve`, `/api/v1/asum`)
 

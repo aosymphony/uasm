@@ -16,12 +16,14 @@ kind: reference
 
 | what | what it is | created by | changed by | removed by | read by |
 |---|---|---|---|---|---|
-| asset | anything of value: a pump, a vehicle, a scanner, a server, a VM, a subscription | `ingest`, `migrate` | `ingest`, `set facet`, `merge`, `migrate` | `merge` (the absorbed asset) | `show`, `list`, `stats` |
+| asset | anything of value: a pump, a vehicle, a scanner, a server, a VM, a subscription | `ingest`, `migrate` | `ingest`, `set facet`, `merge`, `reconcile`, `migrate` | `merge`, `reconcile` (the absorbed asset) | `show`, `list`, `stats` |
 | identity | a key that names an asset: code, serial, FQDN, MAC … | with the asset | `set facet` (a serial), `merge` | never — a merged key resolves to the kept asset | `show --code`, `show --serial` |
 | facet | what the asset is made of | `set facet`, `migrate`, `ingest` | `set facet`, `merge`, `ingest` | never | `show`, `list --facet` |
 | class | what the asset is called | `ingest`, `migrate` | `merge` (when the kept asset has none) | never | `show`, `list --class`, `classes` |
 | gap | a facet the class expects and the asset lacks | computed | — | — | `show`, `list --gaps`, `stats` |
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
+| identification rule | when two assets are one: keys, class, priority; a part of the estate's rule set | `define identification-rule`, `aoex asim import rules` | `define identification-rule` (same name) | `delete identification-rule` | `list identification-rule`, `merge`, `reconcile` |
+| authority | whose word counts for a guarded field: one source over every other one; a part of the estate's rule set | `set authority`, `aoex asim import rules` | `set authority` | `set authority --source none` | `list identification-rule`, the guard, `reconcile` |
 | event | one fact in an asset's life | every changing command | never | never | `show` |
 | CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (icsf) |
 | contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex asim create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex asim list contracts`, `show contract` |
@@ -50,7 +52,7 @@ kind: reference
 | `seq` | 1, 2, 3 … per asset |
 | `at` | when it happened |
 | `family` | the family that wrote it |
-| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, `disposal-requested`, `disposal-rejected`, `disposed`, or a aspm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `authority-decided`, `facet-review-decided`, `deleted`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, `disposal-requested`, `disposal-rejected`, `disposed`, or a aspm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
 | `data` | the event's own fields; `by` names the account |
 
 ## 4. Files

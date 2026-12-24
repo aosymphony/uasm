@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH set 1  "set " 
 .SH NAME
-set \- Set: facet (write what an asset is made of)
+set \- Set: facet (write what an asset is made of), authority (whose word counts for a field)
 .SH SYNOPSIS
 \fBset\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Set: facet (write what an asset is made of)
+Set: facet (write what an asset is made of), authority (whose word counts for a field)
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
@@ -18,6 +18,9 @@ Set values of one facet of an asset — added when the asset lacks it, merged wh
 .TP
 set\-policy(1)
 Set a parameter policy as its next version
+.TP
+set\-authority(1)
+Make one source the authority for a field: its value is kept over every other source\*(Aqs, in a feed and in a reconcile, and nobody is asked
 .TP
 set\-help(1)
 Print this message or the help of the given subcommand(s)
