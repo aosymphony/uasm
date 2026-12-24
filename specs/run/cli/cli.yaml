@@ -8,6 +8,17 @@ about_long: |-
   what it is called is its class. Every change of an asset is an
   event, and nothing in the log is edited or deleted. aspm and
   asim feed the register; discovery streams into it.
+parameters:
+  tenant:
+    help: |-
+      The organisation whose register this is, on an estate
+      that keeps its organisations apart (setting
+      asum.tenants.separate); empty = the account's own. Only
+      a role of asum.tenants.across-roles names another
+    type: string
+    value: TENANT
+    default: ''
+    global: true
 commands:
   classes:
     about: |-
