@@ -4,10 +4,13 @@
 .SH NAME
 aoex\-asum \- the asum family CLI
 .SH SYNOPSIS
-\fBaoex\-asum\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+\fBaoex\-asum\fR [\fB\-\-tenant\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
 The family executor: the one asset register of the estate. An asset is anything of value; what it is made of is its facets (physical, compute, software, connectivity, data, autonomy), and what it is called is its class. Every change of an asset is an event, and nothing in the log is edited or deleted. aspm and asim feed the register; discovery streams into it.
 .SH OPTIONS
+.TP
+\fB\-\-tenant\fR \fI<TENANT>\fR [default: ]
+The organisation whose register this is, on an estate that keeps its organisations apart (setting asum.tenants.separate); empty = the account\*(Aqs own. Only a role of asum.tenants.across\-roles names another
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -23,10 +26,19 @@ aoex\-asum\-show(1)
 One asset, whole: its class, its facets, its gaps and its history
 .TP
 aoex\-asum\-list(1)
-The register, or the part of it with a facet, of a class, or with gaps
+The register, or the part of it with a facet, of a class, or with gaps; `list identification\-rule`: the estate\*(Aqs identification rules
 .TP
 aoex\-asum\-set(1)
-Set: facet (write what an asset is made of)
+Set: facet (write what an asset is made of), authority (whose word counts for a field)
+.TP
+aoex\-asum\-define(1)
+Define: identification\-rule (when two assets are one)
+.TP
+aoex\-asum\-delete(1)
+Delete: identification\-rule
+.TP
+aoex\-asum\-reconcile(1)
+Reconcile the register by the estate\*(Aqs rules
 .TP
 aoex\-asum\-classes(1)
 The built\-in class catalogue: each class and the facets it expects
@@ -42,9 +54,6 @@ What the store holds: assets, relationships, aliases, events, gaps
 .TP
 aoex\-asum\-get(1)
 Show the stored parameter policies (`get policy`)
-.TP
-aoex\-asum\-delete(1)
-Delete a named policy (`delete policy`)
 .TP
 aoex\-asum\-help(1)
 Print this message or the help of the given subcommand(s)
