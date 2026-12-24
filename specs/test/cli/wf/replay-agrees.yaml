@@ -31,7 +31,7 @@ tasks:
 - name: every-asset-agrees-with-its-log
   command: >-
     aoex asum verify asset --all true --store "${STORE}" > "${SCRATCH}"/v.json 2> "${SCRATCH}"/v.err
-    && grep -q "ASUM1040I" "${SCRATCH}"/v.err
+    && grep -q "ASUM1140I" "${SCRATCH}"/v.err
     && aoex util assert --file "${SCRATCH}"/v.json --path checked --eq 2
     && aoex util assert --file "${SCRATCH}"/v.json --path drift --eq 0
     && aoex util assert --file "${SCRATCH}"/v.json --path assets.0.state --eq agrees

@@ -115,11 +115,16 @@ kind: architecture
 
 ## 5b. Rules: what makes two assets one, whose word counts
 
-- `rules.rs` keeps one rule set for the estate (`rules()`, `set_rules()`; a document of `uasm.documents`); `aoex asim import rules` sets it.
+- `rules.rs` keeps one rule set for the estate (`rules()`, `set_rules()`; a document of `uasm.documents`); `aoex asim import rules` sets it whole, `define identification-rule`, `delete identification-rule` and `set authority` change one part of it.
 - IDENTIFY: each rule names keys (serial, fqdn, mac, ip, wwn, guid, cloud, name, class, manufacturer, model, place); two assets that share a value for every key of one rule are one.
+- A rule may hold for one class (both assets of it) and has a priority (the lowest first; 100 when not given).
+- `verdict(a, b)`: the first rule by priority that holds for both and finds a value of every key on both sides decides — one asset when the values agree, two when they differ; a later rule is not asked.
 - A rule of only class, manufacturer, model or place is refused: it would join strangers.
 - `ignore` lists values that say nothing, such as a serial the maker never filled in.
 - PRECEDENCE: per guarded field, or `*`, the families in order, the strongest first. Between two families it names, the stronger one's value is kept or written and no review is opened. A family it does not name is held back and reviewed as without the rule.
+- An order may name `*`: every family it does not name, at that place.
+- AUTHORITY (`set_authority(facet, source)`): the order `[source, *]` for each field named — one source over every other one; `none` takes the order away.
+- The source `manual` is what people write: the families `asum` (`set facet` without a family of its own) and `review` (a decided review).
 - Without rules the estate has the one identify rule `serial` and no precedence.
 
 ## 5c. End-of-life data
@@ -141,6 +146,8 @@ kind: architecture
 ## 6. Merge
 
 - `merge_by_rules(dry_run)` groups the assets the identify rules make one, transitively; `merge_by_serial` is the same by serial alone.
+- Two assets that share a mark are joined only when the rules' verdict says they are one; each group names the rule that joined it.
+- `merge_preview(rules)` computes the groups a rule set would make on a staging view, nothing written.
 - In each group the asset with the earliest `first_seen` (the lowest id on a tie) keeps its id.
 - `merge_into(primary, secondary)` takes the secondary's keys, sightings, tags, class (when the primary has none) and facets (the primary's values win).
 - Every field where both held a different value is returned as a conflict.
@@ -156,6 +163,15 @@ kind: architecture
 - Otherwise the keys make a new asset: the first key primary, the kind, meta and class of the asset, a `manual` sighting.
 - The keys leave the asset and its identity index points them at the new one; the asset keeps its facets, records and relationships.
 - Events: `split` on the asset (`into`, `keys`), `split-from` on the other (`from`, `keys`, `restored`); `commit = false` is a dry run in the same staging view.
+
+## 6b. Reconciliation
+
+- `reconcile(dry_run)` (`reconcile.rs`) runs in one write transaction, or on a staging view for a dry run.
+- It groups and merges the assets as `merge_by_rules` does.
+- Before each merge it reads every guarded field of the group's members with its writers (the writer record, else the facet's evidence); the value of the member the precedence ranks first replaces the kept asset's, written with the evidence of its strongest family.
+- Every such value is a `Decision` (field, kept and from whom, dropped and from whom, `merge`) and an `authority-decided` event on the kept asset; the field leaves the group's conflicts and enters its `authority` lines.
+- Then every open review the precedence decides is decided: the incoming value taken (written with the feeder's family) or the stored one kept; the review names the account, a `facet-review-decided` and an `authority-decided` event follow.
+- A review the precedence does not decide stays open (`open_reviews`).
 
 ## 7. Migration
 
@@ -219,7 +235,7 @@ kind: architecture
 ## 8. The CLI
 
 - Every call goes through the shared family router (`command_spec::router::Family`) first; a compiled verb comes back to clap.
-- A changing verb (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) asks the account plane for its caller (`cli/src/accounts.rs`).
+- A changing verb (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`, `define identification-rule`, `delete identification-rule`, `set authority`, `reconcile --dry-run false`) asks the account plane for its caller (`cli/src/accounts.rs`).
 - The events a changing verb writes name the account (`by`).
 - A reading verb on a store that does not exist reads an empty store and does not create the file.
 - Every outcome and every refusal is a catalogued message; the catalogue rides in the binary.

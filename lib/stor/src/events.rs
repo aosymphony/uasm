@@ -167,29 +167,35 @@ impl AsumStore {
     }
 
     /// The whole history of `id`: its own events and those of every asset
-    /// merged into it (followed through their `merged` events), by time.
+    /// merged into it (followed through their `merged` events).
+    /// Each asset's own events keep the order of its log (their sequence
+    /// numbers), whatever times they carry: an event copied in by a
+    /// migration with its register's date stays before the `migrated`
+    /// event of that run. The logs of the assets are interleaved by time;
+    /// on equal times the asset read first (`id` itself, then the assets
+    /// merged into it as their `merged` events name them) goes first.
     /// Each event is returned with the asset it was written on.
     pub fn history(&self, id: &AssetId) -> AssetResult<Vec<(AssetId, AssetEvent)>> {
-        let mut out = Vec::new();
-        let mut todo = vec![*id];
+        let mut logs: Vec<(AssetId, Vec<AssetEvent>)> = Vec::new();
+        let mut todo = std::collections::VecDeque::from([*id]);
         let mut seen = std::collections::BTreeSet::new();
-        while let Some(cur) = todo.pop() {
+        while let Some(cur) = todo.pop_front() {
             if !seen.insert(cur) {
                 continue;
             }
-            for e in self.events(&cur)? {
+            let events = self.events(&cur)?;
+            for e in &events {
                 if e.what == "merged" {
                     if let Some(hex) = e.data.get("absorbed").and_then(|v| v.as_str()) {
                         if let Some(abs) = parse_hex_id(hex) {
-                            todo.push(abs);
+                            todo.push_back(abs);
                         }
                     }
                 }
-                out.push((cur, e));
             }
+            logs.push((cur, events));
         }
-        out.sort_by(|a, b| a.1.at.cmp(&b.1.at).then(a.1.seq.cmp(&b.1.seq)));
-        Ok(out)
+        Ok(interleave(logs))
     }
 
     /// Every event in the store (all assets), in key order.
@@ -239,6 +245,32 @@ pub fn differing_fields(a: &Asset, b: &Asset) -> Vec<String> {
     keys.sort();
     keys.dedup();
     keys.into_iter().filter(|k| x.get(*k) != y.get(*k)).cloned().collect()
+}
+
+/// Merge `logs` (each in its own sequence order) into one list: each
+/// log's order is kept; the next event is the earliest of the logs' next
+/// events, on equal times the one of the log listed first.
+fn interleave(logs: Vec<(AssetId, Vec<AssetEvent>)>) -> Vec<(AssetId, AssetEvent)> {
+    let total = logs.iter().map(|(_, l)| l.len()).sum();
+    let mut out = Vec::with_capacity(total);
+    let mut heads: Vec<(AssetId, std::iter::Peekable<std::vec::IntoIter<AssetEvent>>)> =
+        logs.into_iter().map(|(id, l)| (id, l.into_iter().peekable())).collect();
+    loop {
+        let mut pick: Option<(usize, DateTime<Utc>)> = None;
+        for (i, (_, it)) in heads.iter_mut().enumerate() {
+            if let Some(e) = it.peek() {
+                if pick.is_none_or(|(_, at)| e.at < at) {
+                    pick = Some((i, e.at));
+                }
+            }
+        }
+        let Some((i, _)) = pick else { break };
+        let (id, it) = &mut heads[i];
+        if let Some(e) = it.next() {
+            out.push((*id, e));
+        }
+    }
+    out
 }
 
 /// An `AssetId` from its 64-digit hex form.
@@ -331,6 +363,41 @@ mod tests {
         assert_eq!(what(&ia).last().unwrap(), "unrelated");
         assert_eq!(what(&ib).last().unwrap(), "unrelated");
         assert_eq!(s.verify_asset(&ia).unwrap().state, "agrees");
+    }
+
+    #[test]
+    fn a_log_keeps_its_order_whatever_times_its_events_carry() {
+        // a register's event dated a day that, in UTC, is still ahead (its
+        // local midnight has passed, UTC's not), then the run's own event now
+        let s = store();
+        let a = host("q.example.com", "q");
+        let id = a.id;
+        s.put_asset(a).unwrap();
+        let now = chrono::Utc::now();
+        let ahead = now + chrono::Duration::hours(1);
+        s.append_event_as(&id, "aspm", "criticality-set", ahead, serde_json::json!({})).unwrap();
+        s.append_event_as(&id, "asum", "migrated", now, serde_json::json!({})).unwrap();
+        s.append_event_as(&id, "asum", "refreshed", now, serde_json::json!({})).unwrap();
+        let whats: Vec<_> = s.history(&id).unwrap().into_iter().map(|(_, e)| e.what).collect();
+        assert_eq!(whats[1..], ["criticality-set", "migrated", "refreshed"], "the log's order, not the times'");
+    }
+
+    #[test]
+    fn logs_interleave_by_time_and_ties_go_to_the_log_read_first() {
+        use super::{interleave, AssetEvent};
+        let t = |s: i64| chrono::DateTime::from_timestamp(s, 0).unwrap();
+        let ev = |seq, at, what: &str| AssetEvent { seq, at, family: "x".into(), what: what.into(), data: serde_json::Value::Null };
+        let (a, b) = (host("a.example.com", "a").id, host("b.example.com", "b").id);
+        let out = interleave(vec![
+            (a, vec![ev(1, t(10), "a1"), ev(2, t(30), "a2"), ev(3, t(20), "a3")]),
+            (b, vec![ev(1, t(10), "b1"), ev(2, t(25), "b2"), ev(3, t(40), "b3")]),
+        ]);
+        let whats: Vec<_> = out.iter().map(|(_, e)| e.what.as_str()).collect();
+        assert_eq!(whats, ["a1", "b1", "b2", "a2", "a3", "b3"]);
+        assert_eq!(out[1].0, b);
+        // the same input gives the same order every time
+        let again = interleave(vec![(a, vec![ev(1, t(5), "x"), ev(2, t(5), "y")]), (b, vec![ev(1, t(5), "z")])]);
+        assert_eq!(again.iter().map(|(_, e)| e.what.as_str()).collect::<Vec<_>>(), ["x", "y", "z"]);
     }
 
     #[test]

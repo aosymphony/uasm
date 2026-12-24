@@ -1,0 +1,24 @@
+# AO workflow template — asum/reconcile
+#
+# The estate's rules applied to the whole register at once: the assets the
+# identification rules make one are united — where two of them hold
+# different values of a guarded field, the value of the source with the
+# authority is kept — and every open review the authority decides is
+# decided. DRY_RUN true (the default) reports and changes nothing.
+name: reconcile
+kind: atomic
+# It changes the register (unless a dry run).
+group: record
+description: |-
+  Reconcile the register by the estate's rules
+runner: shell
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  DRY_RUN: 'true'             # true = report what would be united and decided, change nothing
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: reconcile
+  command: >-
+    aoex asum reconcile --dry-run "${DRY_RUN}" --store "${STORE}" --output "${OUTPUT}"

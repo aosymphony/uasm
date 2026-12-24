@@ -1,0 +1,41 @@
+# AO workflow — scenario: tenants-separate
+#
+# ONE REGISTER PER ORGANISATION (gap X9): with asum.tenants.separate on, the
+# assets taken in for one organisation are not in the other's register nor
+# in the estate's; off, an organisation cannot be named. The estate has no
+# accounts here, so --tenant picks the register; that an account works only
+# in its own organisation is the integration test cli/tests/tenants.rs.
+name: tenants-separate
+description: |-
+  Scenario: an asset ingested for each of two organisations and each register read back, then with the separation off.
+runner: shell
+variables:
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+    AO_ASUM_STORAGE_REGISTER: '$CASE_TMP/asum/asum.redb'
+    AO_ASUM_TENANTS_SEPARATE: 'true'
+tier: single
+tasks:
+- name: each-organisation-its-assets
+  command: >-
+    aoex asum ingest --files "${FIXTURES}"/web-01.json --tenant acme > /dev/null 2>&1
+    && aoex asum ingest --files "${FIXTURES}"/db-01.json --tenant globex > /dev/null 2>&1
+    && test -f "$CASE_TMP/asum/tenants/acme/asum.redb"
+- name: none-sees-the-other
+  depends_on: [each-organisation-its-assets]
+  command: >-
+    aoex asum stats --tenant acme > "${SCRATCH}"/a.json 2>/dev/null
+    && aoex util assert --file "${SCRATCH}"/a.json --path assets --eq 1
+    && aoex asum list --tenant acme > "${SCRATCH}"/al.json 2>/dev/null
+    && grep -q web-01 "${SCRATCH}"/al.json && ! grep -q db-01 "${SCRATCH}"/al.json
+    && aoex asum stats > "${SCRATCH}"/e.json 2>/dev/null
+    && aoex util assert --file "${SCRATCH}"/e.json --path assets --eq 0
+- name: off
+  depends_on: [none-sees-the-other]
+  command: >-
+    rc=0; AO_ASUM_TENANTS_SEPARATE=false aoex asum list --tenant acme > /dev/null 2> "${SCRATCH}"/off.err || rc=$?;
+    test "$rc" -eq 1 && grep -q "ASUM9050E" "${SCRATCH}"/off.err

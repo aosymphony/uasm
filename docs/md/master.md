@@ -65,6 +65,8 @@ kind: overview
 - `Serial{manufacturer, serial}` is a manufacturer's serial; it compares without case, blanks or dashes.
 - An asset may hold any number of further keys as aliases (FQDN, MAC, serial, code …).
 - Assets that share a serial are one asset: `merge` unites them.
+- The estate names its own identification rules (`define identification-rule --keys --class --priority`); the first rule by priority that finds values on both sides decides whether two assets are one.
+- A source may be the authority for a field (`set authority --facet --source`): its value is kept over every other source's, in a feed and in `reconcile`, which unites the assets the rules make one and decides the reviews the authority decides.
 - In a merge, the asset the register has known longest keeps its id.
 
 ## The event log
