@@ -235,6 +235,12 @@ messages:
   1141:
     severity: W
     text: "asset {id} ({name}) drifts from its event log: {reason}"
+  1142:
+    severity: I
+    text: "{checked} event log(s) checked against their seal: {intact} intact, {broken} broken, {unsealed} written before the seal"
+  1143:
+    severity: W
+    text: "the event log of {id} is not as it was written: {reason}"
   1144:
     severity: S
     text: "class {code} {how}: {facets} expected facet(s), {attributes} attribute(s)"

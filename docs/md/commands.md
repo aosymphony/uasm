@@ -80,6 +80,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `migrate` | transfer | with `--real true` | with `--real true` |
 | `stats` | survey | no | no |
 | `verify asset` | survey | no | no |
+| `verify history` | survey | no | no |
 | `subscriptions` | survey | no | no |
 | `define subscription` | record | yes | yes |
 | `delete subscription` | record | yes | yes |
@@ -295,6 +296,18 @@ aoex asum verify asset --id ID | --all true
 - Answers per asset `agrees`, `drift` (with the fields written without an event) or `unrecorded` (events older than the states), and the counts (`ASUM1040I`).
 - Every drift is a warning (`ASUM1141W`); a drift ends with exit code 1.
 - Changes nothing.
+
+## verify history
+
+```
+aoex asum verify history --id ID | --all true
+```
+
+- Checks that an asset's event log is as it was written: every event carries the SHA-256 of the event before it as stored (`prev`) and of the state it left (`state`).
+- Finds an event or a state changed, an event removed from the middle (a hole in the sequence), and an unsealed event after a sealed one.
+- `--id`: one log (an asset retired or merged away is named by its id too); `--all true`: every log. One of the two is a must (`ASUM1117E`).
+- Answers per log `intact`, `broken` (with what is broken) or `unsealed` (every event older than the seal), and the counts (`ASUM1142I`); a broken log is a warning (`ASUM1143W`) and the exit code 1.
+- The seal finds a change inside the log; a log cut off after its last event reads as a shorter log.
 
 ## subscriptions
 

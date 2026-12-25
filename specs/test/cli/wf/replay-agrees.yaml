@@ -4,7 +4,9 @@
 # that keeps the asset as it left it — a creation, a relationship, a
 # facet. `verify asset` checks one asset or every asset the log knows and
 # finds them in agreement; an asset that leaves the register by a merge
-# keeps its log, and the log says it left.
+# keeps its log, and the log says it left. Every event is sealed with the
+# hash of the one before it and of the state it left: `verify history`
+# finds every log intact.
 name: replay-agrees
 description: |-
   Scenario: every write an event, relationships included; the stored
@@ -41,6 +43,14 @@ tasks:
     && aoex asum set facet --id "$id" --facet data --set classification=internal --store "${STORE}" > /dev/null
     && aoex asum verify asset --id "$id" --store "${STORE}" --output text > "${SCRATCH}"/one.txt
     && grep -q " agrees " "${SCRATCH}"/one.txt
+- name: every-log-is-sealed
+  command: >-
+    aoex asum verify history --all true --store "${STORE}" > "${SCRATCH}"/h.json 2> "${SCRATCH}"/h.err
+    && grep -q "ASUM1142I" "${SCRATCH}"/h.err
+    && aoex util assert --file "${SCRATCH}"/h.json --path intact --eq 2
+    && aoex util assert --file "${SCRATCH}"/h.json --path broken --eq 0
+    && aoex asum show --id "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/all.json)" --store "${STORE}" > "${SCRATCH}"/sealed.json
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; sys.exit(not (e[0].get("prev","")=="" and all(len(x["prev"])==64 for x in e[1:]) and all(len(x["state"])==64 for x in e)))' "${SCRATCH}"/sealed.json
 - name: a-name-is-a-must
   command: >-
     rc=0; aoex asum verify asset --store "${STORE}" > /dev/null 2> "${SCRATCH}"/m.err || rc=$?;
@@ -51,4 +61,6 @@ edges:
 - from: every-asset-agrees-with-its-log
   to: one-asset-after-a-facet
 - from: one-asset-after-a-facet
+  to: every-log-is-sealed
+- from: every-log-is-sealed
   to: a-name-is-a-must
