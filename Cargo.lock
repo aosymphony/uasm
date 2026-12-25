@@ -119,6 +119,7 @@ dependencies = [
  "clap_mangen",
  "command-spec",
  "fndn-asset-entity",
+ "fndn-http",
  "fndn-prim",
  "msgh-lib",
  "serde_json",
@@ -1002,6 +1003,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "fndn-http"
+version = "1.0.0"
+source = "git+https://github.com/aosymphony/fndn.git?tag=v1.1.72#3b24281146852f251eb063a786a28125850009ca"
+dependencies = [
+ "base64 0.22.1",
+ "fndn-prim",
+ "fndn-tls",
+ "hmac",
+ "sha2 0.10.9",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "fndn-kv-embedded"
 version = "1.0.0"
 source = "git+https://github.com/aosymphony/fndn.git?tag=v1.1.74#d16779f52f9d69e43f9c2899a98e84dc93633307"
@@ -1033,6 +1048,7 @@ name = "fndn-prim"
 version = "1.0.0"
 source = "git+https://github.com/aosymphony/fndn.git?tag=v1.1.74#d16779f52f9d69e43f9c2899a98e84dc93633307"
 dependencies = [
+ "hmac",
  "libc",
  "serde",
  "serde_json",
@@ -2986,6 +3002,7 @@ dependencies = [
  "serde_json",
  "ureq-proto",
  "utf8-zero",
+ "webpki-roots",
 ]
 
 [[package]]

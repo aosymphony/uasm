@@ -41,7 +41,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "split", "migrate", "stats", "define", "delete", "reconcile", "verify"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "split", "migrate", "stats", "define", "delete", "reconcile", "verify", "subscriptions", "deliver"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -212,6 +212,12 @@ enum Cmd {
     Migrate(MigrateArgs),
     /// What the store holds: assets, relationships, aliases, events, gaps.
     Stats(StatsArgs),
+    /// The subscriptions: which register events go where, and what is
+    /// still queued for each.
+    Subscriptions(SubscriptionsArgs),
+    /// Deliver: events (send what the outbox holds; what fails stays).
+    #[command(subcommand)]
+    Deliver(DeliverCmd),
     /// Verify: asset (the stored asset against its event log).
     #[command(subcommand)]
     Verify(VerifyCmd),
@@ -238,12 +244,26 @@ enum SetCmd {
 }
 
 #[derive(Subcommand)]
+enum DeliverCmd {
+    /// Deliver the register events the outbox holds to their subscriptions;
+    /// a delivered event leaves the outbox, a failed one stays and is
+    /// counted. A changing command delivers by itself after its commit;
+    /// this is the retry.
+    Events(DeliverEventsArgs),
+}
+
+#[derive(Subcommand)]
 enum DefineCmd {
     /// Define an estate class beside the built-in catalogue: the facets
     /// an asset of it is expected to have and the attributes of its own
     /// (a required one an asset lacks is a gap). Defining it again
     /// replaces it.
     Class(DefineClassArgs),
+    /// Define a subscription: the register events it wants and where they
+    /// go — an `http(s)://` URL (a signed POST), `wfen:<command>` (an
+    /// `aoex` command started with the event in `ASUM_EVENT`) or
+    /// `file:<path>` (one JSON line each). Defining it again replaces it.
+    Subscription(DefineSubscriptionArgs),
     /// Define (or replace, by name) an identification rule: two assets
     /// that hold the same value for every key of it are one. Of two
     /// assets, the first rule by priority that finds a value of every key
@@ -256,6 +276,8 @@ enum DeleteCmd {
     /// Delete an estate class; refused while an asset is of it, and for a
     /// built-in class.
     Class(DeleteClassArgs),
+    /// Delete a subscription and what is still queued for it.
+    Subscription(DeleteSubscriptionArgs),
     /// Delete an identification rule.
     IdentificationRule(DeleteRuleArgs),
 }
@@ -526,6 +548,50 @@ struct DefineClassArgs {
 }
 
 #[derive(clap::Args)]
+struct DefineSubscriptionArgs {
+    /// The subscription's name: letters, digits, `-` and `_`
+    #[arg(long, value_name = "NAME")]
+    name: String,
+    /// The events it wants, a comma list (`created,facet-set,merged,facet-conflict`); `*` = every event
+    #[arg(long, value_name = "ON")]
+    on: String,
+    /// Where they go: `https://…` (loopback may be `http://`), `wfen:<command>`, `file:<absolute path>`
+    #[arg(long, value_name = "TO")]
+    to: String,
+    /// The environment variable holding the key an HTTP delivery is signed
+    /// with (`X-AO-Signature: sha256=…` over `<timestamp>.<body>`); empty = unsigned
+    #[arg(long = "secret-env", value_name = "SECRET_ENV", default_value = "")]
+    secret_env: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DeleteSubscriptionArgs {
+    /// The subscription's name
+    #[arg(long, value_name = "NAME")]
+    name: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct SubscriptionsArgs {
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DeliverEventsArgs {
+    /// `true` = report what would be delivered, send nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = false)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
 struct DeleteClassArgs {
     /// The estate class's code
     #[arg(long, value_name = "CODE")]
@@ -745,6 +811,7 @@ fn ingest(a: IngestArgs) {
     }
     let s = a.common.open_for_write(&a.family);
     let (na, nr) = s.ingest(assets, rels).unwrap_or_else(|e| fail(1111, &[("reason", &e.to_string())]));
+    deliver_after(&s);
     let st = s.stats().unwrap_or_else(|e| store_failed(e));
     let n = |v: usize| v.to_string();
     msg(1001, &[
@@ -888,6 +955,7 @@ fn facet_set(a: FacetSetArgs) {
     let asset = s
         .set_facet(&asset.id, kind, values, FacetEvidence::new(a.family.clone(), a.confidence))
         .unwrap_or_else(|e| asum_failed(e));
+    deliver_after(&s);
     msg(1010, &[("facet", kind.as_str()), ("id", &asset.id.to_hex()), ("name", &asset.name), ("family", &a.family)]);
     a.common.report(&json!({ "id": asset.id.to_hex(), "facet": kind, "asset": asset }), &text_row(&asset, None));
 }
@@ -957,6 +1025,7 @@ fn set_attributes(a: AttributesSetArgs) {
         AsumError::Refused(why) => fail(1123, &[("reason", &why)]),
         e => asum_failed(e),
     });
+    deliver_after(&s);
     msg(1146, &[("count", &map.len().to_string()), ("id", &asset.id.to_hex()), ("name", &asset.name)]);
     a.common.report(&json!({ "id": asset.id.to_hex(), "attributes": all }), &format!("{} {}", &asset.id.to_hex()[..12], all));
 }
@@ -1112,6 +1181,9 @@ fn reconcile(a: ReconcileArgs) {
 fn merge(a: MergeArgs) {
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
     let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| asum_failed(e));
+    if !a.dry_run {
+        deliver_after(&s);
+    }
     let n_assets: usize = groups.iter().map(|g| g.absorbed.len() + 1).sum();
     for g in &groups {
         for c in &g.conflicts {
@@ -1141,6 +1213,9 @@ fn split(a: SplitArgs) {
         AsumError::Refused(why) => fail(1124, &[("reason", &why)]),
         e => asum_failed(e),
     });
+    if !a.dry_run {
+        deliver_after(&s);
+    }
     let keys = r.keys.join(", ");
     let how = if r.restored { "the merged asset back" } else { "a new asset" };
     msg(if a.dry_run { 1060 } else { 1061 }, &[("keys", &keys), ("from", &r.from), ("to", &r.to), ("how", how)]);
@@ -1168,6 +1243,9 @@ fn migrate(a: MigrateArgs) {
         _ => s.migrate_from_asim(&a.source, a.real),
     }
     .unwrap_or_else(|e| asum_failed(e));
+    if a.real {
+        deliver_after(&s);
+    }
     for m in &r.merged {
         msg(1033, &[("asset", &m.asset), ("into", &m.into), ("by", &m.by)]);
     }
@@ -1278,6 +1356,143 @@ fn verify_asset(a: VerifyAssetArgs) {
     }
 }
 
+// ── REGISTER EVENTS OUT ────────────────────────────────────────────────
+
+/// Send one queued event to its target.
+fn send_one(o: &asum_stor::subscriptions::Outgoing) -> Result<(), String> {
+    let body = o.body().to_string();
+    let to = o.to.trim();
+    if let Some(path) = to.strip_prefix("file:") {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|e| e.to_string())?;
+        return writeln!(f, "{body}").map_err(|e| e.to_string());
+    }
+    if let Some(cmd) = to.strip_prefix("wfen:") {
+        let words: Vec<&str> = cmd.split_whitespace().collect();
+        let st = std::process::Command::new("aoex")
+            .args(&words)
+            .env("ASUM_EVENT", &body)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .status()
+            .map_err(|e| e.to_string())?;
+        return if st.success() { Ok(()) } else { Err(format!("aoex {cmd} ended with {st}")) };
+    }
+    let mut req = fndn_http::Request::post(to).map_err(|e| e.to_string())?.json_text(body).timeout(std::time::Duration::from_secs(10));
+    if !o.secret_env.is_empty() {
+        let key = std::env::var(&o.secret_env).map_err(|_| format!("the signing key ${} is not set", o.secret_env))?;
+        req = req.auth(fndn_http::Auth::hmac_body("X-AO-Signature", key.into_bytes(), Some("X-AO-Timestamp")));
+    }
+    let r = fndn_http::Http::blocking().send(req).map_err(|e| e.to_string())?;
+    if r.is_success() {
+        Ok(())
+    } else {
+        Err(format!("HTTP {}", r.status))
+    }
+}
+
+/// Deliver the outbox: (delivered, failed, skipped as given up).
+fn deliver(s: &AsumStore, dry_run: bool) -> (usize, usize, usize) {
+    let out = s.outbox().unwrap_or_else(|e| store_failed(e));
+    // a queued event goes where its subscription points NOW (a target moved
+    // since is where the retry goes)
+    let subs: std::collections::BTreeMap<String, asum_stor::subscriptions::Subscription> =
+        s.subscriptions().unwrap_or_else(|e| store_failed(e)).into_iter().map(|x| (x.name.clone(), x)).collect();
+    let (mut ok, mut bad, mut dead) = (0, 0, 0);
+    for o in &out {
+        let mut o = o.clone();
+        if let Some(sub) = subs.get(&o.subscription) {
+            o.to = sub.to.clone();
+            o.secret_env = sub.secret_env.clone();
+        }
+        if o.attempts >= asum_stor::subscriptions::MAX_ATTEMPTS {
+            dead += 1;
+            continue;
+        }
+        if dry_run {
+            ok += 1;
+            continue;
+        }
+        match send_one(&o) {
+            Ok(()) => {
+                s.delivered(&o.key).unwrap_or_else(|e| store_failed(e));
+                ok += 1;
+            }
+            Err(why) => {
+                msg(1071, &[("what", &o.event.what), ("asset", &o.asset), ("to", &o.subscription), ("reason", &why)]);
+                s.undelivered(&o.key, &why).unwrap_or_else(|e| store_failed(e));
+                bad += 1;
+            }
+        }
+    }
+    (ok, bad, dead)
+}
+
+/// After a changing command's commit: deliver what it queued (a failure
+/// stays queued and never fails the command).
+fn deliver_after(s: &AsumStore) {
+    if s.outbox().map(|o| !o.is_empty()).unwrap_or(false) {
+        let (ok, bad, dead) = deliver(s, false);
+        if ok + bad > 0 {
+            msg(1070, &[("delivered", &ok.to_string()), ("failed", &bad.to_string()), ("given_up", &dead.to_string())]);
+        }
+    }
+}
+
+fn define_subscription(a: DefineSubscriptionArgs) {
+    let on: Vec<String> = a.on.split(',').map(|w| w.trim().to_string()).collect();
+    let s = a.common.open_for_write("asum");
+    let (sub, existed) = s.define_subscription(&a.name, on, &a.to, &a.secret_env).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1127, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    msg(1072, &[("name", &sub.name), ("how", if existed { "redefined" } else { "defined" }), ("on", &sub.on.join(",")), ("to", &sub.to)]);
+    a.common.report(&serde_json::to_value(&sub).unwrap_or_default(), &format!("{} {} → {}", sub.name, sub.on.join(","), sub.to));
+}
+
+fn delete_subscription(a: DeleteSubscriptionArgs) {
+    let s = a.common.open_for_write("asum");
+    if !s.delete_subscription(a.name.trim()).unwrap_or_else(|e| asum_failed(e)) {
+        fail(1128, &[("name", a.name.trim())]);
+    }
+    msg(1073, &[("name", a.name.trim())]);
+    a.common.report(&json!({ "name": a.name.trim(), "deleted": true }), &format!("{} deleted", a.name.trim()));
+}
+
+fn subscriptions(a: SubscriptionsArgs) {
+    let s = a.common.open_read();
+    let subs = s.subscriptions().unwrap_or_else(|e| store_failed(e));
+    let out = s.outbox().unwrap_or_else(|e| store_failed(e));
+    let rows: Vec<Value> = subs
+        .iter()
+        .map(|x| {
+            let q: Vec<&asum_stor::subscriptions::Outgoing> = out.iter().filter(|o| o.subscription == x.name).collect();
+            json!({
+                "name": x.name, "on": x.on, "to": x.to, "secret_env": x.secret_env, "defined_by": x.defined_by, "defined_at": x.defined_at,
+                "queued": q.len(), "failing": q.iter().filter(|o| o.attempts > 0).count(),
+                "last_error": q.iter().rev().find(|o| !o.last_error.is_empty()).map(|o| o.last_error.clone()),
+            })
+        })
+        .collect();
+    msg(1074, &[("count", &rows.len().to_string()), ("queued", &out.len().to_string())]);
+    let text = rows
+        .iter()
+        .map(|r| format!("{:<20} {:<32} {}  queued {}", r["name"].as_str().unwrap_or(""), r["on"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(",")).unwrap_or_default(), r["to"].as_str().unwrap_or(""), r["queued"]))
+        .collect::<Vec<_>>()
+        .join("\n");
+    a.common.report(&Value::Array(rows), &text);
+}
+
+fn deliver_events(a: DeliverEventsArgs) {
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let (ok, bad, dead) = deliver(&s, a.dry_run);
+    msg(if a.dry_run { 1075 } else { 1070 }, &[("delivered", &ok.to_string()), ("failed", &bad.to_string()), ("given_up", &dead.to_string())]);
+    a.common.report(&json!({ "dry_run": a.dry_run, "delivered": ok, "failed": bad, "given_up": dead }), &format!("delivered {ok}, failed {bad}, given up {dead}"));
+    if bad > 0 {
+        std::process::exit(1);
+    }
+}
+
 // ── THE GENERATORS ─────────────────────────────────────────────────────
 
 fn gen_man(a: GenManArgs) {
@@ -1336,7 +1551,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
 /// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
-const READS: &[&str] = &["classes", "verify asset"];
+const READS: &[&str] = &["classes", "verify asset", "subscriptions"];
 
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
@@ -1365,7 +1580,11 @@ fn main() -> anyhow::Result<()> {
         Cmd::Reconcile(a) => reconcile(a),
         Cmd::Classes(a) => classes(a),
         Cmd::Define(DefineCmd::Class(a)) => define_class(a),
+        Cmd::Define(DefineCmd::Subscription(a)) => define_subscription(a),
         Cmd::Delete(DeleteCmd::Class(a)) => delete_class(a),
+        Cmd::Delete(DeleteCmd::Subscription(a)) => delete_subscription(a),
+        Cmd::Subscriptions(a) => subscriptions(a),
+        Cmd::Deliver(DeliverCmd::Events(a)) => deliver_events(a),
         Cmd::Set(SetCmd::Attributes(a)) => set_attributes(a),
         Cmd::Merge(a) => merge(a),
         Cmd::Split(a) => split(a),

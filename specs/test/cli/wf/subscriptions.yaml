@@ -1,0 +1,76 @@
+# AO workflow — scenario: subscriptions
+#
+# Register events out: one subscription writes every creation to a file,
+# another posts creations and facet writes, signed, to a receiver on the
+# loopback. The change is committed first, then delivered; a target that
+# does not answer keeps its events queued, and `deliver events` tries
+# again. A target that is none is refused.
+name: subscriptions
+description: |-
+  Scenario: subscriptions to register events — a file and a signed
+  webhook on the loopback, delivered after the commit, kept and retried
+  when the target is down.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+    ASUM_HOOK_KEY: 'scenario-signing-key'
+tier: single
+tasks:
+# A step ends when every process it started has ended: a receiver lives
+# inside the one step that uses it and is stopped at that step's end.
+- name: delivered-after-the-commit
+  command: >-
+    { python3 "${FIXTURES}"/hook-receiver.py "${SCRATCH}"/port "${SCRATCH}"/hook.jsonl < /dev/null > /dev/null 2>&1 & pid=$!; trap 'kill $pid 2>/dev/null' EXIT; }
+    && aoex asum define subscription --name to-file --on created --to "file:${SCRATCH}/events.jsonl" --store "${STORE}" > /dev/null 2> "${SCRATCH}"/d.err
+    && grep -q "ASUM1072S" "${SCRATCH}"/d.err
+    && for i in 1 2 3 4 5 6 7 8 9 10; do test -s "${SCRATCH}"/port && break; sleep 0.2; done
+    && aoex asum define subscription --name hook --on created,facet-set --to "http://127.0.0.1:$(cat "${SCRATCH}"/port)/asum" --secret-env ASUM_HOOK_KEY --store "${STORE}" > /dev/null
+    && aoex asum subscriptions --store "${STORE}" > "${SCRATCH}"/subs.json
+    && aoex util assert --file "${SCRATCH}"/subs.json --len 2
+    && aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json "${FIXTURES}"/db-01.json > /dev/null 2> "${SCRATCH}"/i.err
+    && grep -q "ASUM1070I" "${SCRATCH}"/i.err
+    && test "$(wc -l < "${SCRATCH}"/events.jsonl)" -eq 2
+    && test "$(wc -l < "${SCRATCH}"/hook.jsonl)" -eq 2
+    && python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; sys.exit(not all(x["signature"].startswith("sha256=") and x["timestamp"] and x["body"]["event"]["what"]=="created" for x in r))' "${SCRATCH}"/hook.jsonl
+    && aoex asum subscriptions --store "${STORE}" > "${SCRATCH}"/subs2.json
+    && python3 -c 'import json,sys; sys.exit(any(x["queued"] for x in json.load(open(sys.argv[1]))))' "${SCRATCH}"/subs2.json
+- name: a-target-down-keeps-its-events
+  # the receiver of the step before has stopped: the hook's target is down
+  command: >-
+    id=$(aoex asum list --store "${STORE}" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"][:12])')
+    && aoex asum set facet --id "$id" --facet data --set classification=internal --store "${STORE}" > /dev/null 2> "${SCRATCH}"/f.err
+    && grep -q "ASUM1071W" "${SCRATCH}"/f.err
+    && aoex asum subscriptions --store "${STORE}" > "${SCRATCH}"/subs3.json
+    && python3 -c 'import json,sys; h=[x for x in json.load(open(sys.argv[1])) if x["name"]=="hook"][0]; sys.exit(not (h["queued"]==1 and h["failing"]==1))' "${SCRATCH}"/subs3.json
+    && rc=0; aoex asum deliver events --store "${STORE}" > /dev/null 2>&1 || rc=$?; test "$rc" -ne 0
+- name: the-retry-delivers
+  command: >-
+    { python3 "${FIXTURES}"/hook-receiver.py "${SCRATCH}"/port2 "${SCRATCH}"/hook2.jsonl < /dev/null > /dev/null 2>&1 & pid=$!; trap 'kill $pid 2>/dev/null' EXIT; }
+    && for i in 1 2 3 4 5 6 7 8 9 10; do test -s "${SCRATCH}"/port2 && break; sleep 0.2; done
+    && aoex asum define subscription --name hook --on created,facet-set --to "http://127.0.0.1:$(cat "${SCRATCH}"/port2)/asum" --store "${STORE}" > /dev/null
+    && aoex asum deliver events --dry-run true --store "${STORE}" 2> "${SCRATCH}"/dry.err > /dev/null
+    && grep -q "ASUM1075I" "${SCRATCH}"/dry.err
+    && aoex asum deliver events --store "${STORE}" > "${SCRATCH}"/del.json
+    && aoex util assert --file "${SCRATCH}"/del.json --path delivered --eq 1
+    && python3 -c 'import json,sys; r=[json.loads(l) for l in open(sys.argv[1])]; sys.exit(not (len(r)==1 and r[0]["body"]["event"]["what"]=="facet-set"))' "${SCRATCH}"/hook2.jsonl
+    && aoex asum delete subscription --name to-file --store "${STORE}" > /dev/null
+    && aoex asum subscriptions --store "${STORE}" > "${SCRATCH}"/subs4.json
+    && aoex util assert --file "${SCRATCH}"/subs4.json --len 1
+- name: what-is-no-target-is-refused
+  command: >-
+    rc=0; aoex asum define subscription --name x --on created --to ftp://h/x --store "${STORE}" > /dev/null 2> "${SCRATCH}"/r.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1127E" "${SCRATCH}"/r.err
+edges:
+- from: delivered-after-the-commit
+  to: a-target-down-keeps-its-events
+- from: a-target-down-keeps-its-events
+  to: the-retry-delivers
+- from: the-retry-delivers
+  to: what-is-no-target-is-refused
