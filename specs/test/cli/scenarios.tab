@@ -19,4 +19,6 @@ models              single   wf/models.yaml
 register-as-of      single   wf/register-as-of.yaml
 register-ingest     single   wf/register-ingest.yaml
 register-reconcile  journey  wf/register-reconcile.yaml
+replay-agrees       single   wf/replay-agrees.yaml
+subscriptions       single   wf/subscriptions.yaml
 tenants-separate    single   wf/tenants-separate.yaml
