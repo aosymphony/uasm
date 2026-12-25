@@ -1,0 +1,26 @@
+# AO workflow template — asum/diff
+#
+# What changed in the register between two days: the assets added, those
+# that left it (retired, merged away) and those changed with the fields
+# that changed. Read from the event log: every event keeps the asset as it
+# left it.
+name: diff
+kind: atomic
+# It changes nothing: it reports what is known.
+group: survey
+description: |-
+  What changed in the asset register between two days
+runner: shell
+parameters:
+  FROM: {required: true}
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  FROM: ''                    # the earlier day (YYYY-MM-DD, its end) or moment (RFC 3339)
+  TO: ''                      # the later day or moment; empty = now
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: diff
+  command: >-
+    aoex asum diff --from "${FROM}" --to "${TO}" --store "${STORE}" --output "${OUTPUT}"

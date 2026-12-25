@@ -1,0 +1,62 @@
+# AO workflow — scenario: register-as-of
+#
+# The register over time: two hosts land, one of them gets a data facet
+# later; the register as of the first moment holds the host as it was,
+# and `diff` names what was added and what changed between the two
+# moments. Filters read any field: a facet value, the name, by number.
+name: register-as-of
+description: |-
+  Scenario: filters over any field; the register as of a past moment; the
+  change between two moments.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: one-host-then-a-moment
+  command: >-
+    aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json > /dev/null
+    && sleep 1.1 && date -u +%Y-%m-%dT%H:%M:%SZ > "${SCRATCH}"/t1 && sleep 1.1
+    && id=$(aoex asum list --store "${STORE}" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"][:12])')
+    && aoex asum set facet --id "$id" --facet data --set classification=secret --set retention_days=365 --store "${STORE}" > /dev/null
+    && aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/db-01.json > /dev/null
+- name: filters-read-any-field
+  command: >-
+    aoex asum list --where data.classification=SECRET --store "${STORE}" > "${SCRATCH}"/w1.json
+    && aoex util assert --file "${SCRATCH}"/w1.json --len 1
+    && aoex asum list --where data.retention_days>=300 --where "data.retention_days<1000" --store "${STORE}" > "${SCRATCH}"/w2.json
+    && aoex util assert --file "${SCRATCH}"/w2.json --len 1
+    && aoex asum list --where "data.classification!=secret" --store "${STORE}" > "${SCRATCH}"/w3.json
+    && aoex util assert --file "${SCRATCH}"/w3.json --len 1
+    && rc=0; aoex asum list --where "=x" --store "${STORE}" > /dev/null 2> "${SCRATCH}"/w.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1131E" "${SCRATCH}"/w.err
+- name: the-register-as-it-was
+  command: >-
+    aoex asum list --at "$(cat "${SCRATCH}"/t1)" --store "${STORE}" > "${SCRATCH}"/then.json
+    && aoex util assert --file "${SCRATCH}"/then.json --len 1
+    && aoex asum list --at "$(cat "${SCRATCH}"/t1)" --where data.classification=secret --store "${STORE}" > "${SCRATCH}"/then-secret.json
+    && aoex util assert --file "${SCRATCH}"/then-secret.json --len 0
+    && rc=0; aoex asum list --at yesterday --store "${STORE}" > /dev/null 2> "${SCRATCH}"/at.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1130E" "${SCRATCH}"/at.err
+- name: what-changed-between
+  command: >-
+    aoex asum diff --from "$(cat "${SCRATCH}"/t1)" --store "${STORE}" > "${SCRATCH}"/d.json 2> "${SCRATCH}"/d.err
+    && grep -q "ASUM1080I" "${SCRATCH}"/d.err
+    && aoex util assert --file "${SCRATCH}"/d.json --path added --len 1
+    && aoex util assert --file "${SCRATCH}"/d.json --path changed --len 1
+    && aoex util assert --file "${SCRATCH}"/d.json --path changed.0.fields.0 --eq facets
+    && aoex util assert --file "${SCRATCH}"/d.json --path removed --len 0
+edges:
+- from: one-host-then-a-moment
+  to: filters-read-any-field
+- from: filters-read-any-field
+  to: the-register-as-it-was
+- from: the-register-as-it-was
+  to: what-changed-between

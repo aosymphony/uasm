@@ -41,7 +41,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "split", "migrate", "stats", "define", "delete", "reconcile", "verify", "subscriptions", "deliver"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "split", "migrate", "stats", "define", "delete", "reconcile", "verify", "subscriptions", "deliver", "diff"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -163,8 +163,9 @@ enum Cmd {
     Ingest(IngestArgs),
     /// One asset, whole: its class, its facets, its gaps and its history.
     Show(ShowArgs),
-    /// The register, or the part of it with a facet, of a class, or with
-    /// gaps; `list identification-rule`: the estate's identification rules.
+    /// The register, or the part of it with a facet, of a class, with
+    /// gaps, or that filters over any field match — today, or as of a past
+    /// day; `list identification-rule`: the estate's identification rules.
     List(ListArgs),
     /// Set: facet (write what an asset is made of), authority (whose word
     /// counts for a field).
@@ -212,6 +213,10 @@ enum Cmd {
     Migrate(MigrateArgs),
     /// What the store holds: assets, relationships, aliases, events, gaps.
     Stats(StatsArgs),
+    /// What changed in the register between two days: the assets added,
+    /// those that left it (retired, merged away) and those changed, with
+    /// the fields that changed — read from the event log.
+    Diff(DiffArgs),
     /// The subscriptions: which register events go where, and what is
     /// still queued for each.
     Subscriptions(SubscriptionsArgs),
@@ -422,6 +427,15 @@ struct ListArgs {
     /// 0 = no filter. An asset no discovery ever saw is never stale
     #[arg(long, value_name = "STALE", default_value_t = 0)]
     stale: u32,
+    /// A filter over any field, `FIELD OP VALUE` — `physical.manufacturer=Siemens`,
+    /// `software.firmware<2.4`, `name~pump`, `attributes.udi!=`; OP is =, !=,
+    /// <, <=, >, >= or ~ (contains); repeat it (all must match)
+    #[arg(long = "where", value_name = "WHERE")]
+    filters: Vec<String>,
+    /// The register as of this day (`YYYY-MM-DD`, its end) or moment
+    /// (RFC 3339), read from the event log; empty = now
+    #[arg(long, value_name = "AT", default_value = "")]
+    at: String,
     #[command(flatten)]
     common: Common,
 }
@@ -693,6 +707,18 @@ struct VerifyHistoryArgs {
 }
 
 #[derive(clap::Args)]
+struct DiffArgs {
+    /// The earlier day (`YYYY-MM-DD`, its end) or moment (RFC 3339)
+    #[arg(long, value_name = "FROM")]
+    from: String,
+    /// The later day or moment; empty = now
+    #[arg(long, value_name = "TO", default_value = "")]
+    to: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
 struct StatsArgs {
     #[command(flatten)]
     common: Common,
@@ -908,10 +934,32 @@ fn show(a: ShowArgs) {
     );
 }
 
+/// A day (its end, UTC) or an RFC 3339 moment; empty = now.
+fn moment(v: &str, flag: &str) -> chrono::DateTime<chrono::Utc> {
+    let v = v.trim();
+    if v.is_empty() {
+        return chrono::Utc::now();
+    }
+    if let Ok(t) = chrono::DateTime::parse_from_rfc3339(v) {
+        return t.with_timezone(&chrono::Utc);
+    }
+    match chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d") {
+        Ok(d) => d.and_hms_milli_opt(23, 59, 59, 999).map(|t| t.and_utc()).unwrap_or_else(chrono::Utc::now),
+        Err(_) => fail(1130, &[("flag", flag), ("value", v)]),
+    }
+}
+
 fn list(a: ListArgs) {
     let want = if a.facet.trim().is_empty() { None } else { Some(facet_kind(&a.facet)) };
+    let filters: Vec<asum_stor::query::Filter> = a
+        .filters
+        .iter()
+        .filter(|f| !f.trim().is_empty())
+        .map(|f| asum_stor::query::Filter::parse(f).unwrap_or_else(|why| fail(1131, &[("reason", &why)])))
+        .collect();
+    let at = if a.at.trim().is_empty() { None } else { Some(moment(&a.at, "--at")) };
     let s = a.common.open_read();
-    let assets = s.all_assets().unwrap_or_else(|e| store_failed(e));
+    let assets = s.query_at(&filters, at).unwrap_or_else(|e| store_failed(e));
     let now = chrono::Utc::now();
     let rows: Vec<(&Asset, Option<Lacks>)> = assets
         .iter()
@@ -1303,6 +1351,24 @@ fn migrate(a: MigrateArgs) {
     a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &text);
 }
 
+fn diff(a: DiffArgs) {
+    let (from, to) = (moment(&a.from, "--from"), moment(&a.to, "--to"));
+    if from > to {
+        fail(1130, &[("flag", "--from"), ("value", "a day after --to")]);
+    }
+    let s = a.common.open_read();
+    let d = s.register_diff(from, to).unwrap_or_else(|e| store_failed(e));
+    let n = |v: usize| v.to_string();
+    msg(1080, &[("from", &from.to_rfc3339()), ("to", &to.to_rfc3339()), ("added", &n(d.added.len())), ("removed", &n(d.removed.len())), ("changed", &n(d.changed.len()))]);
+    let mut text = Vec::new();
+    for (sign, rows) in [("+", &d.added), ("-", &d.removed), ("~", &d.changed)] {
+        for r in rows.iter() {
+            text.push(format!("{sign} {}  {:<28} {:<18} {}", &r.id[..12], r.name, r.class, r.fields.join(",")));
+        }
+    }
+    a.common.report(&serde_json::to_value(&d).unwrap_or_default(), &text.join("\n"));
+}
+
 fn stats(a: StatsArgs) {
     let s = a.common.open_read();
     let st = s.stats().unwrap_or_else(|e| store_failed(e));
@@ -1640,6 +1706,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Split(a) => split(a),
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
+        Cmd::Diff(a) => diff(a),
         Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),
         Cmd::Verify(VerifyCmd::History(a)) => verify_history(a),
         Cmd::GenMan(a) => gen_man(a),
@@ -1757,6 +1824,8 @@ mod tests {
     // tests: list
     #[test]
     fn list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps() {
+        let Cmd::List(a) = Cli::try_parse_from(["aoex-asum", "list", "--where", "physical.place=hall 2", "--where", "name~ct"]).unwrap().cmd else { panic!("not list") };
+        assert_eq!(a.filters.len(), 2);
         let Cmd::List(a) = Cli::try_parse_from(["aoex-asum", "list"]).unwrap().cmd else { panic!("not list") };
         assert_eq!((a.facet.as_str(), a.class.as_str(), a.gaps, a.stale, a.common.output.as_str()), ("", "", false, 0, "json"));
         let Cmd::List(a) =

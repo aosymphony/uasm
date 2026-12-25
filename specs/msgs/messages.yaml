@@ -166,6 +166,9 @@ messages:
   1075:
     severity: I
     text: "dry run: {delivered} event(s) would be delivered, {given_up} given up — nothing was sent"
+  1080:
+    severity: I
+    text: "the register from {from} to {to}: {added} added, {removed} left, {changed} changed"
   1101:
     severity: E
     text: "no asset {key}"
@@ -229,6 +232,12 @@ messages:
   1128:
     severity: E
     text: "there is no subscription {name}"
+  1130:
+    severity: E
+    text: "{flag} {value} is no day (YYYY-MM-DD) or moment (RFC 3339)"
+  1131:
+    severity: E
+    text: "the filter is refused: {reason}"
   1140:
     severity: I
     text: "{checked} asset(s) checked against their event log: {agree} agree, {drift} drift, {unrecorded} written before the log kept states"

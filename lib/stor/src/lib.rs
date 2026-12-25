@@ -73,6 +73,7 @@ pub mod facets;
 pub mod guard;
 pub mod manage;
 pub mod merge;
+pub mod query;
 pub mod migrate;
 pub mod reconcile;
 pub mod records;

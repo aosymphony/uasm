@@ -18,6 +18,10 @@ aoex asum set policy --command ingest --name site-a --family disc --store /srv/a
 aoex asum ingest --policy site-a --files /srv/disc/out/assets.json
 
 aoex asum get policy --command ingest --name site-a
+
+# a saved query: the secret data assets of one manufacturer
+aoex asum set policy --command list --name secret-siemens --where data.classification=secret --where physical.manufacturer=siemens
+aoex asum list --policy secret-siemens
 ```
 
 - ASUM ships no policy cards: `set policy` and `get policy` are the shared router's verbs.
@@ -28,7 +32,7 @@ These are the register's own, not stored policies:
 
 | Rule | Where |
 |---|---|
-| which facets a class expects | the built-in class catalogue (`aoex asum classes`); an estate's own classes are not stored |
+| which facets and attributes a class expects | the built-in class catalogue and the estate's classes (`aoex asum classes`, `aoex asum define class`) |
 | an empty value never overwrites a value | `set facet`, `ingest` |
 | in a merge, the asset known longest keeps its id | `merge`, `migrate` |
 | `merge` and `migrate` are dry runs unless told to write | `--dry-run false`, `--real true` |

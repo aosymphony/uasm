@@ -84,6 +84,13 @@ kind: architecture
 - THE SEAL: every event carries `prev`, the SHA-256 of the asset's previous event as it is stored, and `state`, the SHA-256 of the state it left; `verify_history(id)` recomputes both and the sequence, and answers `intact`, `broken` (what is broken) or `unsealed`.
 - `aoex asum verify asset --id ID | --all true` runs it for one asset or every asset the log knows, retired and merged-away ones included; a drift is a warning (`ASUM1041W`) and the exit code 1.
 
+## 4a2. Queries and the past
+
+- `query(filters, at)`: the assets of today, or of `register_at(at)`, that every `Filter` (`PATH OP VALUE` over the asset's JSON and its class attributes) matches (`lib/stor/src/query.rs`).
+- `register_at(at)`: per asset the log knows, the state of its last event up to `at`; a state `null` (retired, merged away) leaves it out; an asset whose events then were written before the log kept states is not answered.
+- A migrated history keeps the dates aspm recorded; the state at such an event is the asset as the migration wrote it.
+- `register_diff(from, to)`: the assets added, removed and changed (`differing_fields`, sightings aside) between the two registers.
+
 ## 4b. Register events out
 
 - A subscription (`uasm.documents`, kind `subscription`): name, the events it wants (`*` = all), the target (`http(s)://…`, `wfen:<command>`, `file:<path>`), the variable naming its signing key, who defined it and when.
