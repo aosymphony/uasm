@@ -22,6 +22,9 @@ pub struct AssetGap {
     /// The required attributes of an estate class the asset lacks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub missing_attributes: Vec<String>,
+    /// The model the catalogue does not know; empty = none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub unknown_model: String,
 }
 
 fn is_empty(v: &Value) -> bool {
@@ -215,7 +218,7 @@ impl AsumStore {
         for a in self.all_assets()? {
             if let Some(l) = self.lacks(&a)? {
                 if !l.is_empty() {
-                    out.push(AssetGap { id: a.id.to_hex(), name: a.name.clone(), class: a.class_code(), missing: l.facets, missing_attributes: l.attributes });
+                    out.push(AssetGap { id: a.id.to_hex(), name: a.name.clone(), class: a.class_code(), missing: l.facets, missing_attributes: l.attributes, unknown_model: l.unknown_model });
                 }
             }
         }

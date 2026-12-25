@@ -181,6 +181,18 @@ messages:
   1087:
     severity: S
     text: "{count} asset(s) exported as {format} to {to}"
+  1090:
+    severity: S
+    text: "manufacturer {name} defined, also known as: {aliases}"
+  1091:
+    severity: S
+    text: "model {manufacturer} {model} {how}"
+  1092:
+    severity: S
+    text: "{files} device type file(s) imported: {new} new model(s), {again} redefined"
+  1093:
+    severity: I
+    text: "the model catalogue: {manufacturers} manufacturer(s), {models} model(s)"
   1101:
     severity: E
     text: "no asset {key}"
@@ -259,6 +271,12 @@ messages:
   1134:
     severity: E
     text: "the export cannot be written to {path}: {reason}"
+  1135:
+    severity: E
+    text: "the catalogue entry is refused: {reason} — nothing was written"
+  1136:
+    severity: E
+    text: "{path} is no device type: {reason}"
   1140:
     severity: I
     text: "{checked} asset(s) checked against their event log: {agree} agree, {drift} drift, {unrecorded} written before the log kept states"

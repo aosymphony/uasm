@@ -1,0 +1,8 @@
+# A device type in the shape of the NetBox device-type library.
+manufacturer: HPE
+model: ProLiant DL360 Gen11
+slug: hpe-proliant-dl360-gen11
+part_number: P51930-B21
+u_height: 1
+is_full_depth: true
+airflow: front-to-rear

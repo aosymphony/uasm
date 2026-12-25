@@ -111,11 +111,15 @@ pub struct Class {
 pub struct Lacks {
     pub facets: Vec<FacetKind>,
     pub attributes: Vec<String>,
+    /// The manufacturer and model the physical facet names and the model
+    /// catalogue does not know; empty = known, or no catalogue.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub unknown_model: String,
 }
 
 impl Lacks {
     pub fn is_empty(&self) -> bool {
-        self.facets.is_empty() && self.attributes.is_empty()
+        self.facets.is_empty() && self.attributes.is_empty() && self.unknown_model.is_empty()
     }
 }
 
@@ -232,7 +236,14 @@ impl AsumStore {
     /// What `asset` lacks of what its class expects: facets and required
     /// attributes; `None` for a class nobody defined.
     pub fn lacks(&self, asset: &Asset) -> AsumResult<Option<Lacks>> {
-        let Some(class) = self.class(&asset.class_code())? else { return Ok(None) };
+        let unknown_model = match self.asset_model(asset)? {
+            Some((label, None)) => label,
+            _ => String::new(),
+        };
+        let Some(class) = self.class(&asset.class_code())? else {
+            // a class nobody defined expects nothing; an unknown model is still one
+            return Ok((!unknown_model.is_empty()).then(|| Lacks { unknown_model, ..Default::default() }));
+        };
         let facets = class.expects.iter().copied().filter(|f| !asset.has_facet(*f)).collect();
         let mut attributes = Vec::new();
         if class.attributes.iter().any(|a| a.required) {
@@ -248,7 +259,7 @@ impl AsumStore {
                 }
             }
         }
-        Ok(Some(Lacks { facets, attributes }))
+        Ok(Some(Lacks { facets, attributes, unknown_model }))
     }
 }
 
