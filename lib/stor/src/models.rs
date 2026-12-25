@@ -225,6 +225,7 @@ mod tests {
         assert!(s.lacks(&a).unwrap().unwrap().unknown_model.is_empty());
     }
 
+    // tests: export models
     #[test]
     fn a_model_goes_out_as_the_device_type_file_it_came_in_as() {
         let s = store();

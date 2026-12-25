@@ -26,6 +26,7 @@ sandbox:
     ASUM_COMPILED: '1'
     AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
 tier: journey
+kinds: [cli, integration]
 tasks:
 - name: the-catalogue-goes-out-as-library-files
   command: >-
