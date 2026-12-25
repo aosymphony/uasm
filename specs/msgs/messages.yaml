@@ -181,6 +181,9 @@ messages:
   1087:
     severity: S
     text: "{count} asset(s) exported as {format} to {to}"
+  1088:
+    severity: S
+    text: "{count} model(s) exported as device type file(s) below {dir}"
   1090:
     severity: S
     text: "manufacturer {name} defined, also known as: {aliases}"

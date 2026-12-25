@@ -4,10 +4,13 @@
 .SH NAME
 aoex\-asum \- the asum family CLI
 .SH SYNOPSIS
-\fBaoex\-asum\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+\fBaoex\-asum\fR [\fB\-\-tenant\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
 The family executor: the one asset register of the estate. An asset is anything of value; what it is made of is its facets (physical, compute, software, connectivity, data, autonomy), and what it is called is its class. Every change of an asset is an event, and nothing in the log is edited or deleted. aspm and asim feed the register; discovery streams into it.
 .SH OPTIONS
+.TP
+\fB\-\-tenant\fR \fI<TENANT>\fR [default: ]
+The organisation whose register this is, on an estate that keeps its organisations apart (setting asum.tenants.separate); empty = the account\*(Aqs own. Only a role of asum.tenants.across\-roles names another
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -23,10 +26,13 @@ aoex\-asum\-show(1)
 One asset, whole: its class, its facets, its gaps and its history
 .TP
 aoex\-asum\-list(1)
-The register, or the part of it with a facet, of a class, with gaps, or that filters over any field match — today, or as of a past day
+The register, or the part of it with a facet, of a class, with gaps, or that filters over any field match — today, or as of a past day; `list identification\-rule`: the estate\*(Aqs identification rules
 .TP
 aoex\-asum\-set(1)
-Set: facet (write what an asset is made of)
+Set: facet (write what an asset is made of), authority (whose word counts for a field)
+.TP
+aoex\-asum\-reconcile(1)
+Reconcile the register by the estate\*(Aqs rules
 .TP
 aoex\-asum\-classes(1)
 The classes: the built\-in catalogue and the estate\*(Aqs own, each with the facets it expects and the attributes of its own
@@ -35,10 +41,10 @@ aoex\-asum\-models(1)
 The hardware model catalogue: the manufacturers with their aliases and the models with their specifications
 .TP
 aoex\-asum\-define(1)
-Define: class (an estate class, its facets and attributes), subscription, manufacturer, model
+Define: class (an estate class, its facets and attributes), subscription, manufacturer, model, identification\-rule (when two assets are one)
 .TP
 aoex\-asum\-delete(1)
-Delete: class (an estate class no asset is of)
+Delete: class (an estate class no asset is of), identification\-rule
 .TP
 aoex\-asum\-merge(1)
 Unite the assets that are one by the estate\*(Aqs rules

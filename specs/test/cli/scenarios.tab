@@ -6,17 +6,20 @@
 # Columns:  NAME  TIER  SCRIPT-OR-WORKFLOW [KEY=VALUE…]
 # TIER ∈ single | journey | subcommand, + `-fake` when the scenario runs
 # against a stand-in rather than the real component.
-aspm-and-discovery  journey  wf/aspm-and-discovery.yaml
-aspm-follow         single   wf/aspm-follow.yaml
-csv-round-trip      single   wf/csv-round-trip.yaml
-estate-classes      single   wf/estate-classes.yaml
-facets-and-gaps     single   wf/facets-and-gaps.yaml
-merge-by-serial     journey  wf/merge-by-serial.yaml
-merge-split         journey  wf/merge-split.yaml
-migrate-asim        journey  wf/migrate-asim.yaml
-migrate-aspm        journey  wf/migrate-aspm.yaml
-models              single   wf/models.yaml
-register-as-of      single   wf/register-as-of.yaml
-register-ingest     single   wf/register-ingest.yaml
-replay-agrees       single   wf/replay-agrees.yaml
-subscriptions       single   wf/subscriptions.yaml
+aspm-and-discovery                   journey  wf/aspm-and-discovery.yaml
+aspm-follow                          single   wf/aspm-follow.yaml
+csv-round-trip                       single   wf/csv-round-trip.yaml
+estate-classes                       single   wf/estate-classes.yaml
+facets-and-gaps                      single   wf/facets-and-gaps.yaml
+merge-by-serial                      journey  wf/merge-by-serial.yaml
+merge-split                          journey  wf/merge-split.yaml
+migrate-asim                         journey  wf/migrate-asim.yaml
+migrate-aspm                         journey  wf/migrate-aspm.yaml
+models-shared-with-the-dcim-library  journey  wf/models-shared-with-the-dcim-library.yaml
+models                               single   wf/models.yaml
+register-as-of                       single   wf/register-as-of.yaml
+register-ingest                      single   wf/register-ingest.yaml
+register-reconcile                   journey  wf/register-reconcile.yaml
+replay-agrees                        single   wf/replay-agrees.yaml
+subscriptions                        single   wf/subscriptions.yaml
+tenants-separate                     single   wf/tenants-separate.yaml

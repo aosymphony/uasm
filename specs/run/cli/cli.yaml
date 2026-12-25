@@ -597,6 +597,46 @@ commands:
             - json
             - text
             global: true
+      models:
+        about: |-
+          Export the model catalogue as device-type files in the layout of
+          the NetBox library (`<Manufacturer>/<slug>.yaml`): the files
+          `aoex asim dc model import` and `import models` read — one
+          catalogue feeds the data-centre model library and another
+          register
+        parameters:
+          dir:
+            help: |-
+              The folder the device-type files are written below
+            type: path
+            value: DIR
+            required: true
+          manufacturer:
+            help: |-
+              Only this manufacturer's models (its name or an alias);
+              empty = all
+            type: string
+            value: MANUFACTURER
+            default: ''
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
   get:
     about: Show the stored parameter policies (`get policy`)
     compiled: true
@@ -1359,6 +1399,18 @@ commands:
             - facet
             - where
             - output-file
+            - store
+            - output
+          export models:
+            about: |-
+              Export the model catalogue as device-type files in the layout of
+              the NetBox library (`<Manufacturer>/<slug>.yaml`): the files
+              `aoex asim dc model import` and `import models` read — one
+              catalogue feeds the data-centre model library and another
+              register
+            parameters:
+            - dir
+            - manufacturer
             - store
             - output
           import assets:

@@ -82,6 +82,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `diff` | survey | no | no |
 | `import assets` | transfer | unless `--dry-run true` | unless `--dry-run true` |
 | `export assets` | survey | no | no |
+| `export models` | survey | no | no |
 | `models` | survey | no | no |
 | `define manufacturer` | change | yes | yes |
 | `define model` | change | yes | yes |
@@ -311,17 +312,20 @@ aoex asum export assets [--format csv|json] [--class CLASS] [--facet FACET] [--w
 - JSON: every asset whole with its attributes.
 - `--output-file` empty = stdout (`ASUM1087S`).
 
-## models, define manufacturer, define model, import models
+## models, define manufacturer, define model, import models, export models
 
 ```
 aoex asum models [--manufacturer NAME]
 aoex asum define manufacturer --name NAME [--aliases A,B]
 aoex asum define model --manufacturer NAME --model MODEL [--part-number P] [--specs FILE]
 aoex asum import models --files TYPE.yaml…
+aoex asum export models --dir DIR [--manufacturer NAME]
 ```
 
 - The hardware model catalogue: a manufacturer is one name and the names it goes by (`Hewlett Packard Enterprise` = `HPE` = `hp`); names compare without case, blanks or punctuation. An alias another manufacturer goes by is refused (`ASUM1135E`).
 - A model is a manufacturer's model with its part number and its specifications (a JSON or YAML object as given). `import models` reads the device-type files of the NetBox library (`manufacturer`, `model`, `part_number`, the rest as the specifications), every file or none (`ASUM1092S`; a file that names no manufacturer or model: `ASUM1136E`). A manufacturer a model names is entered when it is not there.
+- `export models` writes the catalogue as device-type files in the layout of the NetBox library, one per model: `DIR/<Manufacturer>/<slug>.yaml` with `manufacturer` (the catalogue's name, not an alias), `model`, `slug`, `part_number` and the specifications as they were given (`ASUM1088S`; a folder that cannot be written: `ASUM1134E`). The slug the specifications carry is kept; a model defined by hand gets one made of its manufacturer and its name. `--manufacturer` takes a name or an alias and exports that manufacturer's models only.
+- The exported folder is what the data-centre model library reads (`aoex asim dc model import --file "DIR/<Manufacturer>"`: the model with its height, weight, draw and ports, keyed by the slug) and what `import models` of another register reads: one catalogue feeds both, nothing is entered twice.
 - Once the catalogue holds a model, an asset whose physical facet names a manufacturer and model it does not know has a gap: `list --gaps` shows `unknown model HPE ProLiant DL20 Gen10`, `show` gives `unknown_model`; `show` of a known one gives the catalogue's `model`.
 
 ## diff

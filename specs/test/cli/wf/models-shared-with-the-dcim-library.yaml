@@ -1,0 +1,67 @@
+# AO workflow — scenario: models-shared-with-the-dcim-library
+#
+# ONE MODEL CATALOGUE FEEDS THE DATA-CENTRE MODEL LIBRARY: the catalogue
+# goes out as device-type files in the layout of the NetBox library
+# (`export models --dir`), and `aoex asim dc model import` reads that
+# folder — the DL380 of the catalogue is the 2U model with two power ports
+# a device is defined of. The same files read into a second register give
+# the same catalogue.
+name: models-shared-with-the-dcim-library
+description: |-
+  Scenario: export models writes the catalogue as device-type files
+  (<Manufacturer>/<slug>.yaml, ASUM1088S); aoex asim dc model import reads
+  the folder and holds the models with their height and power ports; a
+  second register imports the files to the same catalogue; --manufacturer
+  takes an alias and exports that maker's models only.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    AO_ASIM_STORE: '$CASE_TMP/asim.redb'
+    AO_USER: 'ann'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: journey
+tasks:
+- name: the-catalogue-goes-out-as-library-files
+  command: >-
+    aoex asum define manufacturer --name "Hewlett Packard Enterprise" --aliases HPE,hp --store "${STORE}" > /dev/null
+    && aoex asum import models --files "${FIXTURES}"/device-types/hpe-dl380-gen11.yaml "${FIXTURES}"/device-types/hpe-dl360-gen11.yaml --store "${STORE}" > /dev/null
+    && aoex asum define model --manufacturer "Dell Inc." --model "PowerEdge R760" --store "${STORE}" > /dev/null
+    && aoex asum export models --dir "${SCRATCH}"/library --store "${STORE}" > "${SCRATCH}"/out.json 2> "${SCRATCH}"/out.err
+    && grep -q "ASUM1088S" "${SCRATCH}"/out.err
+    && aoex util assert --file "${SCRATCH}"/out.json --len 3
+    && test -f "${SCRATCH}/library/Hewlett Packard Enterprise/hpe-proliant-dl380-gen11.yaml"
+    && test -f "${SCRATCH}/library/Dell Inc./dell-inc-poweredge-r760.yaml"
+    && grep -q "^manufacturer: Hewlett Packard Enterprise" "${SCRATCH}/library/Hewlett Packard Enterprise/hpe-proliant-dl380-gen11.yaml"
+    && grep -q "^part_number: P52534-B21" "${SCRATCH}/library/Hewlett Packard Enterprise/hpe-proliant-dl380-gen11.yaml"
+- name: the-dcim-library-reads-them
+  command: >-
+    aoex asim dc model import --file "${SCRATCH}/library/Hewlett Packard Enterprise" > /dev/null
+    && aoex asim dc model show --name hpe-proliant-dl380-gen11 --output json > "${SCRATCH}"/dl380.json
+    && python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); sys.exit(not (m["u_height"]==2 and m["manufacturer"]=="Hewlett Packard Enterprise" and len([p for p in m["ports"] if p["kind"]=="power-in"])==2))' "${SCRATCH}"/dl380.json
+    && aoex asim dc device define --name web1 --model hpe-proliant-dl380-gen11 > /dev/null
+- name: a-second-register-reads-the-same-catalogue
+  command: >-
+    aoex asum import models --files "${SCRATCH}/library/Hewlett Packard Enterprise/hpe-proliant-dl380-gen11.yaml" "${SCRATCH}/library/Hewlett Packard Enterprise/hpe-proliant-dl360-gen11.yaml" "${SCRATCH}/library/Dell Inc./dell-inc-poweredge-r760.yaml" --store "${SCRATCH}"/second.redb > /dev/null
+    && aoex asum models --store "${SCRATCH}"/second.redb > "${SCRATCH}"/second.json
+    && aoex asum models --store "${STORE}" > "${SCRATCH}"/first.json
+    && python3 -c 'import json,sys; k=lambda f: sorted((m["manufacturer"], m["model"], m["part_number"] if "part_number" in m else "", m["specs"].get("u_height")) for m in json.load(open(f))["models"]); a,b=k(sys.argv[1]),k(sys.argv[2]); sys.exit(not (a==b and len(a)==3))' "${SCRATCH}"/first.json "${SCRATCH}"/second.json
+- name: one-makers-models-by-an-alias
+  command: >-
+    aoex asum export models --dir "${SCRATCH}"/hpe --manufacturer hp --store "${STORE}" > "${SCRATCH}"/hpe.json
+    && aoex util assert --file "${SCRATCH}"/hpe.json --len 2
+    && test ! -e "${SCRATCH}/hpe/Dell Inc."
+    && rc=0 && { aoex asum export models --dir /proc/nowhere/x --store "${STORE}" > /dev/null 2> "${SCRATCH}"/no.err || rc=$?; }
+    && test "$rc" -ne 0 && grep -q "ASUM1134E" "${SCRATCH}"/no.err
+edges:
+- from: the-catalogue-goes-out-as-library-files
+  to: the-dcim-library-reads-them
+- from: the-dcim-library-reads-them
+  to: a-second-register-reads-the-same-catalogue
+- from: a-second-register-reads-the-same-catalogue
+  to: one-makers-models-by-an-alias
