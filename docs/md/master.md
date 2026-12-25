@@ -24,7 +24,7 @@ kind: overview
 | standard | ISO 55000 — an asset is an "item, thing or entity that has potential or actual value to an organization" |
 | feeders | `ao-aspm` (the property activities), `ao-asim` (the ICT activities), `ao-disc` (discovery) |
 | crates | `asum-lib-stor` (the store) · `aoex-asum` (the family CLI) |
-| surfaces | CLI `aoex asum <verb>` (8 commands, one card each) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
+| surfaces | CLI `aoex asum <command>` (8 commands, one card each) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
 | state | one redb file, `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb` |
 | messages | `ASUM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
 

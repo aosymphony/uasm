@@ -243,5 +243,5 @@ aoex asum serve [--listen ADDR]
 - THE REST API of asum ([`ao/docs/md/rest-api.md`](../../../ao/docs/md/rest-api.md)): its activities over HTTP under `/api/v1/asum`.
 - List and describe the activities, start one (`POST`, body `{param: value}`, `202` + `Location`), follow its runs, read the OpenAPI 3.1 document.
 - An usrm Bearer session; the same permissions and the same account gate as the command line.
-- `--listen ADDR`: default `127.0.0.1:` the family's port of `$AO_DATA/ao/fgui-ports.map` + 100.
+- `--listen ADDR`: default `127.0.0.1:` the family's port of `$AO_DATA/ao/guip-ports.map` + 100.
 - The shared router's command: not in `cli.yaml`, no card.

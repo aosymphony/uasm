@@ -28,8 +28,11 @@ The register is one redb file, chosen in this order:
 | `asum.storage.register` | `$AO_HOME/config/asum/asum.env` | `AO_ASUM_STORAGE_REGISTER` | the register every command opens by default, and the default of asim when it writes into it |
 | `asum.runs.wl-launch` | `$AO_HOME/config/asum/runs.env` | `AO_ASUM_RUNS_WL_LAUNCH` | how a run of asum reaches wlen: default · daemon · spawn |
 | `asum.runs.wl-fast` | `$AO_HOME/config/asum/runs.env` | `AO_ASUM_RUNS_WL_FAST` | whether wlen runs asum's steps fast: default · yes · no |
+| `asum.tenants.separate` | `$AO_HOME/config/asum/asum.env` | `AO_ASUM_TENANTS_SEPARATE` | `true`: every organisation of the estate has a register of its own, `tenants/<organisation>/asum.redb` beside the estate's, and an account works only in its own organisation's; default `false` |
+| `asum.tenants.across-roles` | `$AO_HOME/config/asum/asum.env` | `AO_ASUM_TENANTS_ACROSS_ROLES` | the roles whose accounts work in every organisation's register (`--tenant` names it); default `admin,ao-platform-admin` |
 
 - A value in the process environment wins over the file.
+- The two `asum.tenants` settings are the estate's: the process environment turns `asum.tenants.separate` on, never off, and `asum.tenants.across-roles` is read from the file only.
 
 ## Environment variables
 

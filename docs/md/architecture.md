@@ -207,7 +207,7 @@ kind: architecture
 ## 8. The CLI
 
 - Every call goes through the shared family router (`command_spec::router::Family`) first; a compiled command comes back to clap.
-- A changing verb (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`, `define identification-rule`, `delete identification-rule`, `set authority`, `reconcile --dry-run false`) asks the account plane for its caller (`cli/src/accounts.rs`).
+- A changing command (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`, `define identification-rule`, `delete identification-rule`, `set authority`, `reconcile --dry-run false`) asks the account plane for its caller (`cli/src/accounts.rs`).
 - The events a changing command writes name the account (`by`).
 - A reading command on a store that does not exist reads an empty store and does not create the file.
 - Every outcome and every refusal is a catalogued message; the catalogue rides in the binary.
