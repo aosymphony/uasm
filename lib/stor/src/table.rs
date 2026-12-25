@@ -422,6 +422,8 @@ PMP-2,Pump 2,infusion-pump,B. Braun,ward 4,,,U-2,\n";
         s
     }
 
+    // tests: import assets
+
     #[test]
     fn an_import_is_all_or_nothing_and_a_dry_run_writes_nothing() {
         let s = with_class();
@@ -455,6 +457,8 @@ PMP-2,Pump 2,infusion-pump,B. Braun,ward 4,,,U-2,\n";
         assert!(s.by_code("asum", "Y-2").unwrap().is_none(), "nothing of the import");
         assert_eq!(s.import_csv("name\nz\n", "k.csv", "pump", "asum", &none, true).unwrap().refused, 1, "a row without a key");
     }
+
+    // tests: export assets, import assets
 
     #[test]
     fn an_export_imported_into_an_empty_register_exports_the_same() {

@@ -203,6 +203,8 @@ mod tests {
     use crate::testutil::*;
     use ifas_entity::store::AssetStore;
 
+    // tests: subscriptions, define subscription, delete subscription, deliver events
+
     #[test]
     fn a_subscription_queues_what_it_wants_with_the_change_and_nothing_else() {
         let s = store();

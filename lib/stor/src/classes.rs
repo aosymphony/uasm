@@ -284,6 +284,8 @@ mod tests {
         assert_eq!(d.check(&serde_json::json!("2027-02-03")).unwrap(), serde_json::json!("2027-02-03"));
     }
 
+    // tests: classes, define class, delete class, set attributes
+
     #[test]
     fn an_estate_class_stands_beside_the_builtin_ones_and_its_required_attributes_are_gaps() {
         let s = store();

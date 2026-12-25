@@ -152,6 +152,8 @@ mod tests {
     use ifas_entity::store::AssetStore;
     use ifas_entity::{FacetEvidence, FacetKind};
 
+    // tests: models, define manufacturer, define model, import models
+
     #[test]
     fn manufacturers_go_by_their_aliases_and_models_by_them() {
         let s = store();

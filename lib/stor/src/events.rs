@@ -396,6 +396,8 @@ mod tests {
         assert_eq!(s.events(&id).unwrap(), all);
     }
 
+    // tests: verify asset
+
     #[test]
     fn every_event_keeps_the_state_it_left_and_the_store_agrees_with_its_log() {
         let s = store();
@@ -450,6 +452,8 @@ mod tests {
         assert_eq!(what(&ib).last().unwrap(), "unrelated");
         assert_eq!(s.verify_asset(&ia).unwrap().state, "agrees");
     }
+
+    // tests: verify history
 
     #[test]
     fn the_log_is_sealed_and_a_changed_event_or_state_is_found() {
