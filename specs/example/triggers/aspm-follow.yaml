@@ -1,0 +1,21 @@
+# AO example trigger — THE REGISTER FOLLOWS aspm: a write of aspm's register file
+# starts the take-in `aoex asum migrate --from aspm --real true` (card
+# specs/run/wf/base/migrate.yaml). A run over an unchanged register writes nothing, a
+# changed asset is brought up to date, and `aoex asum stats` answers when the last
+# take-in was. Listed in the example space, never effective: defined as the store's
+# owner on the node that holds aspm's register (`aoex wfen define trigger --file
+# …/aspm-follow.yaml`) it is armed; `aoex wfen disarm trigger --trigger aspm-follow
+# --reason …` stops it. The path is aspm's default register under AO_DATA=/dat/ao.
+name: aspm-follow
+description: the asset register follows aspm's register — every write of aspm's file is taken in
+sources:
+- event: {source: file, path: /dat/ao/aspm/live/register.json, stable: 5s}
+target:
+  activity: asum migrate
+  parameters:
+    from: aspm
+    source: /dat/ao/aspm/live/register.json
+    real: 'true'
+delivery:
+  overlap: skip
+  throttle: {once-within: 1m}

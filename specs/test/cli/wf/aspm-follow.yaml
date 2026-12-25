@@ -1,0 +1,60 @@
+# AO workflow — scenario: aspm-follow
+#
+# The register follows aspm: the take-in the trigger aspm-follow starts on a
+# write of aspm's register (specs/example/triggers/aspm-follow.yaml) is kept,
+# and stats answers when it was and what it did. A dry run is no take-in; a
+# take-in after aspm changed an asset brings it up to date and is the new
+# last one.
+name: aspm-follow
+description: |-
+  Scenario: stats answers the last take-in from aspm (when, what it did);
+  a dry run is none; the trigger's target is the migrate card's command.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: no-take-in-yet
+  command: >-
+    aoex aspm acquire asset --code P-1 --name pump --class pump --date 2021-03-01 --cost 14000 --life-years 15
+    --serial K-1 --manufacturer KSB --model "CP 80" --store "${SCRATCH}"/register.json > /dev/null
+    && aoex asum migrate --from aspm --source "${SCRATCH}"/register.json --store "${STORE}" > /dev/null
+    && aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json > /dev/null
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path take_ins --len 0
+- name: a-take-in-is-kept
+  command: >-
+    aoex asum migrate --from aspm --source "${SCRATCH}"/register.json --real true --store "${STORE}" > /dev/null
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s1.json 2> "${SCRATCH}"/s1.err
+    && grep -q "ASUM1094I" "${SCRATCH}"/s1.err
+    && aoex util assert --file "${SCRATCH}"/s1.json --path take_ins --len 1
+    && aoex util assert --file "${SCRATCH}"/s1.json --path take_ins.0.from --eq aspm
+    && aoex util assert --file "${SCRATCH}"/s1.json --path take_ins.0.written --eq 1
+    && python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["take_ins"][0]; sys.exit(not 0 <= t["age_seconds"] < 600)' "${SCRATCH}"/s1.json
+- name: aspm-changes-and-is-followed
+  command: >-
+    aoex aspm move asset --code P-1 --to "hall 2" --date 2022-05-01 --store "${SCRATCH}"/register.json > /dev/null
+    && aoex asum migrate --from aspm --source "${SCRATCH}"/register.json --real true --store "${STORE}" > /dev/null
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s2.json
+    && aoex util assert --file "${SCRATCH}"/s2.json --path take_ins --len 1
+    && aoex util assert --file "${SCRATCH}"/s2.json --path take_ins.0.updated --eq 1
+    && aoex asum show --code aspm:P-1 --store "${STORE}" > "${SCRATCH}"/pmp.json
+    && aoex util assert --file "${SCRATCH}"/pmp.json --path asset.facets.physical.place --eq "hall 2"
+- name: the-trigger-starts-the-take-in
+  command: >-
+    python3 -c 'import sys,yaml; t=yaml.safe_load(open(sys.argv[1])); s=t["sources"][0]["event"]; g=t["target"]; sys.exit(not (s["source"]=="file" and s["path"]==g["parameters"]["source"] and g["activity"]=="asum migrate" and g["parameters"]["from"]=="aspm" and g["parameters"]["real"]=="true"))'
+    "${FIXTURES}"/../../../example/triggers/aspm-follow.yaml
+edges:
+- from: no-take-in-yet
+  to: a-take-in-is-kept
+- from: a-take-in-is-kept
+  to: aspm-changes-and-is-followed
+- from: aspm-changes-and-is-followed
+  to: the-trigger-starts-the-take-in

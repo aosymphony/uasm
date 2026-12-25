@@ -110,9 +110,16 @@ impl Estate {
     /// What the store holds: its counts, every asset with its facets, and
     /// the estate's rules.
     fn state(&self, store: &str) -> String {
+        // a take-in's age moves with the clock, not with the store
+        let stats: String = self
+            .leaf(&["stats", "--store", store])
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("\"age_seconds\""))
+            .map(|l| format!("{l}\n"))
+            .collect();
         format!(
             "{}\n{}\n{}",
-            self.leaf(&["stats", "--store", store]),
+            stats,
             self.leaf(&["list", "--store", store]),
             self.leaf(&["list", "identification-rule", "--store", store])
         )

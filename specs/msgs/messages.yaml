@@ -193,6 +193,9 @@ messages:
   1093:
     severity: I
     text: "the model catalogue: {manufacturers} manufacturer(s), {models} model(s)"
+  1094:
+    severity: I
+    text: "the last take-in from {from} was at {at}, {age} s ago"
   1101:
     severity: E
     text: "no asset {key}"
