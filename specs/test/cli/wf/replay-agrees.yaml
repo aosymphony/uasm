@@ -1,0 +1,54 @@
+# AO workflow — scenario: replay-agrees
+#
+# The stored asset is what its event log says: every write is an event
+# that keeps the asset as it left it — a creation, a relationship, a
+# facet. `verify asset` checks one asset or every asset the log knows and
+# finds them in agreement; an asset that leaves the register by a merge
+# keeps its log, and the log says it left.
+name: replay-agrees
+description: |-
+  Scenario: every write an event, relationships included; the stored
+  assets checked against their event log, one and all.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: a-relationship-is-an-event-on-both-assets
+  command: >-
+    aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/web-01.json "${FIXTURES}"/db-01.json "${FIXTURES}"/rel-db-on-web.json > /dev/null
+    && aoex asum list --store "${STORE}" > "${SCRATCH}"/all.json
+    && for id in $(python3 -c 'import json,sys; print(" ".join(r["id"][:12] for r in json.load(open(sys.argv[1]))))' "${SCRATCH}"/all.json); do
+    aoex asum show --id "$id" --store "${STORE}" > "${SCRATCH}"/one.json
+    && aoex util assert --file "${SCRATCH}"/one.json --path events.1.what --eq related || exit 1; done
+- name: every-asset-agrees-with-its-log
+  command: >-
+    aoex asum verify asset --all true --store "${STORE}" > "${SCRATCH}"/v.json 2> "${SCRATCH}"/v.err
+    && grep -q "ASUM1140I" "${SCRATCH}"/v.err
+    && aoex util assert --file "${SCRATCH}"/v.json --path checked --eq 2
+    && aoex util assert --file "${SCRATCH}"/v.json --path drift --eq 0
+    && aoex util assert --file "${SCRATCH}"/v.json --path assets.0.state --eq agrees
+- name: one-asset-after-a-facet
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["id"][:12])' "${SCRATCH}"/all.json)
+    && aoex asum set facet --id "$id" --facet data --set classification=internal --store "${STORE}" > /dev/null
+    && aoex asum verify asset --id "$id" --store "${STORE}" --output text > "${SCRATCH}"/one.txt
+    && grep -q " agrees " "${SCRATCH}"/one.txt
+- name: a-name-is-a-must
+  command: >-
+    rc=0; aoex asum verify asset --store "${STORE}" > /dev/null 2> "${SCRATCH}"/m.err || rc=$?;
+    test "$rc" -ne 0
+edges:
+- from: a-relationship-is-an-event-on-both-assets
+  to: every-asset-agrees-with-its-log
+- from: every-asset-agrees-with-its-log
+  to: one-asset-after-a-facet
+- from: one-asset-after-a-facet
+  to: a-name-is-a-must

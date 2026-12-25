@@ -78,11 +78,13 @@ tasks:
     rc=0; aoex asum show --code aspm:NONE --id ab --store "${STORE}" > /dev/null 2> "${SCRATCH}"/two.err || rc=$?;
     test "$rc" = 2 && grep -q "cannot be used with" "${SCRATCH}"/two.err
 - name: the-statistics
+  # four events: each asset's creation, and the relationship between them
+  # as an event on both of its assets
   command: >-
     aoex asum stats --store "${STORE}" > "${SCRATCH}"/s.json
     && aoex util assert --file "${SCRATCH}"/s.json --path assets --eq 2
     && aoex util assert --file "${SCRATCH}"/s.json --path relationships --eq 1
-    && aoex util assert --file "${SCRATCH}"/s.json --path events --eq 2
+    && aoex util assert --file "${SCRATCH}"/s.json --path events --eq 4
     && aoex util assert --file "${SCRATCH}"/s.json --path by_class.server --eq 1
 edges:
 - from: a-read-creates-no-store

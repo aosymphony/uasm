@@ -35,6 +35,7 @@ kind: architecture
 | `iasp.identity` | canonical identity key | AssetId |
 | `iasp.rels` | from ‖ to ‖ kind | the relationship, JSON |
 | `uasm.events` | AssetId ‖ seq (u64, big-endian) | the event, JSON |
+| `uasm.states` | AssetId ‖ seq (u64, big-endian) | the asset as the event left it, JSON; `null` once it left the register |
 | `uasm.records` | AssetId ‖ discipline ‖ 0 ‖ key | a feeding family's record, JSON (an asset taken in from aspm: `aspm`/code) |
 | `cmdb.*` | — | the CI records and the CMDB graph (icsf) |
 | `iasf.assets`, `iasf.audit` | AssetId | the register records and their trail (asfm) |
@@ -63,7 +64,7 @@ kind: architecture
 - Tags whose key the sighting does not name stay: what another source or a person said of the asset is theirs.
 - Meta of the same type: every field the sighting says (not null, not an empty text, list or map) overwrites the stored one; a field it does not say stays; a bag (`other`) is refreshed key by key.
 - Meta of another type changes nothing: what an asset is does not follow a later sighting.
-- A sighting that changes the name, the class, a tag or a meta field appends ONE `refreshed` event naming every change (`tags.added`, `tags.removed`, `meta.<field>.from|to`, `name`, `class`); a sighting that says what the asset says already appends none.
+- A sighting that changes the name, the class, a tag, a meta field or a facet appends ONE `refreshed` event naming every change (`tags.added`, `tags.removed`, `meta.<field>.from|to`, `name`, `class`, `facets`: the facets whose values changed); a sighting that says what the asset says already appends none.
 - A sighting that names the stored asset's primary key as an alias and brings another primary key moves the asset to that key: the old key becomes an alias, a `rekeyed` event names both keys, and the sighting refreshes the tags and the meta as any sighting does.
 - A moved asset keeps its id, its events, its relationships, its CI record and its register record.
 - A key that already names another asset moves nothing; uniting two assets is `merge`.
@@ -71,6 +72,16 @@ kind: architecture
 - Every write upserts the CI record, keeping its recorded status.
 - Every write adopts a register record only if there is none.
 - Every write passes THE GUARD first (section 5a).
+- A new relationship appends a `related` event on both of its assets; a further sighting of the same relationship is provenance only.
+- A removed relationship appends an `unrelated` event on both of its assets.
+- `delete_asset` RETIRES the asset: its record, keys, relationships, CI record and register record go, a `retired` event is appended, and its events and states stay.
+
+## 4a. The log and the present
+
+- Every appended event keeps, under the same key in `uasm.states`, the asset as the event left it; `null` once the asset is retired or merged away.
+- The present of an asset is the state its latest event left; the stored record is that state plus the sightings (`provenance`, `first_seen`, `last_seen`), which are provenance and no event.
+- `verify_asset(id)` compares the stored record with the latest state, sightings aside, and answers `agrees`, `drift` (a write that left no event, naming the fields) or `unrecorded` (events written before the log kept states).
+- `aoex asum verify asset --id ID | --all true` runs it for one asset or every asset the log knows, retired and merged-away ones included; a drift is a warning (`ASUM1041W`) and the exit code 1.
 
 ## 5. Facets
 

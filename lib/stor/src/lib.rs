@@ -87,7 +87,7 @@ mod prim_roots_diff;
 pub use ifas_entity;
 /// How an asset leaves: the request and the record of a disposal.
 pub use asfm_stor_prs::disposal;
-pub use events::AssetEvent;
+pub use events::{AssetEvent, Verdict};
 pub use facets::{merge_json, AssetGap};
 pub use guard::{Feed, Guarded, Review};
 pub use manage::{Act, Audit, AuditRow};
@@ -185,6 +185,9 @@ pub struct AsumStore {
     rels: ColumnFamily,
     /// The event log: AssetId ‖ seq (u64, big-endian) → JSON.
     pub(crate) events: ColumnFamily,
+    /// The asset as each event left it: AssetId ‖ seq → JSON (`null` once
+    /// it is retired or merged away) ([`events`]).
+    pub(crate) states: ColumnFamily,
     pub(crate) cmdb: CmdbStore,
     pub(crate) register: AssetRegisterStore,
     /// Direct handle on the CMDB graph namespace (edge removal).
@@ -232,6 +235,7 @@ impl AsumStore {
         let rels = kv.cf("iasp.rels").map_err(backend)?;
         // the tables keep the names they were made with (RENAME-KEEP: a register that exists is read by them)
         let events = kv.cf("uasm.events").map_err(backend)?;
+        let states = kv.cf("uasm.states").map_err(backend)?;
         let records = kv.cf("uasm.records").map_err(backend)?;
         let documents = kv.cf("uasm.documents").map_err(backend)?;
         let cmdb = CmdbStore::new(kv.clone()).map_err(backend)?;
@@ -247,6 +251,7 @@ impl AsumStore {
             identity,
             rels,
             events,
+            states,
             cmdb,
             register,
             graph,
@@ -680,7 +685,13 @@ impl AsumStore {
                     existing.class = asset.class;
                 }
                 if !asset.facets.is_empty() {
+                    let before = existing.facets.clone();
                     existing.facets = facets::merge_facets(&existing.facets, &asset.facets)?.0;
+                    // a facet merge by a sighting is a change: named per facet
+                    let changed = facets::changed_facets(&before, &existing.facets);
+                    if !changed.is_empty() {
+                        refreshed.insert("facets".into(), serde_json::json!(changed));
+                    }
                 }
                 (existing, false)
             }
@@ -749,8 +760,9 @@ impl AssetStore for AsumStore {
         self.wait(self.cmdb.remove_ci(id)).map_err(backend)?;
         self.wait(self.register.remove(id)).map_err(backend)?;
         self.wait(self.kv.delete(&self.assets, &id.0)).map_err(backend)?;
-        // the asset goes; its history stays
-        self.append_event(id, "deleted", serde_json::json!({ "name": asset.name }))?;
+        // the asset is RETIRED, not erased: its history stays, and the
+        // state before the retirement is the event before it (`list --at`)
+        self.append_event(id, "retired", serde_json::json!({ "name": asset.name, "key": asset.primary_identity.label() }))?;
         Ok(true)
     }
 
@@ -785,20 +797,27 @@ impl AssetStore for AsumStore {
         }
         let key = Self::rel_key(&rel.from, &rel.to, rel.kind);
         // Idempotent: merge sightings into an existing edge record.
-        let merged = match self.read_rel(&key)? {
+        let (merged, new) = match self.read_rel(&key)? {
             Some(mut existing) => {
                 for record in rel.provenance {
                     existing.add_sighting(record);
                 }
-                existing
+                (existing, false)
             }
-            None => rel,
+            None => (rel, true),
         };
         let bytes = serde_json::to_vec(&merged).map_err(backend)?;
         self.wait(self.kv.put(&self.rels, &key, &bytes)).map_err(backend)?;
         // CMDB adjacency (impact analysis)
         self.wait(self.cmdb.relate(merged.from, merged.kind, merged.to))
             .map_err(backend)?;
+        // a new edge is an event on both of its assets (a further sighting
+        // of the same edge is provenance only)
+        if new {
+            let kind = kind_label(merged.kind);
+            self.append_event(&merged.from, "related", serde_json::json!({ "to": merged.to.to_hex(), "kind": kind }))?;
+            self.append_event(&merged.to, "related", serde_json::json!({ "from": merged.from.to_hex(), "kind": kind }))?;
+        }
         Ok(())
     }
 
@@ -824,6 +843,9 @@ impl AssetStore for AsumStore {
         self.wait(self.kv.delete(&self.rels, &key)).map_err(backend)?;
         self.wait(self.graph.remove_edge(&from.0, &kind_label(kind), &to.0))
             .map_err(backend)?;
+        let label = kind_label(kind);
+        self.append_event(from, "unrelated", serde_json::json!({ "to": to.to_hex(), "kind": label }))?;
+        self.append_event(to, "unrelated", serde_json::json!({ "from": from.to_hex(), "kind": label }))?;
         Ok(true)
     }
 
@@ -1101,7 +1123,7 @@ mod tests {
         assert!(!s.delete_asset(&aid).unwrap());
         // the history of both stays
         assert_eq!(s.events(&bid).unwrap().last().unwrap().what, "merged-into");
-        assert_eq!(s.events(&aid).unwrap().last().unwrap().what, "deleted");
+        assert_eq!(s.events(&aid).unwrap().last().unwrap().what, "retired");
     }
 
     #[test]
@@ -1135,7 +1157,10 @@ mod tests {
         assert_eq!((st.asset_count, st.relationship_count), (2, 1));
         assert_eq!(s.wait(s.cmdb.impacted_by(&hid)).unwrap().len(), 1, "graph edge committed");
         assert!(s.wait(s.register.get(&did)).unwrap().is_some(), "register adoption committed");
-        assert_eq!(s.events(&hid).unwrap().len(), 1, "the creation event committed");
+        // the creation event, and the new edge as an event on each of its assets
+        let what = |id| s.events(id).unwrap().iter().map(|e| e.what.clone()).collect::<Vec<_>>();
+        assert_eq!(what(&hid), ["created", "related"], "the creation and the relationship committed");
+        assert_eq!(what(&did), ["created", "related"]);
     }
 
     #[test]
@@ -1177,7 +1202,7 @@ mod tests {
         assert_eq!(s.relationships_from(&did).unwrap().len(), 1);
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         assert_eq!(rt.block_on(s.cmdb.impacted_by(&hid)).unwrap().len(), 1);
-        assert_eq!(s.events(&hid).unwrap().len(), 1, "the log persists");
+        assert_eq!(s.events(&hid).unwrap().iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related"], "the log persists");
     }
 
     /// A switch as its driver wrote it before it read the serial (keyed on
@@ -1238,16 +1263,16 @@ mod tests {
         assert_eq!(a.provenance.len(), 2);
         // its history: the events, the relationship, the lifecycle
         let ev = s.events(&id).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed", "refreshed"]);
-        assert_eq!(ev[2].data["from"], endpoint.label());
-        assert_eq!(ev[2].data["key"], serial.label());
-        assert_eq!(ev[3].data["tags"], serde_json::json!({ "added": ["net.ports_up=48", "net.serial=FOC2301X0AB"], "removed": ["net.ports_up=24"] }));
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related", "inspected", "rekeyed", "refreshed"]);
+        assert_eq!(ev[3].data["from"], endpoint.label());
+        assert_eq!(ev[3].data["key"], serial.label());
+        assert_eq!(ev[4].data["tags"], serde_json::json!({ "added": ["net.ports_up=48", "net.serial=FOC2301X0AB"], "removed": ["net.ports_up=24"] }));
         assert_eq!(s.relationships_to(&id).unwrap().len(), 1);
         assert_eq!(rt.block_on(s.register.get(&id)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);
 
         // read again: nothing moves a second time
         s.put_asset(switch(Some("FOC2301X0AB"))).unwrap();
-        assert_eq!(s.events(&id).unwrap().len(), 4);
+        assert_eq!(s.events(&id).unwrap().len(), 5);
         // a sighting under the old key (the switch answered no serial once)
         // moves nothing back; what it says of the switch is taken
         s.put_asset(switch(None)).unwrap();
@@ -1256,8 +1281,8 @@ mod tests {
         assert!(a.tags.contains("net.ports_up=24") && !a.tags.contains("net.ports_up=48"), "it says what it read: {:?}", a.tags);
         assert!(a.tags.contains("net.serial=FOC2301X0AB"), "a key the sighting does not name stays");
         let ev = s.events(&id).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "rekeyed", "refreshed", "refreshed"]);
-        assert_eq!(ev[4].data["tags"], serde_json::json!({ "added": ["net.ports_up=24"], "removed": ["net.ports_up=48"] }));
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related", "inspected", "rekeyed", "refreshed", "refreshed"]);
+        assert_eq!(ev[5].data["tags"], serde_json::json!({ "added": ["net.ports_up=24"], "removed": ["net.ports_up=48"] }));
     }
 
     /// An FC zone and a device as a SAN driver writes them: the zone names
@@ -1414,9 +1439,9 @@ mod tests {
         // its history stays: the events (and one more, naming the change),
         // the relationship, the lifecycle, the CI
         let ev = s.events(&zid).unwrap();
-        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "inspected", "refreshed"]);
-        assert_eq!(ev[2].data["meta"]["zoneset"], serde_json::json!({ "from": "cfg_prod", "to": "cfg_2026" }));
-        assert_eq!(ev[2].data["tags"]["removed"], serde_json::json!(["fc.members=10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01"]));
+        assert_eq!(ev.iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related", "inspected", "refreshed"]);
+        assert_eq!(ev[3].data["meta"]["zoneset"], serde_json::json!({ "from": "cfg_prod", "to": "cfg_2026" }));
+        assert_eq!(ev[3].data["tags"]["removed"], serde_json::json!(["fc.members=10:00:00:90:fa:00:00:01,50:00:09:72:00:00:00:01"]));
         assert_eq!(s.relationships_from(&zid).unwrap().len(), 1);
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         assert_eq!(rt.block_on(s.register.get(&zid)).unwrap().unwrap().lifecycle, Lifecycle::Ordered);

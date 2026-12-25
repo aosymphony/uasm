@@ -977,7 +977,9 @@ mod tests {
         assert_eq!(s.relationships_from(&did).unwrap().len(), 1);
         assert_eq!(s.wait(s.register.get(&hid)).unwrap().unwrap().lifecycle, asfm_asset::Lifecycle::Ordered, "the register record comes along");
         assert_eq!(s.wait(s.cmdb.get_ci(&hid)).unwrap().unwrap().status, icsf_configuration::CiStatus::Degraded, "the CI record comes along");
-        assert_eq!(s.events(&hid).unwrap().last().unwrap().what, "migrated");
+        // taken in, then the relationship that came along (an event of its own)
+        let what = s.events(&hid).unwrap().iter().map(|e| e.what.clone()).collect::<Vec<_>>();
+        assert_eq!(what[what.len() - 2..], ["migrated", "related"], "{what:?}");
 
         let again = s.migrate_from_asim(&old_path, true).unwrap();
         assert_eq!((again.would_write, again.already_present, again.relationships_would_write, again.relationships_already_present), (0, 3, 0, 1));

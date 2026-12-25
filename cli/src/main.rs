@@ -40,7 +40,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats", "define", "delete", "reconcile"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats", "define", "delete", "reconcile", "verify"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -204,6 +204,9 @@ enum Cmd {
     Migrate(MigrateArgs),
     /// What the store holds: assets, relationships, aliases, events, gaps.
     Stats(StatsArgs),
+    /// Verify: asset (the stored asset against its event log).
+    #[command(subcommand)]
+    Verify(VerifyCmd),
     #[command(hide = true)]
     GenMan(GenManArgs),
     #[command(hide = true)]
@@ -242,6 +245,14 @@ enum ListCmd {
     /// The estate's identification rules in the order they are asked,
     /// the values that say nothing, and the fields with an authority.
     IdentificationRule(ListRuleArgs),
+}
+
+#[derive(Subcommand)]
+enum VerifyCmd {
+    /// Check that the stored asset is what its event log says — every
+    /// event keeps the asset as it left it; a write that left no event
+    /// shows as drift. Changes nothing.
+    Asset(VerifyAssetArgs),
 }
 
 #[derive(clap::Args, Clone)]
@@ -496,6 +507,21 @@ struct MigrateArgs {
     #[arg(long, value_name = "REAL", num_args = 0..=1, default_missing_value = "true",
           action = clap::ArgAction::Set, default_value_t = false)]
     real: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+/// THE MUST SET: one asset, or all of them.
+#[derive(clap::Args)]
+#[command(group(clap::ArgGroup::new("which").args(["id", "all"]).required(true)))]
+struct VerifyAssetArgs {
+    /// The asset's id, or the first hex digits of it
+    #[arg(long, value_name = "ID")]
+    id: Option<String>,
+    /// `true` = every asset the log knows, retired and merged-away ones included
+    #[arg(long, value_name = "ALL", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set)]
+    all: Option<bool>,
     #[command(flatten)]
     common: Common,
 }
@@ -1058,6 +1084,33 @@ fn stats(a: StatsArgs) {
     );
 }
 
+fn verify_asset(a: VerifyAssetArgs) {
+    let s = a.common.open_read();
+    let ids: Vec<ifas_entity::AssetId> = match (&a.id, a.all) {
+        (Some(id), _) if !id.trim().is_empty() => vec![by_id(&s, id).id],
+        (_, Some(true)) => s.logged_ids().unwrap_or_else(|e| store_failed(e)),
+        _ => fail(1117, &[]),
+    };
+    let verdicts: Vec<asum_stor::Verdict> =
+        ids.iter().map(|id| s.verify_asset(id).unwrap_or_else(|e| store_failed(e))).collect();
+    let count = |st: &str| verdicts.iter().filter(|v| v.state == st).count().to_string();
+    for v in verdicts.iter().filter(|v| v.state == "drift") {
+        msg(1141, &[("id", &v.id), ("name", &v.name), ("reason", &v.reason)]);
+    }
+    let (agree, drift, unrecorded) = (count("agrees"), count("drift"), count("unrecorded"));
+    msg(1140, &[("checked", &verdicts.len().to_string()), ("agree", &agree), ("drift", &drift), ("unrecorded", &unrecorded)]);
+    let text = verdicts
+        .iter()
+        .map(|v| format!("{}  {:<10} {:<28} {}", &v.id[..12], v.state, v.name, v.reason))
+        .collect::<Vec<_>>()
+        .join("\n");
+    a.common.report(&json!({ "checked": verdicts.len(), "agree": verdicts.iter().filter(|v| v.state == "agrees").count(),
+        "drift": verdicts.iter().filter(|v| v.state == "drift").count(), "assets": verdicts }), &text);
+    if drift != "0" {
+        std::process::exit(1);
+    }
+}
+
 // ── THE GENERATORS ─────────────────────────────────────────────────────
 
 fn gen_man(a: GenManArgs) {
@@ -1116,7 +1169,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
 /// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
-const READS: &[&str] = &["classes"];
+const READS: &[&str] = &["classes", "verify asset"];
 
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
@@ -1147,6 +1200,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Merge(a) => merge(a),
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
+        Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),
         Cmd::GenMan(a) => gen_man(a),
         Cmd::GenSpecsCli(a) => gen_specs_cli(a),
     }
