@@ -1,0 +1,90 @@
+# AO workflow — scenario: rest-register
+#
+# THE REST API OF THE ONE ASSET REGISTER: `aoex asum serve` on a free
+# loopback port, asked over plain HTTP — the health, the list of commands
+# and the OpenAPI document; two assets ingested through the API, the
+# register's statistics and its list read through it, and the same register
+# read back by the command line; a call without a must, an unknown parameter
+# and an unknown command answered as HTTP statuses.
+name: rest-register
+description: |-
+  Scenario: the asset register over REST — assets ingested, counted and listed through the API and read back by the command line, the refusals as HTTP statuses.
+runner: shell
+variables:
+  FIXTURES: ''    # the asset documents. Required.
+  SCRATCH: ''     # the server's messages, the answers. Required.
+sandbox:
+  env:
+    AO_ASUM_STORAGE_REGISTER: '$CASE_TMP/asum.redb'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+    ASUM_COMPILED: '1'
+tier: single
+tasks:
+- name: the-api-answers
+  command: |-
+    set -e
+    aoex asum serve --listen 127.0.0.1:0 > "${SCRATCH}"/serve.out 2> "${SCRATCH}"/serve.err &
+    pid=$!
+    trap 'kill "$pid" 2>/dev/null || true' EXIT
+    n=0; until grep -q 'listens on' "${SCRATCH}"/serve.err; do
+      n=$((n+1)); test "$n" -lt 300; kill -0 "$pid"; sleep 0.1
+    done
+    port=$(grep -oE '127\.0\.0\.1:[0-9]+' "${SCRATCH}"/serve.err | head -1 | cut -d: -f2)
+    test -n "$port"
+    python3 - "$port" "${FIXTURES}" <<'PY'
+    import json, sys, time, urllib.request, urllib.error
+    base = f"http://127.0.0.1:{sys.argv[1]}/api/v1/asum"
+    fixtures = sys.argv[2]
+    def call(method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(base + path, data=data, method=method, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.status, json.loads(r.read() or b"null")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"null")
+    def run(path, body):
+        st, v = call("POST", path, body)
+        assert st == 202, (st, v)
+        for _ in range(300):
+            st, r = call("GET", "/runs/" + v["run_id"])
+            if r["status"] not in ("starting", "running"):
+                return r
+            time.sleep(0.2)
+        raise SystemExit("the run does not end")
+    assert call("GET", "/health")[0] == 200
+    st, v = call("GET", "")
+    names = {a["name"] for a in v["activities"]}
+    assert st == 200 and {"ingest", "list", "show", "stats", "merge", "set facet"} <= names, (st, names)
+    st, v = call("GET", "/openapi.json")
+    assert st == 200 and "/api/v1/asum/ingest" in v["paths"] and "/api/v1/asum/set/facet" in v["paths"], st
+    r = run("/ingest", {"files": [fixtures + "/web-01.json", fixtures + "/db-01.json"]})
+    assert r["exit_code"] == 0, r
+    assert json.loads(r["output"]["stdout"])["store"]["assets"] == 2, r
+    r = run("/stats", {"output": "json"})
+    assert r["exit_code"] == 0 and json.loads(r["output"]["stdout"])["assets"] == 2, r
+    r = run("/list", {"output": "json"})
+    assert r["exit_code"] == 0, r
+    assert sorted(a["name"] for a in json.loads(r["output"]["stdout"])) == ["db-01", "web-01"], r
+    r = run("/ingest", {"files": [fixtures + "/no-such-file.json"]})
+    assert r["exit_code"] != 0, r
+    st, v = call("POST", "/show", {})
+    assert st in (400, 422), (st, v)
+    st, v = call("POST", "/list", {"colour": "red"})
+    assert st == 400 and v["unknown"] == ["colour"], (st, v)
+    assert call("GET", "/nonsense")[0] == 404
+    PY
+    kill "$pid"
+    n=0; while kill -0 "$pid" 2>/dev/null; do
+      n=$((n+1)); test "$n" -lt 100; sleep 0.1
+    done
+    trap - EXIT
+- name: read-back-by-the-command-line
+  command: >-
+    aoex asum stats --output json > "${SCRATCH}"/stats.json
+    && aoex util assert --file "${SCRATCH}"/stats.json --path assets --eq 2
+    && aoex asum list --output json > "${SCRATCH}"/list.json
+    && aoex util assert --file "${SCRATCH}"/list.json --len 2
+edges:
+- from: the-api-answers
+  to: read-back-by-the-command-line

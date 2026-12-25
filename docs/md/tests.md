@@ -13,9 +13,9 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 8 cases in 8 scenario files |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 9 cases in 9 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 5 |
-| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 3 |
+| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 4 |
 | unit tests | `#[test]` in the crates' `src/` | 103 |
 | integration tests | `#[test]` in the crates' `tests/` | 4 |
 
@@ -64,6 +64,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `list` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `list` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
+| `list` | cli | `rest-register` | asserted | the asset register over REST — assets ingested, counted and listed through the API and read back by the command line, the refusals as HTTP statuses. |
 | `list` | cli | `tenants-separate` | asserted | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `list` | unit | `aoex-asum` `list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps` | test | list takes its filters and a row names id class facets and gaps |
 | `list` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
@@ -139,6 +140,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `stats` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `stats` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `stats` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `stats` | cli | `rest-register` | asserted | the asset register over REST — assets ingested, counted and listed through the API and read back by the command line, the refusals as HTTP statuses. |
 | `stats` | cli | `tenants-separate` | asserted | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `stats` | unit | `aoex-asum` `stats_counts_what_the_store_holds` | test | stats counts what the store holds |
 | `stats` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |

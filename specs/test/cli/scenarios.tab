@@ -13,4 +13,5 @@ migrate-asim        journey  wf/migrate-asim.yaml
 migrate-aspm        journey  wf/migrate-aspm.yaml
 register-ingest     single   wf/register-ingest.yaml
 register-reconcile  journey  wf/register-reconcile.yaml
+rest-register       single   wf/rest-register.yaml
 tenants-separate    single   wf/tenants-separate.yaml
