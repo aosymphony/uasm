@@ -41,7 +41,7 @@ mod surface {
 }
 
 /// Every verb the family router knows.
-const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "migrate", "stats", "define", "delete", "reconcile", "verify"];
+const ASUM_VERBS: &[&str] = &["ingest", "show", "list", "set", "classes", "merge", "split", "migrate", "stats", "define", "delete", "reconcile", "verify"];
 
 fn router() -> command_spec::router::Family {
     command_spec::router::Family {
@@ -197,6 +197,11 @@ enum Cmd {
     /// id; every key stays as an alias. `--dry-run true` (the default)
     /// reports what would be merged and changes nothing.
     Merge(MergeArgs),
+    /// Split keys off an asset into an asset of their own — a wrong merge
+    /// undone: the asset a merge took in comes back as the merge found
+    /// it, with the named keys. `--dry-run true` (the default) reports
+    /// and changes nothing.
+    Split(SplitArgs),
     /// Take in the register of aspm or the store of asim.
     ///
     /// A dry run unless `--real true`; the source is never changed. A run
@@ -544,6 +549,23 @@ struct AttributesSetArgs {
 #[derive(clap::Args)]
 struct MergeArgs {
     /// `true` (default) = report what would be merged, change nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = true)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct SplitArgs {
+    /// The asset's id, or the first hex digits of it
+    #[arg(long, value_name = "ID")]
+    id: String,
+    /// The keys to split off, as `show` names them (`fqdn:web-02.example.com`,
+    /// `serial:siemens/CT-4711`); its primary key stays
+    #[arg(long, value_name = "KEYS", num_args = 1.., required = true)]
+    keys: Vec<String>,
+    /// `true` (default) = report what would be split, change nothing
     #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
           action = clap::ArgAction::Set, default_value_t = true)]
     dry_run: bool,
@@ -1112,6 +1134,19 @@ fn merge(a: MergeArgs) {
     a.common.report(&json!({ "dry_run": a.dry_run, "groups": groups }), &text);
 }
 
+fn split(a: SplitArgs) {
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let asset = by_id(&s, &a.id);
+    let r = s.split(&asset.id, &a.keys, !a.dry_run).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1124, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    let keys = r.keys.join(", ");
+    let how = if r.restored { "the merged asset back" } else { "a new asset" };
+    msg(if a.dry_run { 1060 } else { 1061 }, &[("keys", &keys), ("from", &r.from), ("to", &r.to), ("how", how)]);
+    a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &format!("{} → {} ({}): {}", &r.from[..12], &r.to[..12], how, keys));
+}
+
 /// The source of a migration under its name of today. A source may still be
 /// named as its family was called when the register was written.
 fn migrate_source(v: &str) -> Result<String, String> {
@@ -1333,6 +1368,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Delete(DeleteCmd::Class(a)) => delete_class(a),
         Cmd::Set(SetCmd::Attributes(a)) => set_attributes(a),
         Cmd::Merge(a) => merge(a),
+        Cmd::Split(a) => split(a),
         Cmd::Migrate(a) => migrate(a),
         Cmd::Stats(a) => stats(a),
         Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),

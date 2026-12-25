@@ -1,0 +1,29 @@
+# AO workflow template — asum/split
+#
+# Keys split off an asset into an asset of their own: a wrong merge undone.
+# The asset a merge took in with the keys comes back as the merge found it
+# (its id, name, class, facets and tags), with the named keys; other keys
+# make a new asset of the same kind. Both get an event.
+# DRY_RUN true (the default) reports and changes nothing.
+name: split
+kind: atomic
+# It changes the register (unless a dry run).
+group: record
+description: |-
+  Split keys off an asset into an asset of their own
+runner: shell
+parameters:
+  ID: {required: true}
+  KEYS: {required: true}
+variables:
+  WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
+  WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  ID: ''                      # the asset's id, or its first hex digits
+  KEYS: ''                    # the keys to split off, blank-separated, as show names them
+  DRY_RUN: 'true'             # true = report what would be split, change nothing
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
+  OUTPUT: 'json'              # json | text — how the verb answers on stdout
+tasks:
+- name: split
+  command: >-
+    aoex asum split --id "${ID}" --dry-run "${DRY_RUN}" --store "${STORE}" --output "${OUTPUT}" --keys ${KEYS}

@@ -156,6 +156,14 @@ kind: architecture
 - The secondary's feeder records move to the primary; a record the primary already holds under the same discipline and key stays, and the clash is a conflict.
 - The primary gets a `merged` event, the secondary a `merged-into` event.
 
+## 6a. Split
+
+- `split(id, keys, commit)` takes keys off an asset; every key must be one of its aliases, its primary key stays.
+- The asset a `merged` event of `id` took in with one of the keys, and that is no longer in the register, comes back as its state before its `merged-into` event, with only the named keys; its id and its events go on.
+- Otherwise the keys make a new asset: the first key primary, the kind, meta and class of the asset, a `manual` sighting.
+- The keys leave the asset and its identity index points them at the new one; the asset keeps its facets, records and relationships.
+- Events: `split` on the asset (`into`, `keys`), `split-from` on the other (`from`, `keys`, `restored`); `commit = false` is a dry run in the same staging view.
+
 ## 6b. Reconciliation
 
 - `reconcile(dry_run)` (`reconcile.rs`) runs in one write transaction, or on a staging view for a dry run.

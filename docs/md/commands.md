@@ -71,6 +71,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `delete class` | record | yes | yes |
 | `set attributes` | record | yes | yes |
 | `merge` | record | with `--dry-run false` | with `--dry-run false` |
+| `split` | record | with `--dry-run false` | with `--dry-run false` |
 | `define identification-rule` | record | unless `--dry-run true` | unless `--dry-run true` |
 | `list identification-rule` | survey | no | no |
 | `delete identification-rule` | record | unless `--dry-run true` | unless `--dry-run true` |
@@ -238,6 +239,19 @@ aoex asum reconcile [--dry-run true|false]
 - Decides every open review the precedence decides: the incoming value is taken when its source is the stronger one, the stored one kept when it is; the others stay open for a person (`open_reviews`).
 - `--dry-run true` (the default) reports the groups and the decided values and changes nothing (`ASUM1050I`).
 - `--dry-run false` does it in one write transaction (`ASUM1051S`); nothing to do = `ASUM1053I`.
+
+## split
+
+```
+aoex asum split --id ID --keys KEY… [--dry-run true|false]
+```
+
+- Takes the named keys off an asset into an asset of their own: a wrong merge undone.
+- When a merge brought the keys, the asset it took in comes back as the merge found it — its id, name, class, facets, sightings and tags — with the named keys; its events go on.
+- Keys that came no other way make a new asset of the same kind and class, named after the asset and the first key.
+- The asset split keeps its facets, its records and its relationships; it gets a `split` event, the other a `split-from` event.
+- A key is named as `show` names it (`fqdn:ct-console.example.com`); the primary key and a key the asset does not hold are refused (`ASUM1124E`).
+- `--dry-run true` (default) reports what would be split and changes nothing (`ASUM1060I`); `--dry-run false` writes in one transaction (`ASUM1061S`).
 
 ## migrate
 

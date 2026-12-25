@@ -10,6 +10,7 @@ aspm-and-discovery  journey  wf/aspm-and-discovery.yaml
 estate-classes      single   wf/estate-classes.yaml
 facets-and-gaps     single   wf/facets-and-gaps.yaml
 merge-by-serial     journey  wf/merge-by-serial.yaml
+merge-split         journey  wf/merge-split.yaml
 migrate-asim        journey  wf/migrate-asim.yaml
 migrate-aspm        journey  wf/migrate-aspm.yaml
 register-ingest     single   wf/register-ingest.yaml

@@ -1,0 +1,63 @@
+# AO workflow — scenario: merge-split
+#
+# A wrong merge undone: aspm's CT scanner and the discovered CT console
+# are merged by their serial; splitting the console's key off brings the
+# console back as the merge found it — its id, its name — while the
+# scanner keeps its own keys. A dry run first; the primary key is refused.
+name: merge-split
+description: |-
+  Scenario: a merge, then the merged asset split off again — dry run,
+  real run, both assets' events, the refusals.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: journey
+tasks:
+- name: two-assets-merged
+  command: >-
+    aoex asum migrate --from aspm --source "${FIXTURES}"/aspm-assets.json --real true --store "${STORE}" > /dev/null
+    && aoex asum ingest --store "${STORE}" --files "${FIXTURES}"/ct-console.json > /dev/null
+    && aoex asum merge --dry-run false --store "${STORE}" > /dev/null
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path assets --eq 3
+    && aoex asum show --code aspm:CT-01 --store "${STORE}" > "${SCRATCH}"/ct.json
+- name: the-dry-run-changes-nothing
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"][:12])' "${SCRATCH}"/ct.json)
+    && aoex asum split --id "$id" --keys fqdn:ct-console.example.com --store "${STORE}" > "${SCRATCH}"/dry.json 2> "${SCRATCH}"/dry.err
+    && grep -q "ASUM1060I" "${SCRATCH}"/dry.err
+    && aoex util assert --file "${SCRATCH}"/dry.json --path restored --eq true
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s1.json
+    && aoex util assert --file "${SCRATCH}"/s1.json --path assets --eq 3
+- name: the-console-comes-back
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"][:12])' "${SCRATCH}"/ct.json)
+    && aoex asum split --id "$id" --keys fqdn:ct-console.example.com --dry-run false --store "${STORE}" > "${SCRATCH}"/real.json 2> "${SCRATCH}"/real.err
+    && grep -q "ASUM1061S" "${SCRATCH}"/real.err
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s2.json
+    && aoex util assert --file "${SCRATCH}"/s2.json --path assets --eq 4
+    && to=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["to"][:12])' "${SCRATCH}"/real.json)
+    && aoex asum show --id "$to" --store "${STORE}" > "${SCRATCH}"/console.json
+    && aoex util assert --file "${SCRATCH}"/console.json --path name --eq "CT console"
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; sys.exit(not any(x["what"]=="split-from" for x in e))' "${SCRATCH}"/console.json
+    && aoex asum show --code aspm:CT-01 --store "${STORE}" > "${SCRATCH}"/ct2.json
+    && python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["events"]; sys.exit(not any(x["what"]=="split" for x in e))' "${SCRATCH}"/ct2.json
+- name: the-primary-key-stays
+  command: >-
+    id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"][:12])' "${SCRATCH}"/ct.json);
+    rc=0; aoex asum split --id "$id" --keys aspm:CT-01 --dry-run false --store "${STORE}" > /dev/null 2> "${SCRATCH}"/p.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1124E" "${SCRATCH}"/p.err
+edges:
+- from: two-assets-merged
+  to: the-dry-run-changes-nothing
+- from: the-dry-run-changes-nothing
+  to: the-console-comes-back
+- from: the-console-comes-back
+  to: the-primary-key-stays
