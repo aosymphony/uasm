@@ -1749,14 +1749,14 @@ fn send_one(o: &asum_stor::subscriptions::Outgoing) -> Result<(), String> {
     }
     if let Some(cmd) = to.strip_prefix("wfen:") {
         let words: Vec<&str> = cmd.split_whitespace().collect();
-        let st = std::process::Command::new("aoex")
-            .args(&words)
-            .env("ASUM_EVENT", &body)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .status()
-            .map_err(|e| e.to_string())?;
-        return if st.success() { Ok(()) } else { Err(format!("aoex {cmd} ended with {st}")) };
+        let Some((family, rest)) = words.split_first() else { return Err("a wfen: target names no command".into()) };
+        // the family's binary by the fleet's one search order (P6 fndn_prim::call)
+        return match fndn_prim::call::Call::family_named(family).args(rest.iter().copied()).env("ASUM_EVENT", &body).run() {
+            fndn_prim::call::Outcome::Exited(e) if e.success() => Ok(()),
+            fndn_prim::call::Outcome::Exited(e) => Err(format!("aoex {cmd} ended with {}", e.status)),
+            fndn_prim::call::Outcome::Absent(why) | fndn_prim::call::Outcome::Failed(why) => Err(format!("aoex {cmd}: {why}")),
+            fndn_prim::call::Outcome::TimedOut { after, .. } => Err(format!("aoex {cmd} did not end within {after:?}")),
+        };
     }
     let mut req = fndn_http::Request::post(to).map_err(|e| e.to_string())?.json_text(body).timeout(std::time::Duration::from_secs(10));
     if !o.secret_env.is_empty() {
