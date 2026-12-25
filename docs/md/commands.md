@@ -12,12 +12,13 @@ topic: commands
 In a group the compound and complex commands come first, the atomic ones last; a command without an object stands in the row `commands`.
 The rule and the table: ao `docs/md/commands.md`, "The command groups".
 
-### Look (6) — see, changing nothing
+### Look (8) — see, changing nothing
 
 | Object | Commands |
 |---|---|
 | identification-rule (1) | `list identification-rule` |
-| commands (5) | `list` · `show` · `diff` · `stats` · `classes` |
+| model (1) | `models` |
+| commands (6) | `list` · `show` · `diff` · `stats` · `classes` · `subscriptions` |
 
 ### Check (2) — judge whether it is right
 
