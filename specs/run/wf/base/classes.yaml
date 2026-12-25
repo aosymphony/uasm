@@ -1,18 +1,20 @@
 # AO workflow template — asum/classes
 #
-# The built-in class catalogue: each class names the facets it expects.
-# A facet the class expects and the asset lacks is a gap.
+# The classes: the built-in catalogue and the estate's own, each naming
+# the facets it expects and its attributes. A facet the class expects, or
+# a required attribute, that the asset lacks is a gap.
 name: classes
 kind: atomic
 # It changes nothing: it reports what is known.
 group: survey
 description: |-
-  The class catalogue and the facets each class expects
+  The classes, built-in and the estate's, with their facets and attributes
 runner: shell
 variables:
   WORKFLOW: 'wfen'            # wfen | queue — the workflow engine that runs this card
   WORKLOAD: 'wlen'            # wlen | slurm — the workload engine that places its work
+  STORE: ''                   # the store; empty = $AO_ASUM_STORAGE_REGISTER, else $AO_DATA/asum/asum.redb
   OUTPUT: 'json'              # json | text — how the verb answers on stdout
 tasks:
 - name: classes
-  command: aoex asum classes --output "${OUTPUT}"
+  command: aoex asum classes --store "${STORE}" --output "${OUTPUT}"

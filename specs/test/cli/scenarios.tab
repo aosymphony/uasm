@@ -7,6 +7,7 @@
 # TIER ∈ single | journey | subcommand, + `-fake` when the scenario runs
 # against a stand-in rather than the real component.
 aspm-and-discovery  journey  wf/aspm-and-discovery.yaml
+estate-classes      single   wf/estate-classes.yaml
 facets-and-gaps     single   wf/facets-and-gaps.yaml
 merge-by-serial     journey  wf/merge-by-serial.yaml
 migrate-asim        journey  wf/migrate-asim.yaml

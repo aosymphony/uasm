@@ -187,12 +187,33 @@ messages:
   1117:
     severity: E
     text: "name the asset to check: --id ID, or --all true for every asset the log knows"
+  1121:
+    severity: E
+    text: "the class is not deleted: {reason}"
+  1122:
+    severity: E
+    text: "there is no estate class {code}"
+  1123:
+    severity: E
+    text: "the attribute values are refused: {reason} — nothing was written"
   1140:
     severity: I
     text: "{checked} asset(s) checked against their event log: {agree} agree, {drift} drift, {unrecorded} written before the log kept states"
   1141:
     severity: W
     text: "asset {id} ({name}) drifts from its event log: {reason}"
+  1144:
+    severity: S
+    text: "class {code} {how}: {facets} expected facet(s), {attributes} attribute(s)"
+  1145:
+    severity: S
+    text: "class {code} deleted"
+  1146:
+    severity: S
+    text: "{count} attribute value(s) set on {id} ({name})"
+  1147:
+    severity: E
+    text: "the class is refused: {reason} — nothing was written"
   # ── the dry run (ao-clap command-spec dry_run; block 8120-8129 in
   # every family) ──────────────────────────────────────────────────
   8120:

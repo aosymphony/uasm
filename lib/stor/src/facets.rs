@@ -19,6 +19,9 @@ pub struct AssetGap {
     pub name: String,
     pub class: String,
     pub missing: Vec<FacetKind>,
+    /// The required attributes of an estate class the asset lacks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_attributes: Vec<String>,
 }
 
 fn is_empty(v: &Value) -> bool {
@@ -202,16 +205,17 @@ impl AsumStore {
         Ok(asset)
     }
 
-    /// Every asset whose class (from the built-in catalogue) expects
-    /// facets the asset lacks — the register's completeness (ISO 55000).
-    /// An asset of a class outside the catalogue has no expectations.
+    /// Every asset whose class (built in, or the estate's own) expects
+    /// facets or required attributes the asset lacks — the register's
+    /// completeness (ISO 55000). An asset of a class nobody defined has no
+    /// expectations.
     pub fn gaps(&self) -> AsumResult<Vec<AssetGap>> {
         use ifas_entity::store::AssetStore;
         let mut out = Vec::new();
         for a in self.all_assets()? {
-            if let Some(missing) = gaps_of(&a) {
-                if !missing.is_empty() {
-                    out.push(AssetGap { id: a.id.to_hex(), name: a.name.clone(), class: a.class_code(), missing });
+            if let Some(l) = self.lacks(&a)? {
+                if !l.is_empty() {
+                    out.push(AssetGap { id: a.id.to_hex(), name: a.name.clone(), class: a.class_code(), missing: l.facets, missing_attributes: l.attributes });
                 }
             }
         }

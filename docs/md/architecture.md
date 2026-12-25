@@ -90,7 +90,16 @@ kind: architecture
 - The evidence is appended to the facet's evidence list; it says the family, when, the confidence and, where the writer said it, the `source` URI.
 - The merged facet must deserialize into its type, or the write is refused (`BadFacet`) and nothing changes.
 - A physical facet that names a serial gives the asset `Serial{manufacturer or "unknown", serial}` as an alias.
-- `gaps()` lists every asset whose class (from `builtin_classes()`) expects a facet it lacks.
+- `gaps()` lists every asset whose class expects a facet or a required attribute it lacks (`lacks(asset)`).
+
+## 5e. Estate classes and attributes
+
+- An estate class is a register document (`uasm.documents`, kind `class`, id its code): code, title, the expected facets, the attributes (name, type `text`·`number`·`bool`·`date`, required), who defined it and when.
+- `all_classes()` answers the built-in catalogue (`origin` `builtin`) and the estate's classes (`origin` `estate`); `class(code)` the estate's one first.
+- `define_class` refuses a built-in code, a code that is not lower-case letters, digits and `-`, and an attribute named twice; defining a class again replaces it.
+- `delete_class` refuses a built-in class and a class an asset is of.
+- An asset's attribute values are its record `attributes`/`values` (`uasm.records`); `set_attributes` refuses an attribute its class does not name and a value not of the attribute's type, writes all or nothing, and appends an `attributes-set` event.
+- `lacks(asset)`: the facets the class expects and the asset lacks, and the required attributes without a value.
 
 ## 5a. The guard: no feeder overwrites another family's body fields
 

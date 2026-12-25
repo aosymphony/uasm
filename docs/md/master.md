@@ -52,7 +52,9 @@ kind: overview
 - Every facet carries its evidence: the family that wrote it, when, and the confidence.
 - A **class** names what an asset is and the facets it is expected to have.
 - A facet the class expects and the asset lacks is a **gap** — the completeness of the register.
-- An asset of a class outside the catalogue has no expectations and no gaps.
+- The estate defines classes of its own beside the built-in catalogue (`aoex asum define class`): the facets an asset of the class is expected to have, and the class's own **attributes** — a medical device's UDI, a controller's safety level, a device's network zone — each typed (`text`, `number`, `bool`, `date`), required or not.
+- An asset's attribute values are written by `aoex asum set attributes`, each checked against its class; a required attribute the asset lacks is a gap as well.
+- An asset of a class nobody defined has no expectations and no gaps.
 - A record written before facets existed reads its old exclusive kind as a class and the facets that kind implies.
 
 ## Identity
@@ -103,7 +105,7 @@ kind: overview
 
 ## Limits
 
-- The class catalogue is the built-in one; an estate's own classes are not stored yet.
+- An estate class has a code of its own: a built-in class is not redefined, nor does an estate class take a facet away from one.
 - `merge` joins by serial only; a join by register code across two registers is not offered.
 - The identity index holds one asset per key: before a merge, a serial two assets carry answers with the one written last.
 - The SAM and DCIM data of an asim store stay with asim; `migrate --from asim` takes the assets, relationships and their records.
