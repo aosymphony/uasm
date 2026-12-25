@@ -2,19 +2,22 @@
 .el .ds Aq '
 .TH delete 1  "delete " 
 .SH NAME
-delete \- Delete: identification\-rule
+delete \- Delete: class (an estate class no asset is of)
 .SH SYNOPSIS
 \fBdelete\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Delete: identification\-rule
+Delete: class (an estate class no asset is of)
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
 .SH SUBCOMMANDS
 .TP
-delete\-identification\-rule(1)
-Delete an identification rule
+delete\-class(1)
+Delete an estate class; refused while an asset is of it, and for a built\-in class
+.TP
+delete\-subscription(1)
+Delete a subscription and what is still queued for it
 .TP
 delete\-policy(1)
 Delete a policy — where it is used first; restorable for 30 days

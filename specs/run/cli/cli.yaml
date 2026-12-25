@@ -22,8 +22,8 @@ parameters:
 commands:
   classes:
     about: |-
-      The built-in class catalogue: each class and the facets it
-      expects
+      The classes: the built-in catalogue and the estate's own, each
+      with the facets it expects and the attributes of its own
     parameters:
       store:
         help: |-
@@ -45,9 +45,67 @@ commands:
         - text
         global: true
   define:
-    about: 'Define: identification-rule (when two assets are one)'
+    about: |-
+      Define: class (an estate class, its facets and attributes),
+      subscription, manufacturer, model, identification-rule (when two
+      assets are one)
     compiled: true
     commands:
+      class:
+        about: |-
+          Define an estate class beside the built-in catalogue: the facets
+          an asset of it is expected to have and the attributes of its own
+          (a required one an asset lacks is a gap). Defining it again
+          replaces it
+        parameters:
+          code:
+            help: |-
+              The class code: lower-case letters, digits and `-`
+              (`infusion-pump`); a built-in code is refused
+            type: string
+            value: CODE
+            required: true
+          title:
+            help: |-
+              What the class is called; empty = its code
+            type: string
+            value: TITLE
+            default: ''
+          expects:
+            help: |-
+              The facets an asset of the class is expected to have, a
+              comma list (`physical,connectivity`); empty = none
+            type: string
+            value: EXPECTS
+            default: ''
+          attribute:
+            help: |-
+              An attribute of the class, `name[:type][:required]` —
+              type `text` (the default), `number`, `bool` or `date`;
+              repeat it (`--attribute udi:text:required --attribute
+              safety-class`)
+            type: string
+            value: ATTRIBUTE
+            repeatable: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
       identification-rule:
         about: |-
           Define (or replace, by name) an identification rule: two assets
@@ -113,10 +171,186 @@ commands:
             - json
             - text
             global: true
+      manufacturer:
+        about: |-
+          Define a manufacturer of the model catalogue and the names it
+          goes by (`--aliases HPE,hp`); a name compares without case,
+          blanks or punctuation. An alias another manufacturer goes by is
+          refused
+        parameters:
+          name:
+            help: |-
+              The manufacturer's name in the catalogue
+            type: string
+            value: NAME
+            required: true
+          aliases:
+            help: |-
+              The other names it goes by, a comma list; empty = none
+            type: string
+            value: ALIASES
+            default: ''
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+      model:
+        about: |-
+          Define a model of the catalogue with its part number and its
+          specifications; once the catalogue holds a model, an asset whose
+          physical facet names a model it does not know has a gap
+        parameters:
+          manufacturer:
+            help: |-
+              The manufacturer (its name or an alias)
+            type: string
+            value: MANUFACTURER
+            required: true
+          model:
+            help: |-
+              The model's name
+            type: string
+            value: MODEL
+            required: true
+          part-number:
+            help: |-
+              The manufacturer's part number; empty = none
+            type: string
+            value: PART_NUMBER
+            default: ''
+          specs:
+            help: |-
+              A JSON or YAML file with the specifications (an object);
+              empty = none
+            type: path
+            value: SPECS
+            default: ''
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+      subscription:
+        about: |-
+          Define a subscription: the register events it wants and where
+          they go — an `http(s)://` URL (a signed POST),
+          `wfen:<command>` (an `aoex` command started with the event in
+          `ASUM_EVENT`) or `file:<path>` (one JSON line each). Defining it
+          again replaces it
+        parameters:
+          name:
+            help: |-
+              The subscription's name: letters, digits, `-` and `_`
+            type: string
+            value: NAME
+            required: true
+          on:
+            help: |-
+              The events it wants, a comma list
+              (`created,facet-set,merged,facet-conflict`); `*` = every
+              event
+            type: string
+            value: ON
+            required: true
+          to:
+            help: |-
+              Where they go: `https://…` (loopback may be
+              `http://`), `wfen:<command>`, `file:<absolute path>`
+            type: string
+            value: TO
+            required: true
+          secret-env:
+            help: |-
+              The environment variable holding the key an HTTP
+              delivery is signed with (`X-AO-Signature: sha256=…`
+              over `<timestamp>.<body>`); empty = unsigned
+            type: string
+            value: SECRET_ENV
+            default: ''
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
   delete:
-    about: 'Delete: identification-rule'
+    about: |-
+      Delete: class (an estate class no asset is of),
+      identification-rule
     compiled: true
     commands:
+      class:
+        about: |-
+          Delete an estate class; refused while an asset is of it, and for
+          a built-in class
+        parameters:
+          code:
+            help: |-
+              The estate class's code
+            type: string
+            value: CODE
+            required: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
       identification-rule:
         about: Delete an identification rule
         parameters:
@@ -195,6 +429,174 @@ commands:
             possible_values:
             - 'true'
             - 'false'
+      subscription:
+        about: Delete a subscription and what is still queued for it
+        parameters:
+          name:
+            help: |-
+              The subscription's name
+            type: string
+            value: NAME
+            required: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+  deliver:
+    about: 'Deliver: events (send what the outbox holds; what fails stays)'
+    compiled: true
+    commands:
+      events:
+        about: |-
+          Deliver the register events the outbox holds to their
+          subscriptions; a delivered event leaves the outbox, a failed one
+          stays and is counted. A changing command delivers by itself
+          after its commit; this is the retry
+        parameters:
+          dry-run:
+            help: |-
+              `true` = report what would be delivered, send nothing
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+  diff:
+    about: |-
+      What changed in the register between two days: the assets added,
+      those that left it (retired, merged away) and those changed,
+      with the fields that changed — read from the event log
+    parameters:
+      from:
+        help: |-
+          The earlier day (`YYYY-MM-DD`, its end) or moment (RFC
+          3339)
+        type: string
+        value: FROM
+        required: true
+      to:
+        help: |-
+          The later day or moment; empty = now
+        type: string
+        value: TO
+        default: ''
+      store:
+        help: |-
+          The store — one redb file. Empty =
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
+        type: path
+        value: STORE
+        global: true
+      output:
+        help: |-
+          How the verb answers on stdout: `json` (default) or
+          `text` (one readable line per row)
+        type: enum
+        value: OUTPUT
+        default: json
+        possible_values:
+        - json
+        - text
+        global: true
+  export:
+    about: 'Export: assets (the register or a part of it as CSV or JSON)'
+    compiled: true
+    commands:
+      assets:
+        about: |-
+          Export the register, or the assets of a class, with a facet or
+          that filters match, as CSV (the columns the import reads) or
+          JSON
+        parameters:
+          format:
+            help: |-
+              `csv` (default) or `json`
+            type: enum
+            value: FORMAT
+            default: csv
+            possible_values:
+            - csv
+            - json
+          class:
+            help: |-
+              Only assets of this class; empty = every class
+            type: string
+            value: CLASS
+            default: ''
+          facet:
+            help: |-
+              Only assets with this facet; empty = every asset
+            type: string
+            value: FACET
+            default: ''
+          where:
+            help: |-
+              A filter `FIELD OP VALUE` as `list --where` reads it;
+              repeat it
+            type: string
+            value: WHERE
+            repeatable: true
+          output-file:
+            help: |-
+              The file written; empty = stdout
+            type: path
+            value: OUTPUT_FILE
+            default: ''
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
   get:
     about: Show the stored parameter policies (`get policy`)
     compiled: true
@@ -236,6 +638,107 @@ commands:
             possible_values:
             - text
             - json
+  import:
+    about: 'Import: assets (a CSV table, all rows or none)'
+    compiled: true
+    commands:
+      assets:
+        about: |-
+          Import assets of any class from a CSV table: one asset per row,
+          by its code, serial or FQDN; names, classes, tags, facet values
+          and class attributes by column. All rows or none; `--dry-run
+          true` checks every row against the register and writes nothing
+        parameters:
+          file:
+            help: |-
+              The CSV file: a header row, then one asset per row
+            type: path
+            value: FILE
+            required: true
+          class:
+            help: |-
+              The class of a row without a `class` column value; empty
+              = every row names its class
+            type: string
+            value: CLASS
+            default: ''
+          namespace:
+            help: |-
+              The namespace of a bare register code (`PMP-01` →
+              `asum:PMP-01`)
+            type: string
+            value: NAMESPACE
+            default: asum
+          map:
+            help: |-
+              A JSON or YAML object renaming headers to the columns
+              the import reads (`{"Location": "physical.place",
+              "Notes": ""}`, empty = ignore the column); empty = the
+              headers as they are
+            type: path
+            value: MAP
+            default: ''
+          dry-run:
+            help: |-
+              `true` = check every row against the register and write
+              nothing
+            type: enum
+            value: DRY_RUN
+            default: 'false'
+            possible_values:
+            - 'true'
+            - 'false'
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+      models:
+        about: |-
+          Import models into the catalogue from the device-type files of
+          the NetBox library (YAML: manufacturer, model, part_number, the
+          rest as the specifications), every file or none
+        parameters:
+          files:
+            help: |-
+              NetBox device-type YAML files
+            type: path
+            value: FILES
+            required: true
+            repeatable: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
   ingest:
     about: Ingest discovery output into the register
     about_long: |-
@@ -283,8 +786,9 @@ commands:
         global: true
   list:
     about: |-
-      The register, or the part of it with a facet, of a class, or
-      with gaps; `list identification-rule`: the estate's
+      The register, or the part of it with a facet, of a class, with
+      gaps, or that filters over any field match — today, or as of a
+      past day; `list identification-rule`: the estate's
       identification rules
     compiled: true
     parameters:
@@ -302,8 +806,8 @@ commands:
         default: ''
       gaps:
         help: |-
-          `true` = only assets that lack a facet their class
-          expects
+          `true` = only assets that lack a facet or a required
+          attribute their class expects
         type: enum
         value: GAPS
         default: 'false'
@@ -318,6 +822,23 @@ commands:
         type: uint
         value: STALE
         default: '0'
+      where:
+        help: |-
+          A filter over any field, `FIELD OP VALUE` —
+          `physical.manufacturer=Siemens`,
+          `software.firmware<2.4`, `name~pump`,
+          `attributes.udi!=`; OP is =, !=, <, <=, >, >= or ~
+          (contains); repeat it (all must match)
+        type: string
+        value: WHERE
+        repeatable: true
+      at:
+        help: |-
+          The register as of this day (`YYYY-MM-DD`, its end) or
+          moment (RFC 3339), read from the event log; empty = now
+        type: string
+        value: AT
+        default: ''
       store:
         help: |-
           The store — one redb file. Empty =
@@ -437,6 +958,37 @@ commands:
         - json
         - text
         global: true
+  models:
+    about: |-
+      The hardware model catalogue: the manufacturers with their
+      aliases and the models with their specifications
+    parameters:
+      manufacturer:
+        help: |-
+          Only this manufacturer's models (its name or an alias);
+          empty = all
+        type: string
+        value: MANUFACTURER
+        default: ''
+      store:
+        help: |-
+          The store — one redb file. Empty =
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
+        type: path
+        value: STORE
+        global: true
+      output:
+        help: |-
+          How the verb answers on stdout: `json` (default) or
+          `text` (one readable line per row)
+        type: enum
+        value: OUTPUT
+        default: json
+        possible_values:
+        - json
+        - text
+        global: true
   reconcile:
     about: Reconcile the register by the estate's rules
     about_long: |-
@@ -485,6 +1037,45 @@ commands:
       word counts for a field)
     compiled: true
     commands:
+      attributes:
+        about: |-
+          Set attribute values of an asset, each checked against its
+          class: an attribute the class does not name, or a value not of
+          its type, is refused. Every write is an event
+        parameters:
+          id:
+            help: |-
+              The asset's id, or the first hex digits of it
+            type: string
+            value: ID
+            required: true
+          set:
+            help: |-
+              A value, `name=value`; repeat it; the class names the
+              attributes
+            type: string
+            value: SET
+            required: true
+            repeatable: true
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
       authority:
         about: |-
           Make one source the authority for a field: its value is kept
@@ -654,9 +1245,22 @@ commands:
         by_command:
           classes:
             about: |-
-              The built-in class catalogue: each class and the facets it
-              expects
+              The classes: the built-in catalogue and the estate's own, each
+              with the facets it expects and the attributes of its own
             parameters:
+            - store
+            - output
+          define class:
+            about: |-
+              Define an estate class beside the built-in catalogue: the facets
+              an asset of it is expected to have and the attributes of its own
+              (a required one an asset lacks is a gap). Defining it again
+              replaces it
+            parameters:
+            - code
+            - title
+            - expects
+            - attribute
             - store
             - output
           define identification-rule:
@@ -672,9 +1276,111 @@ commands:
             - priority
             - store
             - output
+          define manufacturer:
+            about: |-
+              Define a manufacturer of the model catalogue and the names it
+              goes by (`--aliases HPE,hp`); a name compares without case,
+              blanks or punctuation. An alias another manufacturer goes by is
+              refused
+            parameters:
+            - aliases
+            - store
+            - output
+          define model:
+            about: |-
+              Define a model of the catalogue with its part number and its
+              specifications; once the catalogue holds a model, an asset whose
+              physical facet names a model it does not know has a gap
+            parameters:
+            - manufacturer
+            - model
+            - part-number
+            - specs
+            - store
+            - output
+          define subscription:
+            about: |-
+              Define a subscription: the register events it wants and where
+              they go — an `http(s)://` URL (a signed POST),
+              `wfen:<command>` (an `aoex` command started with the event in
+              `ASUM_EVENT`) or `file:<path>` (one JSON line each). Defining it
+              again replaces it
+            parameters:
+            - on
+            - to
+            - secret-env
+            - store
+            - output
+          delete class:
+            about: |-
+              Delete an estate class; refused while an asset is of it, and for
+              a built-in class
+            parameters:
+            - code
+            - store
+            - output
           delete identification-rule:
             about: Delete an identification rule
             parameters:
+            - store
+            - output
+          delete subscription:
+            about: Delete a subscription and what is still queued for it
+            parameters:
+            - store
+            - output
+          deliver events:
+            about: |-
+              Deliver the register events the outbox holds to their
+              subscriptions; a delivered event leaves the outbox, a failed one
+              stays and is counted. A changing command delivers by itself
+              after its commit; this is the retry
+            parameters:
+            - store
+            - output
+          diff:
+            about: |-
+              What changed in the register between two days: the assets added,
+              those that left it (retired, merged away) and those changed,
+              with the fields that changed — read from the event log
+            parameters:
+            - from
+            - to
+            - store
+            - output
+          export assets:
+            about: |-
+              Export the register, or the assets of a class, with a facet or
+              that filters match, as CSV (the columns the import reads) or
+              JSON
+            parameters:
+            - format
+            - class
+            - facet
+            - where
+            - output-file
+            - store
+            - output
+          import assets:
+            about: |-
+              Import assets of any class from a CSV table: one asset per row,
+              by its code, serial or FQDN; names, classes, tags, facet values
+              and class attributes by column. All rows or none; `--dry-run
+              true` checks every row against the register and writes nothing
+            parameters:
+            - file
+            - class
+            - namespace
+            - map
+            - store
+            - output
+          import models:
+            about: |-
+              Import models into the catalogue from the device-type files of
+              the NetBox library (YAML: manufacturer, model, part_number, the
+              rest as the specifications), every file or none
+            parameters:
+            - files
             - store
             - output
           ingest:
@@ -686,14 +1392,17 @@ commands:
             - output
           list:
             about: |-
-              The register, or the part of it with a facet, of a class, or
-              with gaps; `list identification-rule`: the estate's
+              The register, or the part of it with a facet, of a class, with
+              gaps, or that filters over any field match — today, or as of a
+              past day; `list identification-rule`: the estate's
               identification rules
             parameters:
             - facet
             - class
             - gaps
             - stale
+            - where
+            - at
             - store
             - output
           list identification-rule:
@@ -712,9 +1421,27 @@ commands:
             - real
             - store
             - output
+          models:
+            about: |-
+              The hardware model catalogue: the manufacturers with their
+              aliases and the models with their specifications
+            parameters:
+            - manufacturer
+            - store
+            - output
           reconcile:
             about: Reconcile the register by the estate's rules
             parameters:
+            - store
+            - output
+          set attributes:
+            about: |-
+              Set attribute values of an asset, each checked against its
+              class: an attribute the class does not name, or a value not of
+              its type, is refused. Every write is an event
+            parameters:
+            - id
+            - set
             - store
             - output
           set authority:
@@ -750,11 +1477,50 @@ commands:
             - serial
             - store
             - output
+          split:
+            about: |-
+              Split keys off an asset into an asset of their own — a wrong
+              merge undone: the asset a merge took in comes back as the merge
+              found it, with the named keys. `--dry-run true` (the default)
+              reports and changes nothing
+            parameters:
+            - id
+            - keys
+            - store
+            - output
           stats:
             about: |-
               What the store holds: assets, relationships, aliases, events,
               gaps
             parameters:
+            - store
+            - output
+          subscriptions:
+            about: |-
+              The subscriptions: which register events go where, and what is
+              still queued for each
+            parameters:
+            - store
+            - output
+          verify asset:
+            about: |-
+              Check that the stored asset is what its event log says — every
+              event keeps the asset as it left it; a write that left no event
+              shows as drift. Changes nothing
+            parameters:
+            - id
+            - all
+            - store
+            - output
+          verify history:
+            about: |-
+              Check that an asset's event log is as it was written: every
+              event is sealed with the hash of the one before it and of the
+              state it left; a changed or missing event or state is found.
+              Changes nothing
+            parameters:
+            - id
+            - all
             - store
             - output
   show:
@@ -800,6 +1566,57 @@ commands:
     - - id
       - code
       - serial
+  split:
+    about: |-
+      Split keys off an asset into an asset of their own — a wrong
+      merge undone: the asset a merge took in comes back as the merge
+      found it, with the named keys. `--dry-run true` (the default)
+      reports and changes nothing
+    parameters:
+      id:
+        help: |-
+          The asset's id, or the first hex digits of it
+        type: string
+        value: ID
+        required: true
+      keys:
+        help: |-
+          The keys to split off, as `show` names them
+          (`fqdn:web-02.example.com`, `serial:siemens/CT-4711`);
+          its primary key stays
+        type: string
+        value: KEYS
+        required: true
+        repeatable: true
+      dry-run:
+        help: |-
+          `true` (default) = report what would be split, change
+          nothing
+        type: enum
+        value: DRY_RUN
+        default: 'true'
+        possible_values:
+        - 'true'
+        - 'false'
+      store:
+        help: |-
+          The store — one redb file. Empty =
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
+        type: path
+        value: STORE
+        global: true
+      output:
+        help: |-
+          How the verb answers on stdout: `json` (default) or
+          `text` (one readable line per row)
+        type: enum
+        value: OUTPUT
+        default: json
+        possible_values:
+        - json
+        - text
+        global: true
   stats:
     about: |-
       What the store holds: assets, relationships, aliases, events,
@@ -824,3 +1641,118 @@ commands:
         - json
         - text
         global: true
+  subscriptions:
+    about: |-
+      The subscriptions: which register events go where, and what is
+      still queued for each
+    parameters:
+      store:
+        help: |-
+          The store — one redb file. Empty =
+          `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+          under the data root (`$AO_DATA/asum/asum.redb`)
+        type: path
+        value: STORE
+        global: true
+      output:
+        help: |-
+          How the verb answers on stdout: `json` (default) or
+          `text` (one readable line per row)
+        type: enum
+        value: OUTPUT
+        default: json
+        possible_values:
+        - json
+        - text
+        global: true
+  verify:
+    about: |-
+      Verify: asset (the stored asset against its event log), history
+      (the log against its seal)
+    compiled: true
+    commands:
+      asset:
+        about: |-
+          Check that the stored asset is what its event log says — every
+          event keeps the asset as it left it; a write that left no event
+          shows as drift. Changes nothing
+        parameters:
+          id:
+            help: |-
+              The asset's id, or the first hex digits of it
+            type: string
+            value: ID
+          all:
+            help: |-
+              `true` = every asset the log knows, retired and
+              merged-away ones included
+            type: enum
+            value: ALL
+            possible_values:
+            - 'true'
+            - 'false'
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+        required_one_of:
+        - - id
+          - all
+      history:
+        about: |-
+          Check that an asset's event log is as it was written: every
+          event is sealed with the hash of the one before it and of the
+          state it left; a changed or missing event or state is found.
+          Changes nothing
+        parameters:
+          id:
+            help: |-
+              The asset's id, or the first hex digits of it
+            type: string
+            value: ID
+          all:
+            help: |-
+              `true` = every asset the log knows, retired and
+              merged-away ones included
+            type: enum
+            value: ALL
+            possible_values:
+            - 'true'
+            - 'false'
+          store:
+            help: |-
+              The store — one redb file. Empty =
+              `$AO_ASUM_STORAGE_REGISTER`, else the family's store
+              under the data root (`$AO_DATA/asum/asum.redb`)
+            type: path
+            value: STORE
+            global: true
+          output:
+            help: |-
+              How the verb answers on stdout: `json` (default) or
+              `text` (one readable line per row)
+            type: enum
+            value: OUTPUT
+            default: json
+            possible_values:
+            - json
+            - text
+            global: true
+        required_one_of:
+        - - id
+          - all

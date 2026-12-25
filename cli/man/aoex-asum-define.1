@@ -2,19 +2,28 @@
 .el .ds Aq '
 .TH define 1  "define " 
 .SH NAME
-define \- Define: identification\-rule (when two assets are one)
+define \- Define: class (an estate class, its facets and attributes), subscription, manufacturer, model
 .SH SYNOPSIS
 \fBdefine\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Define: identification\-rule (when two assets are one)
+Define: class (an estate class, its facets and attributes), subscription, manufacturer, model
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help
 .SH SUBCOMMANDS
 .TP
-define\-identification\-rule(1)
-Define (or replace, by name) an identification rule: two assets that hold the same value for every key of it are one. Of two assets, the first rule by priority that finds a value of every key on both sides decides — one when they agree, two when they differ
+define\-class(1)
+Define an estate class beside the built\-in catalogue: the facets an asset of it is expected to have and the attributes of its own (a required one an asset lacks is a gap). Defining it again replaces it
+.TP
+define\-subscription(1)
+Define a subscription: the register events it wants and where they go — an `http(s)://` URL (a signed POST), `wfen:<command>` (an `aoex` command started with the event in `ASUM_EVENT`) or `file:<path>` (one JSON line each). Defining it again replaces it
+.TP
+define\-manufacturer(1)
+Define a manufacturer of the model catalogue and the names it goes by (`\-\-aliases HPE,hp`); a name compares without case, blanks or punctuation. An alias another manufacturer goes by is refused
+.TP
+define\-model(1)
+Define a model of the catalogue with its part number and its specifications; once the catalogue holds a model, an asset whose physical facet names a model it does not know has a gap
 .TP
 define\-help(1)
 Print this message or the help of the given subcommand(s)

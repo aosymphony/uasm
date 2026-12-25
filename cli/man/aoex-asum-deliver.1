@@ -1,0 +1,20 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH deliver 1  "deliver " 
+.SH NAME
+deliver \- Deliver: events (send what the outbox holds; what fails stays)
+.SH SYNOPSIS
+\fBdeliver\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
+.SH DESCRIPTION
+Deliver: events (send what the outbox holds; what fails stays)
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help
+.SH SUBCOMMANDS
+.TP
+deliver\-events(1)
+Deliver the register events the outbox holds to their subscriptions; a delivered event leaves the outbox, a failed one stays and is counted. A changing command delivers by itself after its commit; this is the retry
+.TP
+deliver\-help(1)
+Print this message or the help of the given subcommand(s)

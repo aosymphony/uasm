@@ -1,0 +1,42 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH events 1  "events " 
+.SH NAME
+events \- Deliver the register events the outbox holds to their subscriptions; a delivered event leaves the outbox, a failed one stays and is counted. A changing command delivers by itself after its commit; this is the retry
+.SH SYNOPSIS
+\fBevents\fR [\fB\-\-dry\-run\fR] [\fB\-\-store\fR] [\fB\-\-output\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.SH DESCRIPTION
+Deliver the register events the outbox holds to their subscriptions; a delivered event leaves the outbox, a failed one stays and is counted. A changing command delivers by itself after its commit; this is the retry
+.SH OPTIONS
+.TP
+\fB\-\-dry\-run\fR [\fI<DRY_RUN>\fR] [default: false]
+`true` = report what would be delivered, send nothing
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+true
+.IP \(bu 2
+false
+.RE
+.TP
+\fB\-\-store\fR \fI<STORE>\fR
+The store — one redb file. Empty = `$AO_ASUM_STORAGE_REGISTER`, else the family\*(Aqs store under the data root (`$AO_DATA/asum/asum.redb`)
+.TP
+\fB\-\-output\fR \fI<OUTPUT>\fR [default: json]
+How the verb answers on stdout: `json` (default) or `text` (one readable line per row)
+.br
+
+.br
+\fIPossible values:\fR
+.RS 14
+.IP \(bu 2
+json
+.IP \(bu 2
+text
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help

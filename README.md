@@ -67,3 +67,4 @@ aoex asum list --gaps true
 - [architecture](docs/md/architecture.md) — the store, the records, the event log, the migration.
 - [commands](docs/md/commands.md) — every verb and its flags.
 - [assets](docs/md/assets.md) — what the register holds and what each command reads and writes.
+- [iso55001](docs/md/iso55001.md) — ISO 55001 clause by clause against the commands of the register.

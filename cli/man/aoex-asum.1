@@ -4,13 +4,10 @@
 .SH NAME
 aoex\-asum \- the asum family CLI
 .SH SYNOPSIS
-\fBaoex\-asum\fR [\fB\-\-tenant\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+\fBaoex\-asum\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
 The family executor: the one asset register of the estate. An asset is anything of value; what it is made of is its facets (physical, compute, software, connectivity, data, autonomy), and what it is called is its class. Every change of an asset is an event, and nothing in the log is edited or deleted. aspm and asim feed the register; discovery streams into it.
 .SH OPTIONS
-.TP
-\fB\-\-tenant\fR \fI<TENANT>\fR [default: ]
-The organisation whose register this is, on an estate that keeps its organisations apart (setting asum.tenants.separate); empty = the account\*(Aqs own. Only a role of asum.tenants.across\-roles names another
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -26,31 +23,52 @@ aoex\-asum\-show(1)
 One asset, whole: its class, its facets, its gaps and its history
 .TP
 aoex\-asum\-list(1)
-The register, or the part of it with a facet, of a class, or with gaps; `list identification\-rule`: the estate\*(Aqs identification rules
+The register, or the part of it with a facet, of a class, with gaps, or that filters over any field match — today, or as of a past day
 .TP
 aoex\-asum\-set(1)
-Set: facet (write what an asset is made of), authority (whose word counts for a field)
-.TP
-aoex\-asum\-define(1)
-Define: identification\-rule (when two assets are one)
-.TP
-aoex\-asum\-delete(1)
-Delete: identification\-rule
-.TP
-aoex\-asum\-reconcile(1)
-Reconcile the register by the estate\*(Aqs rules
+Set: facet (write what an asset is made of)
 .TP
 aoex\-asum\-classes(1)
-The built\-in class catalogue: each class and the facets it expects
+The classes: the built\-in catalogue and the estate\*(Aqs own, each with the facets it expects and the attributes of its own
+.TP
+aoex\-asum\-models(1)
+The hardware model catalogue: the manufacturers with their aliases and the models with their specifications
+.TP
+aoex\-asum\-define(1)
+Define: class (an estate class, its facets and attributes), subscription, manufacturer, model
+.TP
+aoex\-asum\-delete(1)
+Delete: class (an estate class no asset is of)
 .TP
 aoex\-asum\-merge(1)
 Unite the assets that are one by the estate\*(Aqs rules
+.TP
+aoex\-asum\-split(1)
+Split keys off an asset into an asset of their own — a wrong merge undone: the asset a merge took in comes back as the merge found it, with the named keys. `\-\-dry\-run true` (the default) reports and changes nothing
 .TP
 aoex\-asum\-migrate(1)
 Take in the register of aspm or the store of asim
 .TP
 aoex\-asum\-stats(1)
 What the store holds: assets, relationships, aliases, events, gaps
+.TP
+aoex\-asum\-import(1)
+Import: assets (a CSV table, all rows or none)
+.TP
+aoex\-asum\-export(1)
+Export: assets (the register or a part of it as CSV or JSON)
+.TP
+aoex\-asum\-diff(1)
+What changed in the register between two days: the assets added, those that left it (retired, merged away) and those changed, with the fields that changed — read from the event log
+.TP
+aoex\-asum\-subscriptions(1)
+The subscriptions: which register events go where, and what is still queued for each
+.TP
+aoex\-asum\-deliver(1)
+Deliver: events (send what the outbox holds; what fails stays)
+.TP
+aoex\-asum\-verify(1)
+Verify: asset (the stored asset against its event log), history (the log against its seal)
 .TP
 aoex\-asum\-get(1)
 Show the stored parameter policies (`get policy`)
