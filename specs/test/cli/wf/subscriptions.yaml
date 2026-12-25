@@ -49,7 +49,7 @@ tasks:
     && grep -q "ASUM1071W" "${SCRATCH}"/f.err
     && aoex asum subscriptions --store "${STORE}" > "${SCRATCH}"/subs3.json
     && python3 -c 'import json,sys; h=[x for x in json.load(open(sys.argv[1])) if x["name"]=="hook"][0]; sys.exit(not (h["queued"]==1 and h["failing"]==1))' "${SCRATCH}"/subs3.json
-    && rc=0; aoex asum deliver events --store "${STORE}" > /dev/null 2>&1 || rc=$?; test "$rc" -ne 0
+    || exit 1; rc=0; aoex asum deliver events --store "${STORE}" > /dev/null 2>&1 || rc=$?; test "$rc" -ne 0
 - name: the-retry-delivers
   command: >-
     { python3 "${FIXTURES}"/hook-receiver.py "${SCRATCH}"/port2 "${SCRATCH}"/hook2.jsonl < /dev/null > /dev/null 2>&1 & pid=$!; trap 'kill $pid 2>/dev/null' EXIT; }

@@ -35,7 +35,7 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/w2.json --len 1
     && aoex asum list --where "data.classification!=secret" --store "${STORE}" > "${SCRATCH}"/w3.json
     && aoex util assert --file "${SCRATCH}"/w3.json --len 1
-    && rc=0; aoex asum list --where "=x" --store "${STORE}" > /dev/null 2> "${SCRATCH}"/w.err || rc=$?;
+    || exit 1; rc=0; aoex asum list --where "=x" --store "${STORE}" > /dev/null 2> "${SCRATCH}"/w.err || rc=$?;
     test "$rc" -ne 0 && grep -q "ASUM1131E" "${SCRATCH}"/w.err
 - name: the-register-as-it-was
   command: >-
@@ -43,7 +43,7 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/then.json --len 1
     && aoex asum list --at "$(cat "${SCRATCH}"/t1)" --where data.classification=secret --store "${STORE}" > "${SCRATCH}"/then-secret.json
     && aoex util assert --file "${SCRATCH}"/then-secret.json --len 0
-    && rc=0; aoex asum list --at yesterday --store "${STORE}" > /dev/null 2> "${SCRATCH}"/at.err || rc=$?;
+    || exit 1; rc=0; aoex asum list --at yesterday --store "${STORE}" > /dev/null 2> "${SCRATCH}"/at.err || rc=$?;
     test "$rc" -ne 0 && grep -q "ASUM1130E" "${SCRATCH}"/at.err
 - name: what-changed-between
   command: >-
