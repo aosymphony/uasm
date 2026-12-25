@@ -31,7 +31,7 @@ tasks:
   command: >-
     aoex asum list --where data.classification=SECRET --store "${STORE}" > "${SCRATCH}"/w1.json
     && aoex util assert --file "${SCRATCH}"/w1.json --len 1
-    && aoex asum list --where data.retention_days>=300 --where "data.retention_days<1000" --store "${STORE}" > "${SCRATCH}"/w2.json
+    && aoex asum list --where "data.retention_days>=300" --where "data.retention_days<1000" --store "${STORE}" > "${SCRATCH}"/w2.json
     && aoex util assert --file "${SCRATCH}"/w2.json --len 1
     && aoex asum list --where "data.classification!=secret" --store "${STORE}" > "${SCRATCH}"/w3.json
     && aoex util assert --file "${SCRATCH}"/w3.json --len 1
