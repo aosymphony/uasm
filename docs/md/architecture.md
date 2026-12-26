@@ -123,6 +123,7 @@ kind: architecture
 - The kinds are ordered; a place lies only in a place of a wider kind, so the hierarchy has no circle.
 - The asset keeps one value, `physical.place`; which place it names is found on read, by code or alias. So a feeder writes what it always wrote, and defining a place moves no asset.
 - plnt's locations and asim's sites and rooms are kept where they are; an alias says that one of them is this place. No data is copied between the registers.
+- `import_cobie` (`lib/stor/src/cobie.rs`) reads a building's handover: facility, floors and spaces become places, types models, components assets, all in one staging view, so a refused row leaves nothing behind. The CLI reads the sheets (`usrl_lib::sheet`), the library takes rows of text.
 
 ## 5a. The guard: no feeder overwrites another family's body fields
 

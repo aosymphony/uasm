@@ -1,0 +1,61 @@
+# AO workflow — scenario: cobie-handover
+#
+# THE HANDOVER OF A BUILDING: a COBie workbook with a facility, a floor, two
+# spaces, two types and three components read into an empty register — a dry
+# run first — as places, models and assets; read again without a duplicate; a
+# type without a class refuses the file.
+name: cobie-handover
+description: |-
+  Scenario: asum import cobie (dry run, then real, then again) + show + list
+  places — a building's handover as places, models and assets of the mapped
+  classes; a component without a class refuses the file and names its row.
+runner: shell
+variables:
+  STORE: ''       # the store this scenario writes. Required.
+  SCRATCH: ''     # captured reports and errors. Required.
+  FIXTURES: ''    # the suite's fixture files. Required.
+sandbox:
+  env:
+    STORE: '$CASE_TMP/asum.redb'
+    ASUM_COMPILED: '1'
+    AO_USERS_FILE: '$CASE_TMP/no-accounts.toml'
+tier: single
+tasks:
+- name: a-dry-run-first
+  command: >-
+    python3 "${FIXTURES}"/cobie-workbook.py "${SCRATCH}"/handover.xlsx
+    && printf '{"Pumps": "pump", "Low-voltage panel": "electrical-panel"}\n' > "${SCRATCH}"/classes.json
+    && aoex asum import cobie --file "${SCRATCH}"/handover.xlsx --map "${SCRATCH}"/classes.json --dry-run true --store "${STORE}" > "${SCRATCH}"/dry.json 2> "${SCRATCH}"/dry.err
+    && grep -q "ASUM1154I" "${SCRATCH}"/dry.err
+    && aoex util assert --file "${SCRATCH}"/dry.json --path created --eq 3
+    && aoex asum stats --store "${STORE}" > "${SCRATCH}"/s0.json
+    && aoex util assert --file "${SCRATCH}"/s0.json --path assets --eq 0
+- name: the-handover-in-the-register
+  command: >-
+    aoex asum import cobie --file "${SCRATCH}"/handover.xlsx --map "${SCRATCH}"/classes.json --store "${STORE}" > "${SCRATCH}"/real.json 2> "${SCRATCH}"/real.err
+    && grep -q "ASUM1155S" "${SCRATCH}"/real.err
+    && aoex util assert --file "${SCRATCH}"/real.json --path places --eq 5
+    && aoex util assert --file "${SCRATCH}"/real.json --path models --eq 2
+    && aoex asum show --code cobie:PS1/P-101 --store "${STORE}" > "${SCRATCH}"/p101.json
+    && aoex util assert --file "${SCRATCH}"/p101.json --path class --eq pump
+    && aoex util assert --file "${SCRATCH}"/p101.json --path asset.facets.physical.model --eq FP-64
+    && aoex util assert --file "${SCRATCH}"/p101.json --path asset.facets.physical.place --eq PS1/R01
+    && aoex asum list places --output human --store "${STORE}" > "${SCRATCH}"/places.txt 2> /dev/null
+    && grep -q "Pump hall" "${SCRATCH}"/places.txt
+- name: again-without-a-duplicate
+  command: >-
+    aoex asum import cobie --file "${SCRATCH}"/handover.xlsx --map "${SCRATCH}"/classes.json --store "${STORE}" > "${SCRATCH}"/again.json 2> /dev/null
+    && aoex util assert --file "${SCRATCH}"/again.json --path created --eq 0
+    && aoex util assert --file "${SCRATCH}"/again.json --path updated --eq 3
+- name: a-type-without-a-class
+  command: >-
+    rc=0; printf '{"Pumps": "pump"}\n' > "${SCRATCH}"/pumps.json;
+    aoex asum import cobie --file "${SCRATCH}"/handover.xlsx --map "${SCRATCH}"/pumps.json --store "${STORE}" > /dev/null 2> "${SCRATCH}"/no.err || rc=$?;
+    test "$rc" -ne 0 && grep -q "ASUM1156W" "${SCRATCH}"/no.err && grep -q "ASUM1157E" "${SCRATCH}"/no.err
+edges:
+- from: a-dry-run-first
+  to: the-handover-in-the-register
+- from: the-handover-in-the-register
+  to: again-without-a-duplicate
+- from: again-without-a-duplicate
+  to: a-type-without-a-class

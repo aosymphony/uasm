@@ -20,7 +20,7 @@
 //! `migrate`) asks the account plane for its caller first (`accounts`),
 //! and the events it writes name that account.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{CommandFactory, Parser, Subcommand};
 use ifas_entity::store::AssetStore;
@@ -272,6 +272,11 @@ enum ImportCmd {
     /// class attributes by column. All rows or none; `--dry-run true`
     /// checks every row against the register and writes nothing.
     Assets(ImportAssetsArgs),
+    /// Import the handover of a building, a COBie workbook (.xlsx): the
+    /// facility, its floors and spaces as places, its types as models, its
+    /// components as assets with serial, model and place. All rows or none;
+    /// `--dry-run true` checks every row and writes nothing.
+    Cobie(ImportCobieArgs),
 }
 
 #[derive(Subcommand)]
@@ -891,6 +896,31 @@ struct ImportAssetsArgs {
     /// A JSON or YAML object renaming headers to the columns the import
     /// reads (`{"Location": "physical.place", "Notes": ""}`, empty = ignore
     /// the column); empty = the headers as they are
+    #[arg(long, value_name = "MAP", default_value = "", value_parser = path_or_empty)]
+    map: PathBuf,
+    /// `true` = check every row against the register and write nothing
+    #[arg(long = "dry-run", value_name = "DRY_RUN", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = false)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ImportCobieArgs {
+    /// The COBie workbook (.xlsx): the sheets Facility and Component, and
+    /// Contact, Floor, Space and Type where it has them
+    #[arg(long, value_name = "FILE", value_parser = path_or_empty)]
+    file: PathBuf,
+    /// The class of a component whose type `--map` gives none; empty = the map names every one
+    #[arg(long, value_name = "CLASS", default_value = "")]
+    class: String,
+    /// The namespace of the components' register codes (`cobie:<facility>/<component>`)
+    #[arg(long, value_name = "NAMESPACE", default_value = "cobie")]
+    namespace: String,
+    /// A JSON or YAML object naming the class of a type by its name or its
+    /// category (`{"Feed pump": "pump", "23-27 17: Pumps": "pump"}`); empty =
+    /// `--class` for every component
     #[arg(long, value_name = "MAP", default_value = "", value_parser = path_or_empty)]
     map: PathBuf,
     /// `true` = check every row against the register and write nothing
@@ -1730,16 +1760,67 @@ fn export_models(a: ExportModelsArgs) {
     a.common.report(&Value::Array(files), &text);
 }
 
+/// A `--map` file: a JSON or YAML object of texts; no file = an empty one.
+fn read_map(file: &Path) -> std::collections::BTreeMap<String, String> {
+    if file.as_os_str().is_empty() {
+        return Default::default();
+    }
+    let m = file.display().to_string();
+    let t = std::fs::read_to_string(file).unwrap_or_else(|e| fail(9002, &[("path", &m), ("reason", &e.to_string())]));
+    serde_yaml::from_str(&t).unwrap_or_else(|e| fail(1132, &[("path", &m), ("reason", &e.to_string())]))
+}
+
+/// The sheets of a COBie workbook; a sheet it may lack is left out.
+fn cobie_sheets(file: &Path) -> Result<asum_stor::cobie::Workbook, String> {
+    let mut book = asum_stor::cobie::Workbook::new();
+    for (name, needed) in asum_stor::cobie::SHEETS {
+        let t = match usrl_lib::sheet::read_table(file, name) {
+            Ok(t) => t,
+            Err(e) if !needed && e.contains(&format!("no sheet '{name}'")) => continue,
+            Err(e) => return Err(e),
+        };
+        let mut rows = Vec::new();
+        for r in &t.rows {
+            let mut cells = std::collections::BTreeMap::new();
+            for (i, h) in t.head.iter().enumerate().filter(|(_, h)| !h.trim().is_empty()) {
+                cells.insert(h.trim().to_string(), t.cell(r, Some(i))?);
+            }
+            rows.push(asum_stor::cobie::SheetRow { row: r.line, cells });
+        }
+        book.insert(name.to_string(), rows);
+    }
+    Ok(book)
+}
+
+fn import_cobie(a: ImportCobieArgs) {
+    let p = a.file.display().to_string();
+    let book = cobie_sheets(&a.file).unwrap_or_else(|e| fail(1158, &[("reason", &e)]));
+    let map = read_map(&a.map);
+    let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
+    let r = s.import_cobie(&book, &p, a.class.trim(), a.namespace.trim(), &map, !a.dry_run).unwrap_or_else(|e| asum_failed(e));
+    let n = |v: usize| v.to_string();
+    if !r.refused.is_empty() {
+        for x in &r.refused {
+            msg(1156, &[("sheet", &x.sheet), ("row", &n(x.row)), ("reason", &x.reason)]);
+        }
+        a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &format!("refused: {} row(s)", r.refused.len()));
+        fail(1157, &[("file", &p), ("refused", &n(r.refused.len()))]);
+    }
+    if !a.dry_run {
+        deliver_after(&s);
+    }
+    msg(
+        if a.dry_run { 1154 } else { 1155 },
+        &[("file", &p), ("facility", &r.facility), ("places", &n(r.places)), ("models", &n(r.models)), ("created", &n(r.created)), ("updated", &n(r.updated))],
+    );
+    let text = r.assets.iter().map(|x| format!("{:>4} {:<8} {} {}", x.row, x.outcome, x.id.get(..12).unwrap_or(""), x.key)).collect::<Vec<_>>().join("\n");
+    a.common.report(&serde_json::to_value(&r).unwrap_or_default(), &text);
+}
+
 fn import_assets(a: ImportAssetsArgs) {
     let p = a.file.display().to_string();
     let text = std::fs::read_to_string(&a.file).unwrap_or_else(|e| fail(9002, &[("path", &p), ("reason", &e.to_string())]));
-    let map: std::collections::BTreeMap<String, String> = if a.map.as_os_str().is_empty() {
-        Default::default()
-    } else {
-        let m = a.map.display().to_string();
-        let t = std::fs::read_to_string(&a.map).unwrap_or_else(|e| fail(9002, &[("path", &m), ("reason", &e.to_string())]));
-        serde_yaml::from_str(&t).unwrap_or_else(|e| fail(1132, &[("path", &m), ("reason", &e.to_string())]))
-    };
+    let map = read_map(&a.map);
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
     let r = s.import_csv(&text, &p, a.class.trim(), a.namespace.trim(), &map, !a.dry_run).unwrap_or_else(|e| asum_failed(e));
     let n = |v: usize| v.to_string();
@@ -2167,6 +2248,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Diff(a) => diff(a),
         Cmd::Import(ImportCmd::Assets(a)) => import_assets(a),
         Cmd::Import(ImportCmd::Models(a)) => import_models(a),
+        Cmd::Import(ImportCmd::Cobie(a)) => import_cobie(a),
         Cmd::Define(DefineCmd::Manufacturer(a)) => define_manufacturer(a),
         Cmd::Define(DefineCmd::Model(a)) => define_model(a),
         Cmd::Define(DefineCmd::Place(a)) => define_place(a),

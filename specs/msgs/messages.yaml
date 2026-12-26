@@ -322,6 +322,21 @@ messages:
   1153:
     severity: E
     text: "the place is refused: {reason} — nothing was written"
+  1154:
+    severity: I
+    text: "dry run of {file}, facility {facility}: {places} place(s) and {models} model(s) would be defined, {created} asset(s) created, {updated} updated; nothing was written"
+  1155:
+    severity: S
+    text: "{file} imported, facility {facility}: {places} place(s), {models} model(s), {created} asset(s) created, {updated} updated"
+  1156:
+    severity: W
+    text: "sheet {sheet} row {row} refused: {reason}"
+  1157:
+    severity: E
+    text: "the import of {file} is refused: {refused} row(s) — nothing was written"
+  1158:
+    severity: E
+    text: "no readable COBie workbook: {reason}"
   # ── the dry run (ao-clap command-spec dry_run; block 8120-8129 in
   # every family) ──────────────────────────────────────────────────
   8120:

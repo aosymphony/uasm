@@ -67,13 +67,13 @@ pub struct RowResult {
 }
 
 /// What one row says.
-struct Row {
-    keys: Vec<IdentityKey>,
-    name: String,
-    class: String,
-    tags: Vec<String>,
-    facets: BTreeMap<FacetKind, Value>,
-    attributes: serde_json::Map<String, Value>,
+pub(crate) struct Row {
+    pub keys: Vec<IdentityKey>,
+    pub name: String,
+    pub class: String,
+    pub tags: Vec<String>,
+    pub facets: BTreeMap<FacetKind, Value>,
+    pub attributes: serde_json::Map<String, Value>,
 }
 
 /// A cell as a value: JSON when it reads as a number, a bool, a list or an
@@ -233,7 +233,7 @@ impl AsumStore {
         let staged = self.staged(commit, |v| {
             let mut out = Vec::new();
             for (n, r) in &rows {
-                out.push(v.import_row(*n, r, file).map_err(|e| (n, e)).map_err(|(n, e)| AsumError::Refused(format!("row {n}: {e}")))?);
+                out.push(v.import_row(*n, r, "csv", &format!("{file}#{n}")).map_err(|e| (n, e)).map_err(|(n, e)| AsumError::Refused(format!("row {n}: {e}")))?);
             }
             Ok(out)
         });
@@ -253,7 +253,9 @@ impl AsumStore {
         Ok(rep)
     }
 
-    fn import_row(&self, n: usize, r: &Row, file: &str) -> AsumResult<RowResult> {
+    /// One row written: the asset under its primary key updated or created.
+    /// `from`: the evidence family; `source`: where the row stands.
+    pub(crate) fn import_row(&self, n: usize, r: &Row, from: &str, source: &str) -> AsumResult<RowResult> {
         let primary = r.keys[0].clone();
         let held = self.asset_by_identity(&primary)?;
         let created = held.is_none();
@@ -275,7 +277,7 @@ impl AsumStore {
                 }
                 if changed {
                     self.write_asset(&a)?;
-                    self.append_event(&a.id, "refreshed", serde_json::json!({ "from": "csv", "source": format!("{file}#{n}") }))?;
+                    self.append_event(&a.id, "refreshed", serde_json::json!({ "from": from, "source": source }))?;
                 }
                 if a.class_code() != r.class {
                     self.set_class_in(&a.id, &r.class)?;
@@ -298,7 +300,7 @@ impl AsumStore {
             }
         };
         for (kind, values) in &r.facets {
-            let ev = FacetEvidence::new("csv", 1.0).with_source(format!("{file}#{n}"));
+            let ev = FacetEvidence::new(from, 1.0).with_source(source.to_string());
             self.set_facet_in(&id, *kind, values.clone(), ev)?;
         }
         if !r.attributes.is_empty() {

@@ -111,6 +111,7 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `delete place` | change | yes | yes |
 | `define manufacturer` | change | yes | yes |
 | `define model` | change | yes | yes |
+| `import cobie` | transfer | unless `--dry-run true` | unless `--dry-run true` |
 | `import models` | transfer | yes | yes |
 | `verify asset` | survey | no | no |
 | `verify history` | survey | no | no |
@@ -326,6 +327,21 @@ aoex asum import assets --file X.csv [--class CLASS] [--namespace NS] [--map FIL
 - Every facet and attribute write is an event with the evidence family `csv` and the source `<file>#<row>`.
 - `--map FILE`: a JSON or YAML object renaming foreign headers (`{"Location": "physical.place", "Notes": ""}`; empty = ignore the column). Any other header is refused.
 - A refused row (`ASUM1086W`, one per row) refuses the import (`ASUM1133E`) and nothing is written. `--dry-run true` checks every row against the register and writes nothing (`ASUM1084I`); a real import says `ASUM1085S`.
+
+## import cobie
+
+```
+aoex asum import cobie --file X.xlsx [--map FILE] [--class CLASS] [--namespace NS] [--dry-run true|false]
+```
+
+- The handover of a building as the builder delivers it: a COBie workbook (.xlsx), one file per facility.
+- `Facility` becomes a building (in a site when `SiteName` names one), `Floor` a floor of it, `Space` a room: places with the codes `<facility>` and `<facility>/<name>` (`aoex asum list places`). A place that is there keeps its coordinates and aliases.
+- `Type` becomes a model of the catalogue: the manufacturer (COBie names a contact's e-mail; the sheet `Contact` says its company), `ModelNumber`, the other columns as specifications. A type without a manufacturer makes no model.
+- `Component` becomes an asset under the key `cobie:<facility>/<name>` (`--namespace`), with its serial number as a second key, at its space (the first one, where it names several), of its type's manufacturer and model.
+- The class of a component: `--map FILE`, a JSON or YAML object from a type's name or category to a class (`{"Pumps": "pump"}`), else `--class`; a component with neither is refused.
+- `InstallationDate`, `WarrantyStartDate`, `TagNumber`, `BarCode` and `AssetIdentifier` are written to the attributes `installation_date`, `warranty_start_date`, `tag_number`, `bar_code` and `asset_identifier` of a class that has them (`aoex asum define class`), and left out for any other.
+- `n/a` is an empty cell. The sheets Zone, System, Assembly, Connection, Spare, Resource, Job, Impact, Document, Attribute, Coordinate and Issue are not read. A sheet has at most 10,000 rows, a file at most 20 MiB.
+- All rows land, or none: a refused row is named with its sheet (`ASUM1156W`) and the import ends with `ASUM1157E`; a file that is no COBie workbook with `ASUM1158E`. `--dry-run true` checks everything and writes nothing (`ASUM1154I`); a real import says `ASUM1155S`. A file imported again updates what it made.
 
 ## export assets
 
