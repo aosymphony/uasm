@@ -1,6 +1,6 @@
 ---
 kind: overview
-translated_from: {source: md/master.md, sha256: c72caa9079bcca04c776ea25bb5f339e233ef2686059c5b7ba284c01f8e5a3a0, lang: de}
+translated_from: {source: md/master.md, sha256: 69e4077bf82c56c2a07be166d0134bee439d7a11a9b56f4b5be60b0950d6021b, lang: de}
 ---
 
 # asum — das universelle Asset-Register
@@ -25,7 +25,7 @@ translated_from: {source: md/master.md, sha256: c72caa9079bcca04c776ea25bb5f339e
 | Standard | ISO 55000 — ein Asset ist ein „Gegenstand, eine Sache oder eine Einheit mit potenziellem oder tatsächlichem Wert für eine Organisation“ |
 | Zulieferer | `ao-aspm` (die Anlagen-Aktivitäten), `ao-asim` (die ICT-Aktivitäten), `ao-disc` (Discovery) |
 | Crates | `asum-lib-stor` (der Speicher) · `aoex-asum` (die Familien-CLI) |
-| Oberflächen | CLI `aoex asum <verb>` (8 Kommandos, je eine Karte) · GUI: das Fenster „Assets“ · REST: `aoex asum serve` (`/api/v1/asum`) |
+| Oberflächen | CLI `aoex asum <command>` (eine Karte je Kommando) · GUI: das Fenster „Assets“ · REST: `aoex asum serve` (`/api/v1/asum`) |
 | Zustand | eine redb-Datei, `$AO_ASUM_STORAGE_REGISTER`, sonst `$AO_DATA/asum/asum.redb` |
 | Meldungen | `ASUM<nnnn><severity>`, Katalog `specs/msgs/messages.yaml` |
 
@@ -53,7 +53,10 @@ translated_from: {source: md/master.md, sha256: c72caa9079bcca04c776ea25bb5f339e
 - Jede Facette trägt ihren Beleg: die Familie, die sie geschrieben hat, den Zeitpunkt und die Konfidenz.
 - Eine **Klasse** benennt, was ein Asset ist und welche Facetten es haben soll.
 - Eine Facette, die die Klasse erwartet und die dem Asset fehlt, ist eine **Lücke** — die Vollständigkeit des Registers.
-- Ein Asset einer Klasse außerhalb des Katalogs hat keine Erwartungen und keine Lücken.
+- Der Bestand legt neben dem eingebauten Katalog eigene Klassen fest (`aoex asum define class`): die Facetten, die ein Asset der Klasse haben soll, und die eigenen **Attribute** der Klasse — die UDI eines Medizinprodukts, die Sicherheitsstufe einer Steuerung, die Netzzone eines Geräts — jedes mit einem Typ (`text`, `number`, `bool`, `date`), Pflicht oder nicht.
+- Die Attributwerte eines Assets schreibt `aoex asum set attributes`, jeder geprüft gegen seine Klasse; ein Pflichtattribut, das dem Asset fehlt, ist ebenfalls eine Lücke.
+- Ein Asset einer Klasse, die niemand festgelegt hat, hat keine Erwartungen und keine Lücken.
+- Der Ort eines Assets ist ein Wert seiner physischen Facette; die **Orte** (`aoex asum define place`) geben ihm eine Hierarchie — Standort, Gebäude, Etage, Raum, Zone, mit Koordinaten — und die Namen, die plnt, asim und aspm für denselben Ort haben.
 - Ein Datensatz, der geschrieben wurde, bevor es Facetten gab, liest seine alte exklusive Art als Klasse und die Facetten, die diese Art impliziert.
 
 ## Identität
@@ -63,7 +66,9 @@ translated_from: {source: md/master.md, sha256: c72caa9079bcca04c776ea25bb5f339e
 - `Code{namespace, code}` ist der Code eines Registers (`aspm:PMP-01`); die Groß-/Kleinschreibung des Codes bleibt erhalten.
 - `Serial{manufacturer, serial}` ist die Seriennummer eines Herstellers; sie wird ohne Groß-/Kleinschreibung, Leerzeichen und Bindestriche verglichen.
 - Ein Asset kann beliebig viele weitere Schlüssel als Aliasse halten (FQDN, MAC, Seriennummer, Code …).
-- Assets, die eine Seriennummer teilen, sind ein Asset: `merge` vereint sie.
+- Assets, die die Identifikationsregeln zu einem machen, sind ein Asset: `merge` vereint sie; die eingebaute Regel ist dieselbe Seriennummer.
+- Der Bestand nennt eigene Identifikationsregeln (`define identification-rule --keys --class --priority`); die erste Regel nach Priorität, die auf beiden Seiten Werte findet, entscheidet, ob zwei Assets eines sind.
+- Eine Quelle kann für ein Feld maßgeblich sein (`set authority --facet --source`): Ihr Wert bleibt vor dem jeder anderen Quelle, bei einer Zulieferung und in `reconcile`, das die Assets vereint, die die Regeln zu einem machen, und die Prüfungen entscheidet, die die maßgebliche Quelle entscheidet.
 - Bei einer Zusammenführung behält das Asset, das das Register am längsten kennt, seine ID.
 
 ## Das Ereignisprotokoll
@@ -85,7 +90,7 @@ translated_from: {source: md/master.md, sha256: c72caa9079bcca04c776ea25bb5f339e
 
 ## Die Zulieferer
 
-- aspm schreibt seine Assets, Ereignisse und Datensätze in dieses Register; es führt keinen eigenen Speicher.
+- aspm führt sein Anlagenregister in einer eigenen Datei; `migrate --from aspm` übernimmt dessen Assets, Ereignisse und Datensätze und bringt sie bei einem weiteren Lauf auf den neuen Stand.
 - asim nimmt Discovery-Ausgaben in dieses Register auf; seine SAM- und DCIM-Daten bleiben im Speicher von asim.
 - disc speist über `StreamingSink<AsumStore>` fortlaufend in dieses Register ein.
 - Ein Zulieferer schreibt eine ganze Änderung als eine Transaktion (`AsumStore::atomically`).
@@ -102,7 +107,7 @@ translated_from: {source: md/master.md, sha256: c72caa9079bcca04c776ea25bb5f339e
 
 ## Grenzen
 
-- Der Klassenkatalog ist der eingebaute; eigene Klassen eines Bestands werden noch nicht gespeichert.
-- `merge` verbindet nur per Seriennummer; eine Verbindung per Registercode über zwei Register hinweg wird nicht angeboten.
+- Eine Klasse des Bestands hat einen eigenen Code: Eine eingebaute Klasse wird nicht neu festgelegt, und eine Klasse des Bestands nimmt keiner eingebauten eine Facette weg.
+- `merge` verbindet nach den Identifikationsregeln des Bestands; ein Bestand ohne Regeln verbindet nur nach Seriennummer.
 - Der Identitätsindex hält ein Asset pro Schlüssel: Vor einer Zusammenführung antwortet eine Seriennummer, die zwei Assets tragen, mit dem zuletzt geschriebenen.
 - Die SAM- und DCIM-Daten eines asim-Speichers bleiben bei asim; `migrate --from asim` übernimmt die Assets, die Beziehungen und ihre Datensätze.

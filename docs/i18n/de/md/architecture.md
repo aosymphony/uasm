@@ -1,6 +1,6 @@
 ---
 kind: architecture
-translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511fa5ed968172b24c95bd354750a1f79b16344b45, lang: de}
+translated_from: {source: md/architecture.md, sha256: e79d39b8e25a86362420ac9f739e9c12c0adb01f1f41d2b5ed88f014bddc0715, lang: de}
 ---
 
 # asum-Architektur — der Speicher, die Datensätze, das Ereignisprotokoll, die Migration
@@ -20,12 +20,11 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 | Speicher | `lib/stor` (`asum-lib-stor`, lib `asum_stor`) | `AsumStore`: der fndn-`AssetStore` über der KV-Schnittstelle |
 | CLI | `cli` (`aoex-asum`) | die Kommandos, das Konten-Tor, die Meldungen |
 | Oberflächen-Spec | `specs/run/cli/cli.yaml` | generiert von `gen-specs-cli`; eine Build-Eingabe der Router-Oberfläche |
-| Karten | `specs/run/wf/base/<verb>.yaml` | eine atomare Karte pro Kommando |
+| Karten | `specs/run/wf/base/<command>.yaml`, `specs/run/wf/atomic/<command>.<object>.yaml` | eine Karte pro Kommando |
 | Meldungen | `specs/msgs/messages.yaml` | der `ASUM`-Katalog |
 
 ## 2. Der Speicher
 
-- `AsumStore` begann als Kopie von asims OneStore (`asim-lib-stor-prs`) und behält dessen Verhalten.
 - Er implementiert `ifas_entity::store::AssetStore`, daher speist Discoverys `StreamingSink<S: AssetStore>` fortlaufend in ihn ein.
 - Das Backend ist der fndn-`KvStore`: eingebettetes redb (`AsumStore::open`) oder jeder andere KV-Speicher (`AsumStore::new`).
 - Eine Datei hält jede Column Family:
@@ -36,6 +35,7 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 | `iasp.identity` | kanonischer Identitätsschlüssel | AssetId |
 | `iasp.rels` | from ‖ to ‖ kind | die Beziehung, JSON |
 | `uasm.events` | AssetId ‖ seq (u64, Big-Endian) | das Ereignis, JSON |
+| `uasm.states` | AssetId ‖ seq (u64, Big-Endian) | das Asset, wie das Ereignis es hinterließ, JSON; `null`, sobald es das Register verlassen hat |
 | `uasm.records` | AssetId ‖ discipline ‖ 0 ‖ key | der Datensatz einer zuliefernden Familie, JSON (ein aus aspm übernommenes Asset: `aspm`/Code) |
 | `cmdb.*` | — | die CI-Datensätze und der CMDB-Graph (icsf) |
 | `iasf.assets`, `iasf.audit` | AssetId | die Register-Datensätze und ihre Spur (asfm) |
@@ -64,7 +64,7 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 - Tags, deren Schlüssel die Sichtung nicht nennt, bleiben: Was eine andere Quelle oder eine Person über das Asset gesagt hat, gehört ihr.
 - Metadaten desselben Typs: Jedes Feld, das die Sichtung nennt (nicht null, kein leerer Text, keine leere Liste oder Map), überschreibt das gespeicherte; ein Feld, das sie nicht nennt, bleibt; ein Beutel (`other`) wird Schlüssel für Schlüssel aufgefrischt.
 - Metadaten eines anderen Typs ändern nichts: Was ein Asset ist, folgt keiner späteren Sichtung.
-- Eine Sichtung, die den Namen, die Klasse, ein Tag oder ein Metadatenfeld ändert, hängt EIN Ereignis `refreshed` an, das jede Änderung nennt (`tags.added`, `tags.removed`, `meta.<field>.from|to`, `name`, `class`); eine Sichtung, die sagt, was das Asset bereits sagt, hängt keines an.
+- Eine Sichtung, die den Namen, die Klasse, ein Tag, ein Metadatenfeld oder eine Facette ändert, hängt EIN Ereignis `refreshed` an, das jede Änderung nennt (`tags.added`, `tags.removed`, `meta.<field>.from|to`, `name`, `class`, `facets`: die Facetten, deren Werte sich änderten); eine Sichtung, die sagt, was das Asset bereits sagt, hängt keines an.
 - Eine Sichtung, die den Primärschlüssel des gespeicherten Assets als Alias nennt und einen anderen Primärschlüssel mitbringt, verschiebt das Asset auf diesen Schlüssel: Der alte Schlüssel wird ein Alias, ein Ereignis `rekeyed` nennt beide Schlüssel, und die Sichtung frischt Tags und Metadaten auf wie jede Sichtung.
 - Ein verschobenes Asset behält seine ID, seine Ereignisse, seine Beziehungen, seinen CI-Datensatz und seinen Register-Datensatz.
 - Ein Schlüssel, der bereits ein anderes Asset benennt, verschiebt nichts; zwei Assets zu vereinen ist `merge`.
@@ -72,6 +72,32 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 - Jeder Schreibvorgang legt den CI-Datensatz an oder aktualisiert ihn und behält dabei seinen erfassten Status.
 - Jeder Schreibvorgang übernimmt einen Register-Datensatz nur, wenn es keinen gibt.
 - Jeder Schreibvorgang durchläuft zuerst DEN WÄCHTER (Abschnitt 5a).
+- Eine neue Beziehung hängt an beide Assets ein Ereignis `related` an; eine weitere Sichtung derselben Beziehung ist nur Herkunft.
+- Eine entfernte Beziehung hängt an beide Assets ein Ereignis `unrelated` an.
+- `delete_asset` nimmt das Asset AUSSER DIENST: sein Datensatz, seine Schlüssel, Beziehungen, sein CI-Datensatz und sein Registerdatensatz gehen, ein Ereignis `retired` wird angehängt, und seine Ereignisse und Zustände bleiben.
+
+## 4a. Das Protokoll und die Gegenwart
+
+- Jedes angehängte Ereignis behält unter demselben Schlüssel in `uasm.states` das Asset, wie das Ereignis es hinterließ; `null`, sobald das Asset außer Dienst genommen oder in ein anderes aufgegangen ist.
+- Die Gegenwart eines Assets ist der Zustand, den sein letztes Ereignis hinterließ; der gespeicherte Datensatz ist dieser Zustand plus die Sichtungen (`provenance`, `first_seen`, `last_seen`), die Herkunft und kein Ereignis sind.
+- `verify_asset(id)` vergleicht den gespeicherten Datensatz mit dem letzten Zustand, ohne die Sichtungen, und antwortet `agrees`, `drift` (ein Schreiben, das kein Ereignis hinterließ, mit den Feldern) oder `unrecorded` (Ereignisse, geschrieben, bevor das Protokoll Zustände behielt).
+- DAS SIEGEL: Jedes Ereignis trägt `prev`, den SHA-256 des vorigen Ereignisses des Assets, wie es gespeichert ist, und `state`, den SHA-256 des Zustands, den es hinterließ; `verify_history(id)` rechnet beide und die Folge nach und antwortet `intact`, `broken` (was gebrochen ist) oder `unsealed`.
+- `aoex asum verify asset --id ID | --all true` führt es für ein Asset oder für jedes Asset aus, das das Protokoll kennt, auch außer Dienst genommene und aufgegangene; eine Abweichung ist eine Warnung (`ASUM1041W`) und der Exit-Code 1.
+
+## 4a2. Abfragen und die Vergangenheit
+
+- `query(filters, at)`: die Assets von heute oder von `register_at(at)`, auf die jeder `Filter` (`PATH OP VALUE` über das JSON des Assets und die Attribute seiner Klasse) zutrifft (`lib/stor/src/query.rs`).
+- `register_at(at)`: je Asset, das das Protokoll kennt, der Zustand seines letzten Ereignisses bis `at`; ein Zustand `null` (außer Dienst, aufgegangen) lässt es weg; ein Asset, dessen damalige Ereignisse geschrieben wurden, bevor das Protokoll Zustände behielt, wird nicht beantwortet.
+- Eine übernommene Historie behält die Daten, die aspm aufgezeichnet hat; der Zustand bei einem solchen Ereignis ist das Asset, wie die Übernahme es schrieb.
+- `register_diff(from, to)`: die Assets, die zwischen den beiden Registern hinzukamen, entfielen und sich änderten (`differing_fields`, ohne Sichtungen).
+
+## 4b. Registerereignisse nach außen
+
+- Ein Abonnement (`uasm.documents`, Art `subscription`): der Name, die gewünschten Ereignisse (`*` = alle), das Ziel (`http(s)://…`, `wfen:<command>`, `file:<path>`), die Variable, die seinen Signaturschlüssel nennt, wer es wann festgelegt hat.
+- `append_event` stellt das Ereignis für jedes Abonnement, das es will, in den Ausgang (`uasm.documents`, Art `outbox`, Schlüssel: Zeit ‖ Asset ‖ Folge ‖ Abonnement), in der Transaktion der Änderung: Was im Ausgang steht, ist festgeschrieben, ein Probelauf stellt nichts ein.
+- Die CLI stellt den Ausgang nach dem Commit eines ändernden Kommandos zu und bei `deliver events`; ein zugestelltes Ereignis verlässt den Ausgang (`delivered`), ein fehlgeschlagenes bleibt mit seinen Versuchen und dem letzten Fehler (`undelivered`); nach `MAX_ATTEMPTS` (10) bleibt es liegen und wird nicht mehr versucht.
+- Die HTTP-Zustellung ist die von fndn-http: https, oder http auf dem Loopback; signiert mit HMAC-SHA256 über `<timestamp>.<body>`, wenn ein Schlüssel genannt ist.
+- Wer ein Abonnement löscht, löscht auch, was dafür im Ausgang steht.
 
 ## 5. Facetten
 
@@ -80,7 +106,24 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 - Der Beleg wird an die Belegliste der Facette angehängt; er nennt die Familie, den Zeitpunkt, die Konfidenz und, wo der Schreiber sie angegeben hat, die `source`-URI.
 - Die zusammengeführte Facette muss sich in ihren Typ deserialisieren lassen, sonst wird der Schreibvorgang abgewiesen (`BadFacet`) und nichts ändert sich.
 - Eine physische Facette, die eine Seriennummer nennt, gibt dem Asset `Serial{manufacturer or "unknown", serial}` als Alias.
-- `gaps()` listet jedes Asset, dessen Klasse (aus `builtin_classes()`) eine Facette erwartet, die ihm fehlt.
+- `gaps()` listet jedes Asset, dessen Klasse eine Facette oder ein Pflichtattribut erwartet, die ihm fehlen (`lacks(asset)`).
+
+## 5e. Klassen des Bestands und Attribute
+
+- Eine Klasse des Bestands ist ein Dokument des Registers (`uasm.documents`, Art `class`, die Kennung ihr Code): Code, Titel, die erwarteten Facetten, die Attribute (Name, Typ `text`·`number`·`bool`·`date`, Pflicht), wer sie wann festgelegt hat.
+- `all_classes()` antwortet mit dem eingebauten Katalog (`origin` `builtin`) und den Klassen des Bestands (`origin` `estate`); `class(code)` nimmt zuerst die des Bestands.
+- `define_class` weist einen eingebauten Code ab, einen Code, der nicht aus Kleinbuchstaben, Ziffern und `-` besteht, und ein doppelt genanntes Attribut; eine Klasse erneut festzulegen ersetzt sie.
+- `delete_class` weist eine eingebaute Klasse ab und eine Klasse, zu der ein Asset gehört.
+- Die Attributwerte eines Assets sind sein Datensatz `attributes`/`values` (`uasm.records`); `set_attributes` weist ein Attribut ab, das seine Klasse nicht nennt, und einen Wert, der nicht vom Typ des Attributs ist, schreibt alles oder nichts und hängt ein Ereignis `attributes-set` an.
+- `lacks(asset)`: die Facetten, die die Klasse erwartet und die dem Asset fehlen, und die Pflichtattribute ohne Wert.
+
+## 5f. Orte
+
+- Ein Ort ist ein Dokument des Registers (`uasm.documents`, Art `place`, die Kennung sein Code in Kleinbuchstaben): Code, Name, Art (Standort, Gebäude, Etage, Raum, Zone), der Ort, in dem er liegt, Koordinaten, Aliasse (`lib/stor/src/places.rs`).
+- Die Arten sind geordnet; ein Ort liegt nur in einem Ort einer weiteren Art, die Hierarchie hat also keinen Kreis.
+- Das Asset behält einen Wert, `physical.place`; welchen Ort er nennt, wird beim Lesen gefunden, über Code oder Alias. Ein Zulieferer schreibt also, was er immer schrieb, und einen Ort festzulegen bewegt kein Asset.
+- Die Standorte von plnt und die Standorte und Räume von asim bleiben, wo sie sind; ein Alias sagt, dass einer davon dieser Ort ist. Zwischen den Registern werden keine Daten kopiert.
+- `import_cobie` (`lib/stor/src/cobie.rs`) liest die Übergabe eines Gebäudes: Liegenschaft, Etagen und Räume werden Orte, Typen Modelle, Komponenten Assets, alles in einer Vorschau, eine abgewiesene Zeile hinterlässt also nichts. Die CLI liest die Tabellen (`usrl_lib::sheet`), die Bibliothek nimmt Textzeilen.
 
 ## 5a. Der Wächter: Kein Zulieferer überschreibt die Stammfelder einer anderen Familie
 
@@ -96,11 +139,16 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 
 ## 5b. Regeln: was zwei Assets zu einem macht, wessen Wort zählt
 
-- `rules.rs` führt einen Regelsatz für den Bestand (`rules()`, `set_rules()`; ein Dokument von `uasm.documents`); `aoex asim import rules` setzt ihn.
+- `rules.rs` führt einen Regelsatz für den Bestand (`rules()`, `set_rules()`; ein Dokument von `uasm.documents`); `aoex asim import rules` setzt ihn als Ganzes, `define identification-rule`, `delete identification-rule` und `set authority` ändern einen Teil davon.
 - IDENTIFY: Jede Regel nennt Schlüssel (serial, fqdn, mac, ip, wwn, guid, cloud, name, class, manufacturer, model, place); zwei Assets, die für jeden Schlüssel einer Regel einen Wert teilen, sind eines.
+- Eine Regel kann für eine Klasse gelten (beide Assets gehören zu ihr) und hat eine Priorität (die niedrigste zuerst; 100, wenn keine genannt ist).
+- `verdict(a, b)`: Die erste Regel nach Priorität, die für beide gilt und auf beiden Seiten einen Wert für jeden Schlüssel findet, entscheidet — ein Asset, wenn die Werte übereinstimmen, zwei, wenn sie sich unterscheiden; eine spätere Regel wird nicht gefragt.
 - Eine Regel nur aus class, manufacturer, model oder place wird abgewiesen: Sie würde Fremde verbinden.
 - `ignore` listet Werte, die nichts aussagen, etwa eine Seriennummer, die der Hersteller nie ausgefüllt hat.
 - PRECEDENCE: pro bewachtem Feld, oder `*`, die Familien in Reihenfolge, die stärkste zuerst. Zwischen zwei Familien, die sie nennt, wird der Wert der stärkeren behalten oder geschrieben, und keine Prüfung wird eröffnet. Eine Familie, die sie nicht nennt, wird zurückgehalten und geprüft wie ohne die Regel.
+- Eine Reihenfolge darf `*` nennen: jede Familie, die sie nicht nennt, an dieser Stelle.
+- AUTHORITY (`set_authority(facet, source)`): die Reihenfolge `[source, *]` für jedes genannte Feld — eine Quelle vor jeder anderen; `none` nimmt die Reihenfolge weg.
+- Die Quelle `manual` ist, was Menschen schreiben: die Familien `asum` (`set facet` ohne eigene Familie) und `review` (eine entschiedene Prüfung).
 - Ohne Regeln hat der Bestand die eine Identify-Regel `serial` und keine Rangfolge.
 
 ## 5c. End-of-Life-Daten
@@ -122,6 +170,8 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 ## 6. Zusammenführung
 
 - `merge_by_rules(dry_run)` gruppiert die Assets, die die Identify-Regeln zu einem machen, transitiv; `merge_by_serial` ist dasselbe allein nach Seriennummer.
+- Zwei Assets, die ein Merkmal teilen, werden nur vereint, wenn das Urteil der Regeln sagt, dass sie eines sind; jede Gruppe nennt die Regel, die sie vereint hat.
+- `merge_preview(rules)` berechnet auf einer Vorschau die Gruppen, die ein Regelsatz bilden würde; nichts wird geschrieben.
 - In jeder Gruppe behält das Asset mit dem frühesten `first_seen` (bei Gleichstand die niedrigste ID) seine ID.
 - `merge_into(primary, secondary)` übernimmt Schlüssel, Sichtungen, Tags, Klasse (wenn das primäre keine hat) und Facetten des sekundären (die Werte des primären gewinnen).
 - Jedes Feld, in dem beide einen unterschiedlichen Wert hielten, wird als Konflikt zurückgegeben.
@@ -130,6 +180,22 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 - Die Zulieferer-Datensätze des sekundären wandern zum primären; ein Datensatz, den das primäre unter derselben Disziplin und demselben Schlüssel bereits hält, bleibt, und die Kollision ist ein Konflikt.
 - Das primäre erhält ein Ereignis `merged`, das sekundäre ein Ereignis `merged-into`.
 
+## 6a. Trennen
+
+- `split(id, keys, commit)` nimmt Schlüssel von einem Asset; jeder Schlüssel muss einer seiner Aliasse sein, sein Primärschlüssel bleibt.
+- Das Asset, das ein Ereignis `merged` von `id` mit einem der Schlüssel aufgenommen hat und das nicht mehr im Register ist, kommt in seinem Zustand vor seinem Ereignis `merged-into` zurück, nur mit den genannten Schlüsseln; seine Kennung und seine Ereignisse gehen weiter.
+- Sonst ergeben die Schlüssel ein neues Asset: der erste Schlüssel als Primärschlüssel, Art, Metadaten und Klasse des Assets, eine Sichtung `manual`.
+- Die Schlüssel verlassen das Asset, und sein Identitätsindex zeigt für sie auf das neue; das Asset behält seine Facetten, Datensätze und Beziehungen.
+- Ereignisse: `split` am Asset (`into`, `keys`), `split-from` am anderen (`from`, `keys`, `restored`); `commit = false` ist ein Probelauf in derselben Vorschau.
+
+## 6b. Abgleich
+
+- `reconcile(dry_run)` (`reconcile.rs`) läuft in einer Schreibtransaktion, oder für einen Probelauf auf einer Vorschau.
+- Es gruppiert und vereint die Assets wie `merge_by_rules`.
+- Vor jeder Vereinigung liest es jedes bewachte Feld der Mitglieder der Gruppe mit seinen Schreibern (der Schreiberdatensatz, sonst der Nachweis der Facette); der Wert des Mitglieds, das die Rangfolge zuerst nennt, ersetzt den des behaltenen Assets, geschrieben mit dem Nachweis seiner stärksten Familie.
+- Jeder solche Wert ist eine `Decision` (Feld, behalten und von wem, verworfen und von wem, `merge`) und ein Ereignis `authority-decided` am behaltenen Asset; das Feld verlässt die Konflikte der Gruppe und kommt in ihre Zeilen `authority`.
+- Dann wird jede offene Prüfung entschieden, die die Rangfolge entscheidet: der eingehende Wert übernommen (geschrieben mit der Familie des Zulieferers) oder der gespeicherte behalten; die Prüfung nennt das Konto, es folgen ein Ereignis `facet-review-decided` und ein Ereignis `authority-decided`.
+- Eine Prüfung, die die Rangfolge nicht entscheidet, bleibt offen (`open_reviews`).
 ## 7. Migration
 
 ### Aus aspm
@@ -169,7 +235,7 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 - Ein Ereignis `refreshed` (Familie `asum`) nennt jedes geänderte Feld mit seinem Wert davor und danach (`changed.name`, `changed.class`, `changed.attrs`, `changed.physical.<field>`); ein Lauf, der nur Ereignisse anhängt und den Datensatz ersetzt, hängt keines an.
 - Eine Quelle, die weniger Ereignisse eines Assets hält als der Speicher, wird als Konflikt gemeldet; kein Ereignis wird entfernt.
 - Der Probelauf nimmt denselben Weg über eine Staging-Sicht und meldet, was der echte Lauf tut.
-- Kein Lauf startet von selbst: Ein Asset ist so aktuell wie das letzte `migrate --from aspm --real true`.
+- Ein Asset ist so aktuell wie das letzte `migrate --from aspm --real true`; asum startet selbst keinen Lauf. Der ausgelieferte Auslöser `specs/example/triggers/aspm-follow.yaml` startet einen nach jedem Schreiben des Registers von aspm ([schedules](schedules.md)).
 
 ### Aus asim
 
@@ -192,7 +258,7 @@ translated_from: {source: md/architecture.md, sha256: e29edbb3ea72f1ee8ce657511f
 ## 8. Die CLI
 
 - Jeder Aufruf geht zuerst durch den gemeinsamen Familien-Router (`command_spec::router::Family`); ein kompiliertes Kommando kommt zu clap zurück.
-- Ein änderndes Kommando (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) fragt die Konten-Ebene nach seinem Aufrufer (`cli/src/accounts.rs`).
+- Ein änderndes Kommando (etwa `ingest`, `set facet`, `define class`, `import assets`; `merge`, `split` und `reconcile` mit `--dry-run false`; `migrate` mit `--real true`) fragt die Konten-Ebene nach seinem Aufrufer (`cli/src/accounts.rs`).
 - Die Ereignisse, die ein änderndes Kommando schreibt, nennen das Konto (`by`).
 - Ein lesendes Kommando auf einem nicht vorhandenen Speicher liest einen leeren Speicher und legt die Datei nicht an.
 - Jedes Ergebnis und jede Abweisung ist eine katalogisierte Meldung; der Katalog steckt im Binary.
