@@ -24,7 +24,7 @@ kind: reference
 | relationship | one asset to another (hosted on, depends on …) | `ingest`, `migrate` | `merge` (re-pointed) | `merge` (an edge onto itself) | — |
 | identification rule | when two assets are one: keys, class, priority; a part of the estate's rule set | `define identification-rule`, `aoex asim import rules` | `define identification-rule` (same name) | `delete identification-rule` | `list identification-rule`, `merge`, `reconcile` |
 | authority | whose word counts for a guarded field: one source over every other one; a part of the estate's rule set | `set authority`, `aoex asim import rules` | `set authority` | `set authority --source none` | `list identification-rule`, the guard, `reconcile` |
-| event | one fact in an asset's life | every changing verb | never | never | `show` |
+| event | one fact in an asset's life | every changing command | never | never | `show` |
 | CI record | the CMDB's entry for the asset | every write of an asset | every write (the status is kept) | `merge` (the absorbed asset) | the CMDB (icsf) |
 | contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex asim create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex asim list contracts`, `show contract` |
 | cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex asim add cost`, `set depreciation` | `set depreciation` | never | `aoex asim list costs`, `report value` |
@@ -59,7 +59,7 @@ kind: reference
 
 | file | written by | read by |
 |---|---|---|
-| `$AO_DATA/asum/asum.redb` (or `$AO_ASUM_STORAGE_REGISTER`, or `--store`) | the changing verbs | every verb |
+| `$AO_DATA/asum/asum.redb` (or `$AO_ASUM_STORAGE_REGISTER`, or `--store`) | the changing commands | every command |
 | aspm's register file | aspm | `migrate --from aspm` (only read) |
 | asim's `asim.redb` | asim | `migrate --from asim` (a copy is opened) |
 | `$AO_DATA/asum/msgs/` | the message handler | the message views |
