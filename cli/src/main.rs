@@ -277,6 +277,11 @@ enum ExportCmd {
     /// Export the register, or the assets of a class, with a facet or that
     /// filters match, as CSV (the columns the import reads) or JSON.
     Assets(ExportAssetsArgs),
+    /// Export the model catalogue as device-type files in the layout of
+    /// the NetBox library (`<Manufacturer>/<slug>.yaml`): the files
+    /// `aoex asim dc model import` and `import models` read — one catalogue
+    /// feeds the data-centre model library and another register.
+    Models(ExportModelsArgs),
 }
 
 #[derive(Subcommand)]
@@ -791,6 +796,18 @@ struct ImportModelsArgs {
     /// NetBox device-type YAML files
     #[arg(long, value_name = "FILES", num_args = 1.., required = true)]
     files: Vec<PathBuf>,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ExportModelsArgs {
+    /// The folder the device-type files are written below
+    #[arg(long, value_name = "DIR")]
+    dir: PathBuf,
+    /// Only this manufacturer's models (its name or an alias); empty = all
+    #[arg(long, value_name = "MANUFACTURER", default_value = "")]
+    manufacturer: String,
     #[command(flatten)]
     common: Common,
 }
@@ -1567,6 +1584,28 @@ fn models(a: ModelsArgs) {
     a.common.report(&json!({ "manufacturers": makers, "models": models }), &text);
 }
 
+fn export_models(a: ExportModelsArgs) {
+    let s = a.common.open_read();
+    let want = if a.manufacturer.trim().is_empty() { None } else { Some(s.manufacturer_name(&a.manufacturer).unwrap_or_else(|e| store_failed(e))) };
+    let models: Vec<asum_stor::models::Model> =
+        s.models().unwrap_or_else(|e| store_failed(e)).into_iter().filter(|m| want.as_ref().is_none_or(|w| &m.manufacturer == w)).collect();
+    let mut files = Vec::new();
+    for m in &models {
+        let (rel, v) = m.device_type();
+        let to = a.dir.join(&rel);
+        let name = to.display().to_string();
+        let body = serde_yaml::to_string(&v).unwrap_or_else(|e| fail(1134, &[("path", &name), ("reason", &e.to_string())]));
+        if let Some(dir) = to.parent() {
+            std::fs::create_dir_all(dir).unwrap_or_else(|e| fail(1134, &[("path", &dir.display().to_string()), ("reason", &e.to_string())]));
+        }
+        std::fs::write(&to, body).unwrap_or_else(|e| fail(1134, &[("path", &name), ("reason", &e.to_string())]));
+        files.push(json!({ "manufacturer": m.manufacturer, "model": m.model, "file": name }));
+    }
+    msg(1088, &[("count", &files.len().to_string()), ("dir", &a.dir.display().to_string())]);
+    let text = files.iter().map(|f| f["file"].as_str().unwrap_or_default().to_string()).collect::<Vec<_>>().join("\n");
+    a.common.report(&Value::Array(files), &text);
+}
+
 fn import_assets(a: ImportAssetsArgs) {
     let p = a.file.display().to_string();
     let text = std::fs::read_to_string(&a.file).unwrap_or_else(|e| fail(9002, &[("path", &p), ("reason", &e.to_string())]));
@@ -1961,7 +2000,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
 /// THE READS whose verb is no read (the dry-run registry's `class: read`
 /// records of asum, ao-ao specs/catalogs/dry-run.yaml): under the dry
 /// run's latch they run — never reported as not run.
-const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions", "export assets", "models"];
+const READS: &[&str] = &["classes", "verify asset", "verify history", "subscriptions", "export assets", "export models", "models"];
 
 fn main() -> anyhow::Result<()> {
     // the release this binary was built from: `--version`, `info`, the GUI
@@ -2007,6 +2046,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Define(DefineCmd::Model(a)) => define_model(a),
         Cmd::Models(a) => models(a),
         Cmd::Export(ExportCmd::Assets(a)) => export_assets(a),
+        Cmd::Export(ExportCmd::Models(a)) => export_models(a),
         Cmd::Verify(VerifyCmd::Asset(a)) => verify_asset(a),
         Cmd::Verify(VerifyCmd::History(a)) => verify_history(a),
         Cmd::GenMan(a) => gen_man(a),
