@@ -19,5 +19,8 @@ Import models into the catalogue from the device\-type files of the NetBox libra
 import\-assets(1)
 Import assets of any class from a CSV table: one asset per row, by its code, serial or FQDN; names, classes, tags, facet values and class attributes by column. All rows or none; `\-\-dry\-run true` checks every row against the register and writes nothing
 .TP
+import\-cobie(1)
+Import the handover of a building, a COBie workbook (.xlsx): the facility, its floors and spaces as places, its types as models, its components as assets with serial, model and place. All rows or none; `\-\-dry\-run true` checks every row and writes nothing
+.TP
 import\-help(1)
 Print this message or the help of the given subcommand(s)

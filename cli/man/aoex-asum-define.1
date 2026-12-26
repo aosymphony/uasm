@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH define 1  "define " 
 .SH NAME
-define \- Define: class (an estate class, its facets and attributes), subscription, manufacturer, model, identification\-rule (when two assets are one)
+define \- Define: class (an estate class, its facets and attributes), subscription, manufacturer, model, place (a site, a building, a room), identification\-rule (when two assets are one)
 .SH SYNOPSIS
 \fBdefine\fR [\fB\-h\fR|\fB\-\-help\fR] <\fIsubcommands\fR>
 .SH DESCRIPTION
-Define: class (an estate class, its facets and attributes), subscription, manufacturer, model, identification\-rule (when two assets are one)
+Define: class (an estate class, its facets and attributes), subscription, manufacturer, model, place (a site, a building, a room), identification\-rule (when two assets are one)
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
@@ -27,6 +27,9 @@ Define a model of the catalogue with its part number and its specifications; onc
 .TP
 define\-identification\-rule(1)
 Define (or replace, by name) an identification rule: two assets that hold the same value for every key of it are one. Of two assets, the first rule by priority that finds a value of every key on both sides decides — one when they agree, two when they differ
+.TP
+define\-place(1)
+Define a place: a site, a building, a floor, a room or a zone, and the place it lies in. An asset is there when its `physical.place` is the place\*(Aqs code or one of its aliases — what plnt, asim or aspm call it. Defining it again replaces it
 .TP
 define\-help(1)
 Print this message or the help of the given subcommand(s)

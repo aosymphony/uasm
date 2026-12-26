@@ -295,6 +295,7 @@ impl AsumStore {
 mod tests {
     use super::*;
     use crate::testutil::*;
+    use ifas_entity::store::AssetStore;
 
     fn sheet(head: &str, rows: &[&str]) -> Vec<SheetRow> {
         let head: Vec<String> = head.split('|').map(|h| h.to_lowercase()).collect();

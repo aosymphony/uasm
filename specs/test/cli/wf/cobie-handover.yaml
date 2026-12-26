@@ -40,7 +40,7 @@ tasks:
     && aoex util assert --file "${SCRATCH}"/p101.json --path class --eq pump
     && aoex util assert --file "${SCRATCH}"/p101.json --path asset.facets.physical.model --eq FP-64
     && aoex util assert --file "${SCRATCH}"/p101.json --path asset.facets.physical.place --eq PS1/R01
-    && aoex asum list places --output human --store "${STORE}" > "${SCRATCH}"/places.txt 2> /dev/null
+    && aoex asum list places --output text --store "${STORE}" > "${SCRATCH}"/places.txt 2> /dev/null
     && grep -q "Pump hall" "${SCRATCH}"/places.txt
 - name: again-without-a-duplicate
   command: >-

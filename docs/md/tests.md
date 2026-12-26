@@ -13,22 +13,22 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 18 cases in 18 scenario files |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 20 cases in 20 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 7 |
-| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 11 |
-| unit tests | `#[test]` in the crates' `src/` | 119 |
-| integration tests | `#[test]` in the crates' `tests/` | 6 |
+| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 13 |
+| unit tests | `#[test]` in the crates' `src/` | 125 |
+| integration tests | `#[test]` in the crates' `tests/` | 8 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-asum` | 22 | 6 | 0 |
-| `asum-lib-stor` | 97 | 0 | 0 |
+| `aoex-asum` | 22 | 8 | 0 |
+| `asum-lib-stor` | 103 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-34 commands; 31 have every test kind their class requires.
+38 commands; 35 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -57,6 +57,9 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `define model` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `define model` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
 | `define model` | integration | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
+| `define place` | cli | `places` | asserted | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
+| `define place` | unit | `asum-lib-stor` `a_place_lies_in_a_wider_one_and_goes_by_its_code_and_aliases` | test | a place lies in a wider one and goes by its code and aliases |
+| `define place` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
 | `define subscription` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `define subscription` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
 | `delete class` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
@@ -65,6 +68,9 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `delete identification-rule` | unit | `aoex-asum` `identification_rule_commands_take_their_flags` | test | identification rule commands take their flags |
 | `delete identification-rule` | unit | `asum-lib-stor` `rules_are_defined_replaced_ordered_and_deleted_by_name` | test | rules are defined replaced ordered and deleted by name |
 | `delete identification-rule` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `delete place` | cli | `places` | asserted | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
+| `delete place` | unit | `asum-lib-stor` `a_place_with_a_place_or_an_asset_in_it_stays` | test | a place with a place or an asset in it stays |
+| `delete place` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
 | `delete policy` | — | — | — | excluded by the test plan |
 | `delete subscription` | cli | `subscriptions` | exit | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `delete subscription` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
@@ -85,6 +91,11 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `import assets` | unit | `asum-lib-stor` `an_import_is_all_or_nothing_and_a_dry_run_writes_nothing` | test | an import is all or nothing and a dry run writes nothing |
 | `import assets` | unit | `asum-lib-stor` `an_export_imported_into_an_empty_register_exports_the_same` | test | an export imported into an empty register exports the same |
 | `import assets` | integration | `aoex-asum` `export_assets_import_assets_into_an_empty_register_and_export_again_the_same` | test | export assets import assets into an empty register and export again the same |
+| `import cobie` | cli | `cobie-handover` | asserted | asum import cobie (dry run, then real, then again) + show + list places — a building's handover as places, models and assets of the mapped classes |
+| `import cobie` | unit | `asum-lib-stor` `a_handover_makes_the_building_its_models_and_its_components` | test | a handover makes the building its models and its components |
+| `import cobie` | unit | `asum-lib-stor` `a_reference_to_nothing_refuses_the_file_and_names_sheet_and_row` | test | a reference to nothing refuses the file and names sheet and row |
+| `import cobie` | unit | `asum-lib-stor` `a_column_becomes_an_attribute_the_class_has` | test | a column becomes an attribute the class has |
+| `import cobie` | integration | `aoex-asum` `import_cobie_makes_the_places_the_models_and_the_assets_of_a_handover` | test | import cobie makes the places the models and the assets of a handover |
 | `import models` | cli | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `import models` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `import models` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
@@ -99,6 +110,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `ingest` | cli | `merge-split` | exit | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `ingest` | cli | `migrate-asim` | exit | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `ingest` | cli | `models` | exit | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `ingest` | cli | `places` | exit | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
 | `ingest` | cli | `register-as-of` | exit | filters over any field; the register as of a past moment; the change between two moments. |
 | `ingest` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `ingest` | cli | `register-reconcile` | exit | identification rules defined, listed and deleted |
@@ -115,6 +127,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `list` | cli | `migrate-asim` | asserted | the asim store migrated — ids kept, class and facets from the old kind, the relationship, idempotence, the source untouched. |
 | `list` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `list` | cli | `places` | asserted | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
 | `list` | cli | `register-as-of` | asserted | filters over any field; the register as of a past moment; the change between two moments. |
 | `list` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `list` | cli | `replay-agrees` | asserted | every write an event, relationships included |
@@ -126,11 +139,16 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
 | `list` | integration | `icts:set-policy-through-the-suite` (set-policy-through-the-suite) | asserted | aoex icts asum set policy + get policy + delete policy and list --policy through the suite — the register with its gaps stored as the policy with-gaps (dry run first, then version 1 in the member's store), read back as… |
 | `list` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `list` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
 | `list` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
 | `list identification-rule` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
 | `list identification-rule` | unit | `aoex-asum` `identification_rule_commands_take_their_flags` | test | identification rule commands take their flags |
 | `list identification-rule` | unit | `asum-lib-stor` `rules_are_defined_replaced_ordered_and_deleted_by_name` | test | rules are defined replaced ordered and deleted by name |
 | `list identification-rule` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `list places` | cli | `cobie-handover` | asserted | asum import cobie (dry run, then real, then again) + show + list places — a building's handover as places, models and assets of the mapped classes |
+| `list places` | cli | `places` | asserted | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
+| `list places` | unit | `asum-lib-stor` `the_tree_counts_the_assets_of_a_place_and_of_every_place_in_it` | test | the tree counts the assets of a place and of every place in it |
+| `list places` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
 | `merge` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `merge` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `merge` | cli | `merge-split` | exit | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
@@ -181,6 +199,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set authority` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `set facet` | cli | `models` | exit | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `set facet` | cli | `places` | exit | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
 | `set facet` | cli | `register-as-of` | exit | filters over any field; the register as of a past moment; the change between two moments. |
 | `set facet` | cli | `replay-agrees` | exit | every write an event, relationships included |
 | `set facet` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
@@ -193,6 +212,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `set policy` | — | — | — | excluded by the test plan |
 | `show` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `show` | cli | `aspm-follow` | asserted | stats answers the last take-in from aspm (when, what it did) |
+| `show` | cli | `cobie-handover` | asserted | asum import cobie (dry run, then real, then again) + show + list places — a building's handover as places, models and assets of the mapped classes |
 | `show` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
 | `show` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
@@ -200,6 +220,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `show` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `show` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
+| `show` | cli | `places` | asserted | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
 | `show` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `show` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
 | `show` | cli | `replay-agrees` | asserted | every write an event, relationships included |
@@ -210,12 +231,14 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | integration | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | integration | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `show` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
 | `show` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
 | `split` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
 | `split` | unit | `asum-lib-stor` `a_merge_split_again_brings_the_merged_asset_back` | test | a merge split again brings the merged asset back |
 | `split` | unit | `asum-lib-stor` `the_primary_key_and_an_unknown_key_are_refused` | test | the primary key and an unknown key are refused |
 | `stats` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `stats` | cli | `aspm-follow` | asserted | stats answers the last take-in from aspm (when, what it did) |
+| `stats` | cli | `cobie-handover` | asserted | asum import cobie (dry run, then real, then again) + show + list places — a building's handover as places, models and assets of the mapped classes |
 | `stats` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
 | `stats` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
 | `stats` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |

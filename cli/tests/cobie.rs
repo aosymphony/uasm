@@ -71,7 +71,7 @@ fn import_cobie_makes_the_places_the_models_and_the_assets_of_a_handover() {
     assert_eq!(p["asset"]["facets"]["physical"]["serial"], "4711");
     assert_eq!(p["asset"]["facets"]["physical"]["manufacturer"], "Example Pumps");
     assert_eq!(p["asset"]["facets"]["physical"]["place"], "PS1/R01");
-    let (places, _) = ok(&t, &["list", "places", "--store", &store, "--output", "human"]);
+    let (places, _) = ok(&t, &["list", "places", "--store", &store, "--output", "text"]);
     assert!(places.contains("PS1/R02") && places.contains("Pump hall"), "{places}");
 
     let (_, err) = ok(&t, &["import", "cobie", "--file", &book, "--map", &map, "--store", &store]);
