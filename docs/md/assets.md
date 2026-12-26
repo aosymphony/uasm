@@ -29,6 +29,7 @@ kind: reference
 | contract | a warranty, lease, support, subscription or maintenance contract; a document of the register | `aoex asim create contract` | `renew`, `cancel contract`, `add`/`remove contract-asset` | `delete contract` (one that covers nothing) | `aoex asim list contracts`, `show contract` |
 | cost, depreciation | records of the asset under the disciplines `cost` and `depreciation` | `aoex asim add cost`, `set depreciation` | `set depreciation` | never | `aoex asim list costs`, `report value` |
 | disposal | how an asset leaves: the proof of the wipe, who asked, who approved | `aoex asim request disposal` | `approve disposal`, `reject disposal` | never | `aoex asim list disposals` |
+| place | a site, a building, a floor, a room or a zone, and the place it lies in | `aoex asum define place` | the same | `aoex asum delete place` (none in it, no asset at it) | `aoex asum list places` |
 | register record | the lifecycle of the asset | the first write of an asset | `aoex asim adopt asset`, `aoex asim transition asset`, the register (asfm) | `merge` (the absorbed asset; a managed record is kept over one discovery only found) | `aoex asim audit assets`, the register (asfm) |
 
 ## 2. The asset

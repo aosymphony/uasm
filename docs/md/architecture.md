@@ -117,6 +117,13 @@ kind: architecture
 - An asset's attribute values are its record `attributes`/`values` (`uasm.records`); `set_attributes` refuses an attribute its class does not name and a value not of the attribute's type, writes all or nothing, and appends an `attributes-set` event.
 - `lacks(asset)`: the facets the class expects and the asset lacks, and the required attributes without a value.
 
+## 5f. Places
+
+- A place is a register document (`uasm.documents`, kind `place`, id its code in lower case): code, name, kind (site, building, floor, room, zone), the place it lies in, coordinates, aliases (`lib/stor/src/places.rs`).
+- The kinds are ordered; a place lies only in a place of a wider kind, so the hierarchy has no circle.
+- The asset keeps one value, `physical.place`; which place it names is found on read, by code or alias. So a feeder writes what it always wrote, and defining a place moves no asset.
+- plnt's locations and asim's sites and rooms are kept where they are; an alias says that one of them is this place. No data is copied between the registers.
+
 ## 5a. The guard: no feeder overwrites another family's body fields
 
 - `put_asset` applies it to every feeder (ingest, aspm, plnt, asim, a migration, discovery); `put_asset_fed(asset, feed)` is the same write with what a feeder says beyond the asset (its collector, the per-field sources, the fields it knows it wrote).

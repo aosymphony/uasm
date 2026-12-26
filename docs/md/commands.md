@@ -106,6 +106,9 @@ The man pages are `cli/man/aoex-asum-<verb>.1`.
 | `export assets` | survey | no | no |
 | `export models` | survey | no | no |
 | `models` | survey | no | no |
+| `list places` | survey | no | no |
+| `define place` | change | yes | yes |
+| `delete place` | change | yes | yes |
 | `define manufacturer` | change | yes | yes |
 | `define model` | change | yes | yes |
 | `import models` | transfer | yes | yes |
@@ -146,11 +149,12 @@ aoex asum show (--id HEX | --code NS:CODE | --serial MFR:SERIAL)
 ## list
 
 ```
-aoex asum list [--facet FACET] [--class CLASS] [--gaps true] [--stale DAYS] [--where FIELD OP VALUE]… [--at DAY]
+aoex asum list [--facet FACET] [--class CLASS] [--place PLACE [--below false]] [--gaps true] [--stale DAYS] [--where FIELD OP VALUE]… [--at DAY]
 ```
 
 - `--facet` keeps the assets with the facet (stored, or implied by an old kind).
 - `--class` keeps the assets of the class.
+- `--place PLACE` keeps the assets at the place (its code or an alias, [list places](#list-places-define-place-delete-place)) and at every place in it; `--below false` only those at the place itself. A place that is not defined is refused (`ASUM1152E`).
 - `--gaps true` keeps the assets that lack a facet or a required attribute their class expects.
 - `--stale DAYS` keeps the assets discovery saw once and has not seen for that many days; an asset no discovery ever saw is never stale; 0 = no filter.
 - `--where FIELD OP VALUE` keeps the assets the filter matches; repeat it, all must match. FIELD is read in the asset: `name`, `class`, `tags`, a facet's value (`physical.manufacturer`, `software.firmware`, `facets.` may lead), a class attribute (`attributes.udi`). OP: `=`, `!=`, `<`, `<=`, `>`, `>=`, `~` (contains). Text compares without case, numbers as numbers, dotted versions part by part (`2.10` > `2.4`); a list matches by one of its values; a field the asset lacks matches only `!=`. A filter that is none is refused (`ASUM1131E`).
@@ -349,6 +353,30 @@ aoex asum export models --dir DIR [--manufacturer NAME]
 - `export models` writes the catalogue as device-type files in the layout of the NetBox library, one per model: `DIR/<Manufacturer>/<slug>.yaml` with `manufacturer` (the catalogue's name, not an alias), `model`, `slug`, `part_number` and the specifications as they were given (`ASUM1088S`; a folder that cannot be written: `ASUM1134E`). The slug the specifications carry is kept; a model defined by hand gets one made of its manufacturer and its name. `--manufacturer` takes a name or an alias and exports that manufacturer's models only.
 - The exported folder is what the data-centre model library reads (`aoex asim dc model import --file "DIR/<Manufacturer>"`: the model with its height, weight, draw and ports, keyed by the slug) and what `import models` of another register reads: one catalogue feeds both, nothing is entered twice.
 - Once the catalogue holds a model, an asset whose physical facet names a manufacturer and model it does not know has a gap: `list --gaps` shows `unknown model HPE ProLiant DL20 Gen10`, `show` gives `unknown_model`; `show` of a known one gives the catalogue's `model`.
+
+## list places, define place, delete place
+
+```
+aoex asum list places
+aoex asum define place --place CODE --place-kind site|building|floor|room|zone [--name NAME] [--parent PLACE] [--coordinates LAT,LON] [--aliases A,B]
+aoex asum delete place --place CODE
+```
+
+- The places of the estate, one in the other: a place lies in a place of a wider kind — a room in a floor, a building or a site, never the other way round (`ASUM1153E`).
+- An asset is at a place when its `physical.place` is the place's code or one of its aliases, compared without case.
+- `--aliases` is what the other registers call the same place: a plant location (`plnt:PH1`), a data-centre room (`asim:HAL/R2`), the address aspm carries. A name another place goes by is refused.
+- `--coordinates`: latitude and longitude in degrees (WGS 84); a place without its own is where the place it lies in is.
+- `define place` on a code that is there replaces the place (`ASUM1148S`).
+- `list places` answers each place under the one it lies in, with `assets` (at the place itself) and `assets_below` (with every place in it); its message counts the assets at a place that is not defined (`ASUM1150I`).
+- `show` answers the asset's `place`: the path from the site down and the coordinates.
+- `delete place` refuses a place with another place or an asset in it (`ASUM1153E`), deletes any other (`ASUM1149S`); an unknown one is `ASUM1152E`.
+
+```console
+$ aoex asum list places --output text
+HAL                          site      Hall site                         0      2  51.48,11.97
+  HAL-B1                     building  pump house                        1      2  (plnt:PH1)
+    HAL-B1-R2                room      pump room                         1      1
+```
 
 ## diff
 

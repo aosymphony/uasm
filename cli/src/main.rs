@@ -165,7 +165,8 @@ enum Cmd {
     Show(ShowArgs),
     /// The register, or the part of it with a facet, of a class, with
     /// gaps, or that filters over any field match — today, or as of a past
-    /// day; `list identification-rule`: the estate's identification rules.
+    /// day; `list identification-rule`: the estate's identification rules;
+    /// `list places`: the places.
     List(ListArgs),
     /// Set: facet (write what an asset is made of), authority (whose word
     /// counts for a field).
@@ -187,11 +188,12 @@ enum Cmd {
     /// and the models with their specifications.
     Models(ModelsArgs),
     /// Define: class (an estate class, its facets and attributes),
-    /// subscription, manufacturer, model, identification-rule (when two
-    /// assets are one).
+    /// subscription, manufacturer, model, place (a site, a building, a
+    /// room), identification-rule (when two assets are one).
     #[command(subcommand)]
     Define(DefineCmd),
-    /// Delete: class (an estate class no asset is of), identification-rule.
+    /// Delete: class (an estate class no asset is of), place, subscription,
+    /// identification-rule.
     #[command(subcommand)]
     Delete(DeleteCmd),
     /// Unite the assets that are one by the estate's rules.
@@ -318,6 +320,11 @@ enum DefineCmd {
     /// assets, the first rule by priority that finds a value of every key
     /// on both sides decides — one when they agree, two when they differ.
     IdentificationRule(DefineRuleArgs),
+    /// Define a place: a site, a building, a floor, a room or a zone, and
+    /// the place it lies in. An asset is there when its `physical.place`
+    /// is the place's code or one of its aliases — what plnt, asim or aspm
+    /// call it. Defining it again replaces it.
+    Place(DefinePlaceArgs),
 }
 
 #[derive(Subcommand)]
@@ -329,6 +336,9 @@ enum DeleteCmd {
     Subscription(DeleteSubscriptionArgs),
     /// Delete an identification rule.
     IdentificationRule(DeleteRuleArgs),
+    /// Delete a place; refused while another place lies in it or an asset
+    /// is at it.
+    Place(DeletePlaceArgs),
 }
 
 #[derive(Subcommand)]
@@ -336,6 +346,9 @@ enum ListCmd {
     /// The estate's identification rules in the order they are asked,
     /// the values that say nothing, and the fields with an authority.
     IdentificationRule(ListRuleArgs),
+    /// The places — sites, buildings, floors, rooms, zones — each under the
+    /// one it lies in, with the assets at it and in all of it.
+    Places(ListPlacesArgs),
 }
 
 #[derive(Subcommand)]
@@ -462,6 +475,13 @@ struct ListArgs {
     /// Only assets of this class; empty = every class
     #[arg(long, value_name = "CLASS", default_value = "")]
     class: String,
+    /// Only assets at this place (its code or an alias, `list places`); empty = every place
+    #[arg(long, value_name = "PLACE", default_value = "")]
+    place: String,
+    /// With `--place`: `true` = the assets of every place in it too, `false` = only its own
+    #[arg(long, value_name = "BELOW", num_args = 0..=1, default_missing_value = "true",
+          action = clap::ArgAction::Set, default_value_t = true)]
+    below: bool,
     /// `true` = only assets that lack a facet or a required attribute their class expects
     #[arg(long, value_name = "GAPS", num_args = 0..=1, default_missing_value = "true",
           action = clap::ArgAction::Set, default_value_t = false)]
@@ -774,6 +794,42 @@ struct DefineManufacturerArgs {
 }
 
 #[derive(clap::Args)]
+struct DefinePlaceArgs {
+    /// The place's code, e.g. `HAL-B1`
+    #[arg(long, value_name = "PLACE")]
+    place: String,
+    /// What kind of place it is; it lies in a place of a wider kind
+    #[arg(long = "place-kind", value_name = "PLACE_KIND", value_parser = ["site", "building", "floor", "room", "zone"])]
+    place_kind: String,
+    /// Its name; empty = its code
+    #[arg(long, value_name = "NAME", default_value = "")]
+    name: String,
+    /// The place it lies in; empty = none
+    #[arg(long, value_name = "PARENT", default_value = "")]
+    parent: String,
+    /// Where it is on the map, `LATITUDE,LONGITUDE` in degrees; empty = where the place it lies in is
+    #[arg(long, value_name = "COORDINATES", default_value = "", allow_hyphen_values = true)]
+    coordinates: String,
+    /// What it is called in the other registers, a comma list (`plnt:PH1,asim:HAL/R2`); empty = none
+    #[arg(long, value_name = "ALIASES", default_value = "")]
+    aliases: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct DeletePlaceArgs {
+    /// The place's code
+    #[arg(long, value_name = "PLACE")]
+    place: String,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(clap::Args)]
+struct ListPlacesArgs {}
+
+#[derive(clap::Args)]
 struct DefineModelArgs {
     /// The manufacturer (its name or an alias)
     #[arg(long, value_name = "MANUFACTURER")]
@@ -1078,6 +1134,7 @@ fn show(a: ShowArgs) {
             "missing_attributes": lacks.as_ref().map(|l| l.attributes.clone()).unwrap_or_default(),
             "unknown_model": lacks.as_ref().map(|l| l.unknown_model.clone()).filter(|m| !m.is_empty()),
             "model": s.asset_model(&asset).unwrap_or_else(|e| store_failed(e)).and_then(|(_, m)| m),
+            "place": place_of(&s, &asset),
             "attributes": attributes,
             "evidence": evidence,
             "reviews": reviews,
@@ -1114,11 +1171,17 @@ fn list(a: ListArgs) {
     let at = if a.at.trim().is_empty() { None } else { Some(moment(&a.at, "--at")) };
     let s = a.common.open_read();
     let assets = s.query_at(&filters, at).unwrap_or_else(|e| store_failed(e));
+    let places = s.places().unwrap_or_else(|e| store_failed(e));
+    let there = (!a.place.trim().is_empty()).then(|| places.find(&a.place).unwrap_or_else(|| fail(1152, &[("place", a.place.trim())])));
+    let at_place = |x: &Asset| {
+        there.is_none_or(|t| x.facets.physical.as_ref().and_then(|f| places.find(&f.place)).is_some_and(|p| if a.below { places.within(p, &t.place) } else { p.place == t.place }))
+    };
     let now = chrono::Utc::now();
     let rows: Vec<(&Asset, Option<Lacks>)> = assets
         .iter()
         .filter(|x| want.is_none_or(|f| x.has_facet(f)))
         .filter(|x| a.class.trim().is_empty() || x.class_code() == a.class.trim())
+        .filter(|x| at_place(x))
         .filter(|x| a.stale == 0 || is_stale(x, now, a.stale))
         .map(|x| (x, lacks_of(&s, x)))
         .filter(|(_, l)| !a.gaps || l.as_ref().is_some_and(|g| !g.is_empty()))
@@ -1567,6 +1630,67 @@ fn import_models(a: ImportModelsArgs) {
     msg(1092, &[("files", &a.files.len().to_string()), ("new", &new.to_string()), ("again", &again.to_string())]);
     let text = rows.iter().map(|m| format!("{:<28} {:<32} {}", m.manufacturer, m.model, m.part_number)).collect::<Vec<_>>().join("\n");
     a.common.report(&serde_json::to_value(&rows).unwrap_or_default(), &text);
+}
+
+fn define_place(a: DefinePlaceArgs) {
+    use asum_stor::places::{Coordinates, PlaceKind};
+    let kind = PlaceKind::parse(&a.place_kind).unwrap_or(PlaceKind::Site);
+    let coordinates = match a.coordinates.trim() {
+        "" => None,
+        c => Some(Coordinates::parse(c).unwrap_or_else(|why| fail(1153, &[("reason", &why)]))),
+    };
+    let aliases = a.aliases.split(',').map(str::to_string).collect();
+    let s = a.common.open_for_write("asum");
+    let (p, existed) = s.define_place(&a.place, &a.name, kind, &a.parent, coordinates, aliases).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1153, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    msg(1148, &[("kind", p.kind.as_str()), ("place", &p.place), ("how", if existed { "redefined" } else { "defined" }), ("parent", if p.parent.is_empty() { "—" } else { &p.parent })]);
+    a.common.report(&serde_json::to_value(&p).unwrap_or_default(), &format!("{} {} ({})", p.place, p.name, p.kind.as_str()));
+}
+
+fn delete_place(a: DeletePlaceArgs) {
+    let s = a.common.open_for_write("asum");
+    let p = s.delete_place(&a.place).unwrap_or_else(|e| match e {
+        AsumError::Refused(why) => fail(1153, &[("reason", &why)]),
+        e => asum_failed(e),
+    });
+    let Some(p) = p else { fail(1152, &[("place", a.place.trim())]) };
+    msg(1149, &[("place", &p.place)]);
+    a.common.report(&json!({ "deleted": p.place }), &format!("{} deleted", p.place));
+}
+
+fn list_places(common: &Common) {
+    let s = common.open_read();
+    let places = s.places().unwrap_or_else(|e| store_failed(e));
+    let assets = s.all_assets().unwrap_or_else(|e| store_failed(e));
+    let rows = places.tree(&assets);
+    let located: usize = rows.iter().map(|r| r.assets).sum();
+    let elsewhere = assets.iter().filter(|a| a.facets.physical.as_ref().is_some_and(|f| !f.place.trim().is_empty())).count().saturating_sub(located);
+    msg(1150, &[("count", &rows.len().to_string()), ("assets", &located.to_string()), ("elsewhere", &elsewhere.to_string())]);
+    let text = rows
+        .iter()
+        .map(|r| {
+            let code = format!("{}{}", "  ".repeat(r.depth), r.place.place);
+            let geo = r.place.coordinates.map_or(String::new(), |c| format!("  {},{}", c.latitude, c.longitude));
+            let aliases = if r.place.aliases.is_empty() { String::new() } else { format!("  ({})", r.place.aliases.join(", ")) };
+            format!("{code:<28} {:<9} {:<28} {:>6} {:>6}{geo}{aliases}", r.place.kind.as_str(), r.place.name, r.assets, r.assets_below)
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    common.report(&serde_json::to_value(&rows).unwrap_or_default(), &text);
+}
+
+/// The place an asset is at, from the site down, for `show`; `null` where
+/// its value names no place.
+fn place_of(s: &AsumStore, a: &Asset) -> Value {
+    let places = s.places().unwrap_or_else(|e| store_failed(e));
+    let Some(p) = a.facets.physical.as_ref().and_then(|f| places.find(&f.place)) else { return Value::Null };
+    json!({
+        "place": p.place,
+        "path": places.path(p).iter().map(|x| json!({ "place": x.place, "kind": x.kind, "name": x.name })).collect::<Vec<_>>(),
+        "coordinates": places.coordinates(p),
+    })
 }
 
 fn models(a: ModelsArgs) {
@@ -2021,6 +2145,7 @@ fn main() -> anyhow::Result<()> {
         Cmd::Ingest(a) => ingest(a),
         Cmd::Show(a) => show(a),
         Cmd::List(ListArgs { what: Some(ListCmd::IdentificationRule(_)), common, .. }) => list_rules(&common),
+        Cmd::List(ListArgs { what: Some(ListCmd::Places(_)), common, .. }) => list_places(&common),
         Cmd::List(a) => list(a),
         Cmd::Set(SetCmd::Facet(a)) => facet_set(a),
         Cmd::Set(SetCmd::Authority(a)) => set_authority(a),
@@ -2044,6 +2169,8 @@ fn main() -> anyhow::Result<()> {
         Cmd::Import(ImportCmd::Models(a)) => import_models(a),
         Cmd::Define(DefineCmd::Manufacturer(a)) => define_manufacturer(a),
         Cmd::Define(DefineCmd::Model(a)) => define_model(a),
+        Cmd::Define(DefineCmd::Place(a)) => define_place(a),
+        Cmd::Delete(DeleteCmd::Place(a)) => delete_place(a),
         Cmd::Models(a) => models(a),
         Cmd::Export(ExportCmd::Assets(a)) => export_assets(a),
         Cmd::Export(ExportCmd::Models(a)) => export_models(a),

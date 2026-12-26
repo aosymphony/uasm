@@ -307,6 +307,21 @@ messages:
   1147:
     severity: E
     text: "the class is refused: {reason} — nothing was written"
+  1148:
+    severity: S
+    text: "{kind} {place} {how}, in {parent}"
+  1149:
+    severity: S
+    text: "place {place} deleted"
+  1150:
+    severity: I
+    text: "{count} place(s) with {assets} asset(s); {elsewhere} asset(s) at a place that is not defined"
+  1152:
+    severity: E
+    text: "no place {place} — `aoex asum list places` lists them"
+  1153:
+    severity: E
+    text: "the place is refused: {reason} — nothing was written"
   # ── the dry run (ao-clap command-spec dry_run; block 8120-8129 in
   # every family) ──────────────────────────────────────────────────
   8120:

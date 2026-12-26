@@ -55,6 +55,7 @@ kind: overview
 - The estate defines classes of its own beside the built-in catalogue (`aoex asum define class`): the facets an asset of the class is expected to have, and the class's own **attributes** — a medical device's UDI, a controller's safety level, a device's network zone — each typed (`text`, `number`, `bool`, `date`), required or not.
 - An asset's attribute values are written by `aoex asum set attributes`, each checked against its class; a required attribute the asset lacks is a gap as well.
 - An asset of a class nobody defined has no expectations and no gaps.
+- The place of an asset is one value of its physical facet; the **places** (`aoex asum define place`) give it a hierarchy — site, building, floor, room, zone, with coordinates — and the names plnt, asim and aspm have for the same place.
 - A record written before facets existed reads its old exclusive kind as a class and the facets that kind implies.
 
 ## Identity
