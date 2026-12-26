@@ -7,13 +7,13 @@ topic: schedules
 
 *When AO Universal Asset Management's commands run. ASUM ships no schedule of its own (no `specs/run/schedules/`, no card with `scheduled:`): a command runs when you start it, schedule it or an event triggers it, with the workflow engine's schedules, calendars and triggers ([`wfen/docs/md/schedules.md`](../../../wfen/docs/md/schedules.md)).*
 
-## Scheduling a ASUM command
+## Scheduling an ASUM command
 
 ```sh
 # discovery's nightly output into the register
 aoex asum ingest --files /srv/disc/out/assets.json --save-command disc-nightly --schedule 'daily 03:00'
 
-# unite the assets that share a serial, every Sunday
+# unite the assets the identification rules make one, every Sunday
 aoex asum merge --dry-run false --save-command merge-weekly --schedule 'weekly Sun 04:00'
 ```
 
@@ -24,7 +24,7 @@ aoex asum merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 
 ## Who runs a scheduled command
 
-- On an estate with accounts, a changing command (`ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) needs the caller's session (`AO_SESSION`) and the `change` permission; without a session it is refused (`ASUM9010E`).
+- On an estate with accounts, a changing command (such as `ingest`, `set facet`, `merge --dry-run false`, `migrate --real true`) needs the caller's session (`AO_SESSION`) and the `change` permission; without a session it is refused (`ASUM9010E`).
 - On an estate without accounts the caller is `AO_USER`, else `USER`.
 
 ## What is not scheduled
@@ -37,7 +37,7 @@ aoex asum merge --dry-run false --save-command merge-weekly --schedule 'weekly S
 - `specs/example/triggers/aspm-follow.yaml`: a workflow-engine `file` trigger on aspm's register (`$AO_DATA/aspm/live/register.json`) that starts `aoex asum migrate --from aspm --real true` after each write (stable 5 s, never stacked, at most once a minute). Defined with `aoex wfen define trigger --file …/aspm-follow.yaml`, stopped with `aoex wfen disarm trigger --trigger aspm-follow`.
 - A take-in over an unchanged register writes nothing; a changed asset is brought up to date.
 - `aoex asum stats` answers the last real take-in from each family (`take_ins`: when, `age_seconds`, read, written, updated; `ASUM1094I`), so a register that stopped following shows its age.
-- aspm still keeps its own register: aspm writing into asum is a USER decision not yet taken.
+- aspm keeps its own register file; asum holds aspm's assets as of the last take-in.
 
 ## Starting on an event
 

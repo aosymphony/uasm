@@ -12,7 +12,7 @@ topic: providers
 | Feeder | How | Command |
 |---|---|---|
 | `disc` — discovery | streams its findings into the register through `StreamingSink<AsumStore>`; its JSON output is ingested | `aoex asum ingest --files …` (`--family disc`, the default) |
-| `aspm` — the physical assets | keeps its own register file; its assets, events and records are taken in from it | `aoex asum migrate --from aspm --source <register.json>` |
+| `aspm` — the physical assets | keeps its own register file; its assets, events and records are taken in from it, after every write where the trigger `aspm-follow` is armed | `aoex asum migrate --from aspm --source <register.json>` |
 | `asim` — the ICT assets | ingests discovery output into the register; its old store is taken in once | `aoex asum migrate --from asim --source <asim.redb>` |
 
 - A feeder writes a whole change as one transaction (`AsumStore::atomically`).
@@ -25,4 +25,4 @@ topic: providers
 
 ## The account plane
 
-- A changing command asks `usrl-lib` for its caller: the users file and the session key of the account plane ([`user/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).
+- A changing command asks `usrl-lib` for its caller: the users file and the session key of the account plane ([`usrm/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).

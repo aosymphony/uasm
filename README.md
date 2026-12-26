@@ -9,7 +9,7 @@ aoex asum migrate --from aspm --source "$AO_DATA/aspm/live/register.json"       
 aoex asum migrate --from aspm --source "$AO_DATA/aspm/live/register.json" --real true
 aoex asum ingest --files host-01.json rels.json                                    # discovery output
 aoex asum set facet --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology
-aoex asum merge                                                                   # dry run: who shares a serial
+aoex asum merge                                                                   # dry run: which assets are one
 aoex asum show --code aspm:PMP-01
 aoex asum list --gaps true
 ```
@@ -31,19 +31,19 @@ aoex asum list --gaps true
 - A register code is a key: `Code{namespace, code}` (`aspm:PMP-01`).
 - A manufacturer's serial is a key: `Serial{manufacturer, serial}`, compared without case, blanks or dashes.
 - The serial is the natural join: the same scanner on a nameplate and in discovery.
-- `merge` unites the assets that share a serial; every key stays as an alias.
+- `merge` unites the assets the estate's identification rules make one; without rules of its own the estate has one rule: the same serial. Every key stays as an alias.
 
 ## Who owns what
 
 - asum owns the register: assets, identities, facets, relationships and the event log.
-- aspm keeps the property activities (acquire, move, transfer, value, book, dispose) in a register of its own, taken in with `migrate --from aspm`.
+- aspm keeps the property activities (acquire, move, transfer, value, book, dispose) in a register file of its own; `migrate --from aspm` takes its assets in, and the trigger `aspm-follow` can do it after every write.
 - asim keeps the ICT activities (discovery ingest, software asset management, licences, DCIM) on any asset that has the facets.
 - disc streams discovery into the register.
 - plnt names an asset by its asum id or its code and keeps no copy.
 
 ## Nothing is edited or deleted
 
-- Every change of an asset is an event: `created`, `facet-set`, `class-set`, `merged`, `migrated`, and the events taken in from aspm.
+- Every change of an asset is an event — `created`, `refreshed`, `facet-set`, `class-set`, `related`, `merged`, `split`, `retired`, `migrated` and more ([assets](docs/md/assets.md) §3) — beside the events taken in from aspm.
 - The event log is append-only; the store has no call that changes or removes an event.
 - An asset merged into another keeps its events; `show` reads them as part of the history.
 
@@ -52,7 +52,7 @@ aoex asum list --gaps true
 | crate | what it is |
 |---|---|
 | `asum-lib-stor` | the store: the fndn AssetStore over redb kv and the graph store, the CI and register records, the event log, facets, gaps, merge by serial, migration |
-| `aoex-asum` | the family CLI — every command with its card under `specs/run/wf/base/`, routed by the shared family router, its messages numbered `ASUM…` from `specs/msgs/messages.yaml` |
+| `aoex-asum` | the family CLI — every command with its card under `specs/run/wf/base/` or `specs/run/wf/atomic/`, routed by the shared family router, its messages numbered `ASUM…` from `specs/msgs/messages.yaml` |
 
 | | |
 |---|---|

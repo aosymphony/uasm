@@ -46,7 +46,7 @@ The register is one redb file, chosen in this order:
 | `ASUM_COMPILED` | the shared router | run the compiled command, not its card |
 | `ASUM_WF_DIR`, `AO_WF_DIR` | the shared router | where the cards are looked up first; then `./specs/run/wf` and the installed tree |
 
-- The roles file and the session key are the account plane's ([`user/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).
+- The roles file and the session key are the account plane's ([`usrm/docs/md/configs.md`](../../../usrm/docs/md/configs.md)).
 
 ## The files it reads
 
