@@ -13,10 +13,10 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 
 | suite | where | tests |
 |---|---|---|
-| CLI scenarios | `specs/test/cli/scenarios.tab` | 16 cases in 16 scenario files |
-| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 6 |
-| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 10 |
-| unit tests | `#[test]` in the crates' `src/` | 118 |
+| CLI scenarios | `specs/test/cli/scenarios.tab` | 18 cases in 18 scenario files |
+| CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 7 |
+| CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 11 |
+| unit tests | `#[test]` in the crates' `src/` | 119 |
 | integration tests | `#[test]` in the crates' `tests/` | 6 |
 
 ### Rust tests per crate
@@ -24,11 +24,11 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-asum` | 22 | 6 | 0 |
-| `asum-lib-stor` | 96 | 0 | 0 |
+| `asum-lib-stor` | 97 | 0 | 0 |
 
 ## 2. The commands and their tests
 
-33 commands; 30 have every test kind their class requires.
+34 commands; 31 have every test kind their class requires.
 One row per command and test: the kind, the test, what it proves.
 A scenario with cases names them; `exit` in the check column means only the exit code is checked, `asserted` that the outcome is.
 `<family>:<scenario>` is a scenario of another family that calls the command.
@@ -49,10 +49,14 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `define identification-rule` | unit | `aoex-asum` `identification_rule_commands_take_their_flags` | test | identification rule commands take their flags |
 | `define identification-rule` | unit | `asum-lib-stor` `rules_are_defined_replaced_ordered_and_deleted_by_name` | test | rules are defined replaced ordered and deleted by name |
 | `define identification-rule` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
+| `define manufacturer` | cli | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `define manufacturer` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `define manufacturer` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
+| `define manufacturer` | integration | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
+| `define model` | cli | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `define model` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `define model` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
+| `define model` | integration | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `define subscription` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `define subscription` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
 | `delete class` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
@@ -72,14 +76,19 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `export assets` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
 | `export assets` | unit | `asum-lib-stor` `an_export_imported_into_an_empty_register_exports_the_same` | test | an export imported into an empty register exports the same |
 | `export assets` | integration | `aoex-asum` `export_assets_import_assets_into_an_empty_register_and_export_again_the_same` | test | export assets import assets into an empty register and export again the same |
+| `export models` | cli | `models-shared-with-the-dcim-library` | asserted | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
+| `export models` | unit | `asum-lib-stor` `a_model_goes_out_as_the_device_type_file_it_came_in_as` | test | a model goes out as the device type file it came in as |
+| `export models` | integration | `models-shared-with-the-dcim-library` | asserted | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `get policy` | cli | `icts:set-policy-through-the-suite` (set-policy-through-the-suite) | asserted | aoex icts asum set policy + get policy + delete policy and list --policy through the suite — the register with its gaps stored as the policy with-gaps (dry run first, then version 1 in the member's store), read back as… |
 | `get policy` | integration | `icts:set-policy-through-the-suite` (set-policy-through-the-suite) | asserted | aoex icts asum set policy + get policy + delete policy and list --policy through the suite — the register with its gaps stored as the policy with-gaps (dry run first, then version 1 in the member's store), read back as… |
 | `import assets` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
 | `import assets` | unit | `asum-lib-stor` `an_import_is_all_or_nothing_and_a_dry_run_writes_nothing` | test | an import is all or nothing and a dry run writes nothing |
 | `import assets` | unit | `asum-lib-stor` `an_export_imported_into_an_empty_register_exports_the_same` | test | an export imported into an empty register exports the same |
 | `import assets` | integration | `aoex-asum` `export_assets_import_assets_into_an_empty_register_and_export_again_the_same` | test | export assets import assets into an empty register and export again the same |
+| `import models` | cli | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `import models` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `import models` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
+| `import models` | integration | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `import models` | integration | `aoex-asum` `import_models_from_netbox_device_type_files_makes_models_of_their_manufacturer` | test | import models from netbox device type files makes models of their manufacturer |
 | `ingest` | cli | `aspm-and-discovery` | exit | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `ingest` | cli | `aspm-follow` | exit | stats answers the last take-in from aspm (when, what it did) |
@@ -109,6 +118,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | cli | `register-as-of` | asserted | filters over any field; the register as of a past moment; the change between two moments. |
 | `list` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `list` | cli | `replay-agrees` | asserted | every write an event, relationships included |
+| `list` | cli | `rest-register` | asserted | the asset register over REST — assets ingested, counted and listed through the API and read back by the command line, the refusals as HTTP statuses. |
 | `list` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `list` | cli | `tenants-separate` | asserted | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `list` | cli | `icts:set-policy-through-the-suite` (set-policy-through-the-suite) | asserted | aoex icts asum set policy + get policy + delete policy and list --policy through the suite — the register with its gaps stored as the policy with-gaps (dry run first, then version 1 in the member's store), read back as… |
@@ -150,9 +160,11 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `migrate` | unit | 5 more in `asum-lib-stor` | test | |
 | `migrate` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `migrate` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
+| `models` | cli | `models-shared-with-the-dcim-library` | asserted | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `models` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `models` | unit | `asum-lib-stor` `the_body_of_an_asset_is_judged_by_its_model` | test | the body of an asset is judged by its model |
 | `models` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
+| `models` | integration | `models-shared-with-the-dcim-library` | asserted | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `reconcile` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
 | `reconcile` | unit | `aoex-asum` `set_authority_and_reconcile_take_their_flags` | test | set authority and reconcile take their flags |
 | `reconcile` | unit | `asum-lib-stor` `two_sources_one_asset_and_the_authority_wins_the_place` | test | two sources one asset and the authority wins the place |
@@ -212,6 +224,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `stats` | cli | `migrate-aspm` | asserted | the aspm register migrated — dry run, real run, a second run that writes nothing, the source untouched |
 | `stats` | cli | `register-ingest` | asserted | discovery output ingested all or nothing, then read back by id prefix, by facet and as statistics. |
 | `stats` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
+| `stats` | cli | `rest-register` | asserted | the asset register over REST — assets ingested, counted and listed through the API and read back by the command line, the refusals as HTTP statuses. |
 | `stats` | cli | `tenants-separate` | asserted | an asset ingested for each of two organisations and each register read back, then with the separation off. |
 | `stats` | unit | `aoex-asum` `stats_counts_what_the_store_holds` | test | stats counts what the store holds |
 | `stats` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
