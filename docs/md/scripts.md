@@ -17,10 +17,10 @@ aoex sdlc run example --family asum --name one-register     # run one
 
 - The host install lays down `bin man scripts specs docs test example` (`INSTALL_STEPS` in `specs/deploy/host/repo.conf`).
 
-## No shell forms of the cards
+## The shell forms of the cards
 
-- `scripts/aoex.sh` is the only script: ASUM has no `scripts/wf/`.
-- Its eight cards (`specs/run/wf/base/`: `ingest`, `show`, `list`, `set facet`, `classes`, `merge`, `migrate`, `stats`) run on the workflow engine, or as the compiled command (`ASUM_COMPILED=1`); there is no standalone shell form of them for a host without the engine.
+- `scripts/wf/base/<command>.sh` and `scripts/wf/atomic/<command>.<object>.sh` — one standalone shell form per card of `specs/run/wf/`: the compiled command as plain shell, for a host without the workflow engine.
+- How the shell forms are made and run, and the policy scripts every family has: [the shell forms of the cards](../../../ao/docs/md/scripts.md#the-shell-forms-of-the-cards-in-every-family).
 
 ## The example
 

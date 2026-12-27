@@ -82,8 +82,8 @@ The rule and the table: ao `docs/md/commands.md`, "The command groups".
 *Reference document*
 
 Every command takes `--store STORE` (empty = `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`) and `--output json|text` (default `json`).
-Every command has its card under `specs/run/wf/base/<verb>.yaml`.
-The man pages are `cli/man/aoex-asum-<verb>.1`.
+Every command has its card under `specs/run/wf/base/` or `specs/run/wf/atomic/`.
+The man pages are `cli/man/aoex-asum-<command>.1`.
 
 | command | group | changes the store | the account gate |
 |---|---|---|---|

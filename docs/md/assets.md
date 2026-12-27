@@ -53,7 +53,7 @@ kind: reference
 | `seq` | 1, 2, 3 … per asset |
 | `at` | when it happened |
 | `family` | the family that wrote it |
-| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `merged`, `merged-into`, `authority-decided`, `facet-review-decided`, `deleted`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, `disposal-requested`, `disposal-rejected`, `disposed`, or a aspm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
+| `what` | `created`, `rekeyed`, `refreshed`, `facet-set`, `class-set`, `attributes-set`, `related`, `unrelated`, `merged`, `merged-into`, `split`, `split-from`, `facet-conflict`, `authority-decided`, `facet-review-decided`, `retired`, `migrated`, `adopted`, `transitioned`, `contract-added`, `contract-removed`, `contract-renewed`, `contract-cancelled`, `cost-added`, `depreciation-set`, `disposal-requested`, `disposal-rejected`, `disposed`, or an aspm event (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`) |
 | `data` | the event's own fields; `by` names the account |
 
 ## 4. Files

@@ -20,7 +20,7 @@ topic: results
 
 - The store: `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb`, or `--store` ([`configs.md`](configs.md)).
 - Every write is one transaction: all of it lands, or none of it.
-- `aoex asum list results` lists what the family's runs recorded; a run of a ASUM card records no result unless a step registers one.
+- `aoex asum list results` lists what the family's runs recorded; a run of an ASUM card records no result unless a step registers one.
 
 ## Statuses
 
@@ -31,6 +31,6 @@ topic: results
 ## Events
 
 - **The event log** — every change of an asset is an event `{seq, at, family, what, data}`, append-only; `data.by` names the account.
-- The kinds: `created`, `facet-set`, `class-set`, `merged`, `merged-into`, `deleted`, `migrated`, and aspm's (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`).
+- The kinds: [assets](assets.md) §3 — `created`, `refreshed`, `facet-set`, `merged`, `retired`, `migrated` and more, and aspm's (`acquired`, `moved`, `transferred`, `revalued`, `state-changed`, `retired`, `disposed`).
 - `aoex asum show` reads an asset's history, the events of the assets merged into it included.
-- Every run's messages (Results → Messages), each with its message id (`ASUM<NNNN><S|I|W|E>`, catalogue `specs/msgs/messages.yaml`, 33 messages).
+- Every run's messages (Results → Messages), each with its message id (`ASUM<NNNN><S|I|W|E>`, catalogue `specs/msgs/messages.yaml`).

@@ -24,7 +24,7 @@ kind: overview
 | standard | ISO 55000 — an asset is an "item, thing or entity that has potential or actual value to an organization" |
 | feeders | `ao-aspm` (the property activities), `ao-asim` (the ICT activities), `ao-disc` (discovery) |
 | crates | `asum-lib-stor` (the store) · `aoex-asum` (the family CLI) |
-| surfaces | CLI `aoex asum <command>` (8 commands, one card each) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
+| surfaces | CLI `aoex asum <command>` (one card per command) · GUI: the Assets window · REST: `aoex asum serve` (`/api/v1/asum`) |
 | state | one redb file, `$AO_ASUM_STORAGE_REGISTER`, else `$AO_DATA/asum/asum.redb` |
 | messages | `ASUM<nnnn><severity>`, catalogue `specs/msgs/messages.yaml` |
 
@@ -65,7 +65,7 @@ kind: overview
 - `Code{namespace, code}` is a register's code (`aspm:PMP-01`); the case of the code is kept.
 - `Serial{manufacturer, serial}` is a manufacturer's serial; it compares without case, blanks or dashes.
 - An asset may hold any number of further keys as aliases (FQDN, MAC, serial, code …).
-- Assets that share a serial are one asset: `merge` unites them.
+- Assets the identification rules make one are one asset: `merge` unites them; the built-in rule is the same serial.
 - The estate names its own identification rules (`define identification-rule --keys --class --priority`); the first rule by priority that finds values on both sides decides whether two assets are one.
 - A source may be the authority for a field (`set authority --facet --source`): its value is kept over every other source's, in a feed and in `reconcile`, which unites the assets the rules make one and decides the reviews the authority decides.
 - In a merge, the asset the register has known longest keeps its id.
@@ -89,7 +89,7 @@ kind: overview
 
 ## The feeders
 
-- aspm writes its assets, events and records into this register; it keeps no store of its own.
+- aspm keeps its property register in a file of its own; `migrate --from aspm` takes its assets, events and records in and, run again, brings them up to date.
 - asim ingests discovery output into this register; its SAM and DCIM data stay in asim's store.
 - disc streams into this register through `StreamingSink<AsumStore>`.
 - A feeder writes a whole change as one transaction (`AsumStore::atomically`).
@@ -107,6 +107,6 @@ kind: overview
 ## Limits
 
 - An estate class has a code of its own: a built-in class is not redefined, nor does an estate class take a facet away from one.
-- `merge` joins by serial only; a join by register code across two registers is not offered.
+- `merge` joins by the estate's identification rules; an estate without rules joins by serial alone.
 - The identity index holds one asset per key: before a merge, a serial two assets carry answers with the one written last.
 - The SAM and DCIM data of an asim store stay with asim; `migrate --from asim` takes the assets, relationships and their records.
