@@ -58,13 +58,18 @@ fn on(v: Option<String>) -> bool {
     v.is_some_and(|v| matches!(v.trim(), "true" | "on" | "1" | "yes"))
 }
 
-/// On when the estate's file or the environment says so.
+/// On when the estate's file or the environment says so, or when the asset
+/// management whose register this is keeps them apart (`eamp.tenants.separate`).
 pub fn separate() -> bool {
-    on(estate(SEPARATE)) || on(std::env::var(SEPARATE).ok())
+    on(estate(SEPARATE)) || on(std::env::var(SEPARATE).ok()) || usrl_lib::tenants::separate()
 }
 
-/// The roles that work in every organisation.
+/// The roles that work in every organisation: the asset management's where its
+/// switch alone keeps the registers apart.
 fn across() -> Vec<String> {
+    if !on(estate(SEPARATE)) && !on(std::env::var(SEPARATE).ok()) && usrl_lib::tenants::separate() {
+        return usrl_lib::tenants::across_roles();
+    }
     estate(ACROSS).unwrap_or_else(|| "admin,ao-platform-admin".into()).split(',').map(str::trim).filter(|r| !r.is_empty()).map(String::from).collect()
 }
 

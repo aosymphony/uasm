@@ -34,6 +34,10 @@ The register is one redb file, chosen in this order:
 - A value in the process environment wins over the file.
 - The two `asum.tenants` settings are the estate's: the process environment turns `asum.tenants.separate` on, never off, and `asum.tenants.across-roles` is read from the file only.
 
+## The organisations of the asset management
+
+`eamp.tenants.separate`, the one switch of the whole asset management suite, gives every organisation its own register here too, as `asum.tenants.separate` does; where it alone is on, `eamp.tenants.across-roles` names the roles that work in every organisation. The rules are in the suite's `configs.md` (aoex-eamp), section "Organisations kept apart".
+
 ## Environment variables
 
 | Variable | Read by | Effect |

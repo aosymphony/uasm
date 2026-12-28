@@ -144,4 +144,15 @@ fn an_account_reads_and_changes_the_register_of_its_own_organisation_only() {
     // one register for the estate: an organisation cannot be named
     std::fs::write(e.root.join("home/config/asum/asum.env"), "AO_ASUM_TENANTS_SEPARATE=false\n").unwrap();
     e.refused(&ann, &["list", "--tenant", "acme"], "ASUM9050E");
+
+    // the asset management's switch keeps its registers apart too, with its roles
+    std::fs::create_dir_all(e.root.join("home/config/eamp")).unwrap();
+    let suite = |s: &str| std::fs::write(e.root.join("home/config/eamp/eamp.env"), s).unwrap();
+    suite("AO_EAMP_TENANTS_SEPARATE=true\n");
+    let a = e.asum(&ann, &["list"]);
+    assert!(a.contains("web-01") && !a.contains("db-01"), "{a}");
+    e.refused(&ann, &["list", "--tenant", "globex"], "ASUM9052E");
+    e.asum(&boss, &["list", "--tenant", "globex"]);
+    suite("AO_EAMP_TENANTS_SEPARATE=true\nAO_EAMP_TENANTS_ACROSS_ROLES=nobody\n");
+    e.refused(&boss, &["list", "--tenant", "globex"], "ASUM9051E");
 }
