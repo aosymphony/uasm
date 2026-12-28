@@ -58,6 +58,9 @@ messages:
   9056:
     severity: E
     text: "{command} reads another store by its path: where the organisations are kept apart, only a role across them runs it"
+  9057:
+    severity: E
+    text: "--tenant {tenant} and --store {store} are both given: name the organisation or the store, not both"
   # ── what a verb did ──────────────────────────────────────────────
   1001:
     severity: S

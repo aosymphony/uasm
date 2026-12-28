@@ -125,6 +125,8 @@ fn an_account_reads_and_changes_the_register_of_its_own_organisation_only() {
     e.refused(&ann, &["ingest", "--files", &fixture("web-01.json"), "--tenant", "globex"], "ASUM9052E");
     e.refused(&ann, &["list", "--store", globex.to_str().unwrap()], "ASUM9053E");
     e.refused(&ann, &["list", "--tenant", "../globex"], "ASUM9054E");
+    // both named: refused, also where both are its own
+    e.refused(&ann, &["list", "--tenant", "acme", "--store", globex.to_str().unwrap()], "ASUM9057E");
     // a store taken in by its path is for the roles across the organisations
     e.refused(&ann, &["migrate", "--from", "asim", "--source", globex.to_str().unwrap()], "ASUM9056E");
     // the person's environment neither turns it off nor widens the roles
