@@ -392,7 +392,7 @@ impl Common {
     /// estate keeps its organisations apart, the organisation's beside it
     /// (the account decides; a refusal ends the run).
     fn path(&self) -> PathBuf {
-        tenants::store(asum_stor::default_path(), self.store.as_deref())
+        tenants::ORGANISATIONS.store(asum_stor::default_path(), self.store.as_deref())
     }
     /// Open the store for a write (created when absent).
     fn open(&self) -> AsumStore {
@@ -1552,7 +1552,7 @@ fn migrate_source(v: &str) -> Result<String, String> {
 fn migrate(a: MigrateArgs) {
     let s = if a.real { a.common.open_for_write("asum") } else { a.common.open_read() };
     // a store taken in by its path: across the organisations only
-    tenants::across_only("migrate");
+    tenants::ORGANISATIONS.across_only("migrate");
     let r = match a.from.as_str() {
         "aspm" => s.migrate_from_aspm(&a.source, a.real),
         _ => s.migrate_from_asim(&a.source, a.real),
@@ -2221,7 +2221,7 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let cli = command_spec::clap_bridge::parse_nested_help_from::<Cli, _, _>(argv);
-    tenants::set_flag(&cli.tenant);
+    tenants::ORGANISATIONS.set_flag(&cli.tenant);
     match cli.cmd {
         Cmd::Ingest(a) => ingest(a),
         Cmd::Show(a) => show(a),
@@ -2525,9 +2525,10 @@ mod tests {
     #[test]
     fn the_message_catalog_parses_and_carries_every_number_the_code_emits() {
         let cat = msgh_lib::Catalog::from_yaml(MSG_CATALOG).expect("the catalog parses");
-        // the organisations kept apart say theirs from tenants.rs
-        let src = [include_str!("main.rs"), include_str!("tenants.rs")].concat();
-        let mut numbers: Vec<u16> = Vec::new();
+        let src = include_str!("main.rs");
+        // the organisations kept apart say theirs from the accounts' library
+        let shared: Vec<u16> = usrl_lib::organisations::NUMBERS.into_iter().chain([usrl_lib::organisations::ACROSS_ONLY]).collect();
+        let mut numbers: Vec<u16> = shared.clone();
         for pat in ["msg(", "fail(", "refuse("] {
             for (i, _) in src.match_indices(pat) {
                 let rest = &src[i + pat.len()..];
@@ -2540,7 +2541,7 @@ mod tests {
                 }
             }
         }
-        assert!(numbers.len() > 20, "the emitted numbers were not found: {numbers:?}");
+        assert!(numbers.len() > 20 + shared.len(), "the emitted numbers were not found: {numbers:?}");
         for n in numbers {
             assert!(cat.messages.contains_key(&n), "message {n} is emitted but not in the catalog");
         }
@@ -2548,7 +2549,7 @@ mod tests {
         // block (8120–8129) every family carries, which the shared router of
         // ao-clap (command_spec::dry_run) emits, not this file
         for n in cat.messages.keys().filter(|n| !(8120..=8129).contains(*n)) {
-            assert!(src.contains(&format!("{n}")), "message {n} is catalogued but never emitted");
+            assert!(shared.contains(n) || src.contains(&format!("{n}")), "message {n} is catalogued but never emitted");
         }
     }
 }
