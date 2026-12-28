@@ -122,7 +122,7 @@ impl KvStore for SharedKv {
         "shared"
     }
     fn capabilities(&self) -> Capabilities {
-        Capabilities::default()
+        Capabilities { transactions: true, delete_range: false, snapshots: false, watch: false, raft: true, distributed: true }
     }
     fn cf(&self, name: &str) -> KvResult<ColumnFamily> {
         Ok(ColumnFamily::new(name))
