@@ -83,6 +83,7 @@ pub mod records;
 pub mod renamed_families;
 pub mod rules;
 pub mod servicemap;
+pub mod shared;
 pub mod split;
 pub mod staged;
 pub mod subscriptions;
@@ -164,6 +165,11 @@ pub fn default_path() -> PathBuf {
             PathBuf::from(data).join("asum").join("asum.redb")
         }
     }
+}
+
+/// Is the register at `path` one the nodes hold together, not a file?
+pub fn is_shared(path: &std::path::Path) -> bool {
+    fndn_prim::shared::holds(path).unwrap_or(false)
 }
 
 /// A variable's value in an environment file (`NAME=…` or `export
@@ -279,6 +285,10 @@ impl AsumStore {
 
     /// Open (or create) an embedded redb store at `path`.
     pub fn open(path: impl AsRef<Path>) -> AssetResult<Self> {
+        // the register the nodes hold together, where the estate has one
+        if fndn_prim::shared::holds(path.as_ref()).map_err(backend)? {
+            return Self::new(shared::SharedKv::open(path.as_ref()).map_err(backend)?);
+        }
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

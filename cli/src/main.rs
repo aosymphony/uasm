@@ -408,7 +408,8 @@ impl Common {
     /// Open the store for a read: a store that does not exist yet reads
     /// as an empty one, and a read never creates it.
     fn open_read(&self) -> AsumStore {
-        if self.path().exists() {
+        // an error of the store is said by the opening
+        if fndn_prim::shared::exists(&self.path()).unwrap_or(true) {
             self.open()
         } else {
             AsumStore::in_memory().unwrap_or_else(|e| store_failed(e))
