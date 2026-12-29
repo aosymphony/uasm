@@ -283,8 +283,15 @@ impl AsumStore {
         Self::new(Arc::new(fndn_kv_stor_prs::mock::MockKvStore::new()))
     }
 
-    /// Open (or create) an embedded redb store at `path`.
+    /// Open (or create) an embedded redb store at `path`. One process at a
+    /// time holds the file (a listing, a discovery, a dashboard of the
+    /// console): its moment is waited out, up to [`fndn_kv_embedded::HELD_AT_MOST`].
     pub fn open(path: impl AsRef<Path>) -> AssetResult<Self> {
+        Self::open_within(path, fndn_kv_embedded::HELD_AT_MOST)
+    }
+
+    /// [`Self::open`] that waits `at_most` for another holder of the file.
+    pub fn open_within(path: impl AsRef<Path>, at_most: std::time::Duration) -> AssetResult<Self> {
         // the register the nodes hold together, where the estate has one
         if fndn_prim::shared::holds(path.as_ref()).map_err(backend)? {
             return Self::new(shared::SharedKv::open(path.as_ref()).map_err(backend)?);
@@ -293,10 +300,11 @@ impl AsumStore {
             .enable_all()
             .build()
             .map_err(backend)?;
+        let turn = fndn_kv_embedded::EmbeddedKv::open_in_turn(path.as_ref(), &["default"], true, at_most);
         let kv = if tokio::runtime::Handle::try_current().is_ok() {
-            tokio::task::block_in_place(|| rt.block_on(fndn_kv_embedded::EmbeddedKv::open(path)))
+            tokio::task::block_in_place(|| rt.block_on(turn))
         } else {
-            rt.block_on(fndn_kv_embedded::EmbeddedKv::open(path))
+            rt.block_on(turn)
         }
         .map_err(backend)?;
         // Rebuild with the shared runtime (new() creates its own).
@@ -1221,6 +1229,41 @@ mod tests {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         assert_eq!(rt.block_on(s.cmdb.impacted_by(&hid)).unwrap().len(), 1);
         assert_eq!(s.events(&hid).unwrap().iter().map(|e| e.what.as_str()).collect::<Vec<_>>(), ["created", "related"], "the log persists");
+    }
+
+    /// One process at a time holds the file. The second one waits for it: a
+    /// renewal keyed in while a listing reads is saved, not refused.
+    #[test]
+    fn a_register_held_for_a_moment_is_waited_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("one.redb");
+        let held = AsumStore::open(&path).unwrap();
+        let other = std::thread::spawn({
+            let path = path.clone();
+            move || {
+                let s = AsumStore::open(&path).map_err(|e| e.to_string())?;
+                s.put_asset(host("db.example.com", "db")).map_err(|e| e.to_string())
+            }
+        });
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(held);
+        assert!(other.join().unwrap().is_ok(), "the second one had its turn");
+        assert_eq!(AsumStore::open(&path).unwrap().stats().unwrap().asset_count, 1);
+    }
+
+    /// Held for good, or no register at all: said, not waited for without end.
+    #[test]
+    fn a_register_that_stays_held_is_said() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("one.redb");
+        let _held = AsumStore::open(&path).unwrap();
+        let start = std::time::Instant::now();
+        let e = AsumStore::open_within(&path, std::time::Duration::from_millis(200)).err().unwrap().to_string();
+        assert!(e.contains("already open"), "{e}");
+        assert!(start.elapsed() < std::time::Duration::from_secs(10));
+        let start = std::time::Instant::now();
+        assert!(AsumStore::open(dir.path()).is_err(), "a folder is no register");
+        assert!(start.elapsed() < std::time::Duration::from_secs(5), "another error is not waited for");
     }
 
     /// A switch as its driver wrote it before it read the serial (keyed on
