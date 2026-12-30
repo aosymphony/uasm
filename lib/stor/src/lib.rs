@@ -172,6 +172,12 @@ pub fn is_shared(path: &std::path::Path) -> bool {
     fndn_prim::shared::holds(path).unwrap_or(false)
 }
 
+/// Is there a register at `path` — as a file, or among the nodes? A store
+/// that does not answer counts as there: the opening says what is wrong.
+pub fn is_there(path: &std::path::Path) -> bool {
+    fndn_prim::shared::exists(path).unwrap_or(true)
+}
+
 /// A variable's value in an environment file (`NAME=…` or `export
 /// NAME=…`; the last active line wins, quotes stripped, comments skipped,
 /// empty = not set).
@@ -291,6 +297,16 @@ impl AsumStore {
     /// console): its moment is waited out, up to [`fndn_kv_embedded::HELD_AT_MOST`].
     pub fn open(path: impl AsRef<Path>) -> AssetResult<Self> {
         Self::open_within(path, fndn_kv_embedded::HELD_AT_MOST)
+    }
+
+    /// The store file itself, or the register the nodes hold together:
+    /// where a feeder keeps tables of its own beside the register's
+    /// ([`Self::new`] puts the register over it). Waits like [`Self::open`].
+    pub async fn open_kv(path: impl AsRef<Path>) -> AssetResult<Arc<dyn KvStore>> {
+        if fndn_prim::shared::holds(path.as_ref()).map_err(backend)? {
+            return Ok(shared::SharedKv::open(path.as_ref()).map_err(backend)?);
+        }
+        Ok(fndn_kv_embedded::EmbeddedKv::open_in_turn(path.as_ref(), &["default"], true, fndn_kv_embedded::HELD_AT_MOST).await.map_err(backend)?)
     }
 
     /// [`Self::open`] that waits `at_most` for another holder of the file.
