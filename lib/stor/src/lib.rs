@@ -85,6 +85,7 @@ pub mod renamed_families;
 pub mod rules;
 pub mod servicemap;
 pub mod shared;
+pub mod sightings;
 pub mod split;
 pub mod staged;
 pub mod subscriptions;
@@ -221,6 +222,8 @@ pub struct AsumStore {
     pub(crate) records: ColumnFamily,
     /// The register's own documents: kind ‖ 0 ‖ id → JSON ([`documents`]).
     pub(crate) documents: ColumnFamily,
+    /// How many sightings a record keeps ([`sightings`]).
+    pub(crate) sightings_kept: usize,
     /// `true` for a staging view: a nested [`AsumStore::atomically`] runs
     /// inside the transaction it is already in.
     in_txn: bool,
@@ -282,6 +285,7 @@ impl AsumStore {
             writer: Mutex::new(Writer { family: "asum".into(), by: None }),
             records,
             documents,
+            sightings_kept: sightings::kept(),
             in_txn: false,
             rt: Some(rt),
         })
@@ -362,6 +366,7 @@ impl AsumStore {
         let out = {
             let mut view = AsumStore::new(overlay.clone())?;
             view.in_txn = true;
+            view.sightings_kept = self.sightings_kept;
             *view.writer.lock() = self.writer.lock().clone();
             f(&view)?
         };
@@ -640,6 +645,7 @@ impl AsumStore {
         for record in sec.provenance.clone() {
             prim.add_sighting(record);
         }
+        sightings::limit(&mut prim.provenance, self.sightings_kept);
         for tag in &sec.tags {
             prim.tags.insert(tag.clone());
         }
@@ -867,6 +873,7 @@ impl AsumStore {
                 for record in asset.provenance {
                     existing.add_sighting(record);
                 }
+                sightings::limit(&mut existing.provenance, self.sightings_kept);
                 for alias in asset.aliases {
                     existing.add_alias(alias);
                 }
@@ -992,6 +999,7 @@ impl AssetStore for AsumStore {
                 for record in rel.provenance {
                     existing.add_sighting(record);
                 }
+                sightings::limit(&mut existing.provenance, self.sightings_kept);
                 (existing, false)
             }
             None => (rel, true),
