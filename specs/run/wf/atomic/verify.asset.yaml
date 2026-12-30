@@ -5,6 +5,7 @@
 name: verify asset
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   Check that the stored asset is what its event log says — every event keeps the asset as it left it; a write that left no event shows as drift. Changes nothing
 runner: shell

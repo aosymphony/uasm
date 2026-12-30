@@ -5,6 +5,7 @@
 name: deliver events
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   Deliver the register events the outbox holds to their subscriptions; a delivered event leaves the outbox, a failed one stays and is counted. A changing command delivers by itself after its commit; this is the retry
 runner: shell

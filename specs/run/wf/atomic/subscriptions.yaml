@@ -5,6 +5,7 @@
 name: subscriptions
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   The subscriptions: which register events go where, and what is still queued for each
 runner: shell
