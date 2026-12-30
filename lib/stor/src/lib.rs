@@ -182,6 +182,9 @@ pub fn env_file_value(file: &std::path::Path, name: &str) -> Option<String> {
 }
 
 /// Who writes: the family an event names, and the account behind it.
+/// The marks of the steps whose work is in the register ([`AsumStore::once`]).
+const ONCE: &str = "once";
+
 #[derive(Debug, Clone)]
 pub(crate) struct Writer {
     pub family: String,
@@ -357,6 +360,36 @@ impl AsumStore {
     /// (aspm, asim) writes a whole change of its own this way.
     pub fn atomically<T>(&self, f: impl FnOnce(&AsumStore) -> AsumResult<T>) -> AsumResult<T> {
         self.staged(true, f)
+    }
+
+    /// [`AsumStore::atomically`] ONCE for a step of a workflow run: the mark of
+    /// `work` lands in the same transaction as what `f` writes, so a repeated
+    /// start finds it and writes nothing; the answer is the first start's.
+    /// Without `work` (a person's call) it is `atomically`.
+    pub fn once<T: serde::Serialize + serde::de::DeserializeOwned>(&self, work: Option<&fndn_prim::once::Work>, f: impl FnOnce(&AsumStore) -> AsumResult<T>) -> AsumResult<(T, bool)> {
+        use fndn_prim::once::Once;
+        let Some(w) = work else { return self.atomically(f).map(|t| (t, false)) };
+        let done = w.in_database(
+            |id| self.document::<String>(ONCE, id).map_err(AsumError::from),
+            |id| {
+                self.atomically(|s| {
+                    if s.document::<String>(ONCE, id)?.is_some_and(|m| w.result(&m).is_some()) {
+                        return Err(AsumError::Refused("an earlier start of this step has done it".into()));
+                    }
+                    let t = f(s)?;
+                    let text = serde_json::to_string(&t).map_err(|e| AsumError::from(backend(e)))?;
+                    s.put_document(ONCE, id, &w.mark(&text))?;
+                    for old in s.documents_of::<String>(ONCE)?.iter().filter_map(|m| fndn_prim::once::old(m)) {
+                        s.delete_document(ONCE, &old)?;
+                    }
+                    Ok(t)
+                })
+            },
+        )?;
+        match done {
+            Once::Done(t) => Ok((t, false)),
+            Once::Already(text) => Ok((serde_json::from_str(&text).map_err(|e| AsumError::from(backend(e)))?, true)),
+        }
     }
 
     /// Ingest one call's assets and relationships ALL-OR-NOTHING: every

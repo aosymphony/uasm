@@ -1643,21 +1643,26 @@ fn netbox_type(p: &std::path::Path) -> (String, String, String, Value) {
 fn import_models(a: ImportModelsArgs) {
     let types: Vec<(String, (String, String, String, Value))> = a.files.iter().map(|f| (f.display().to_string(), netbox_type(f))).collect();
     let s = a.common.open_for_write("asum");
-    let (mut new, mut again) = (0usize, 0usize);
-    let rows = s
-        .atomically(|v| {
-            let mut rows = Vec::new();
+    // rows and mark in one transaction: a repeated start of the step does not
+    // write over a definition somebody has changed since
+    let work = fndn_prim::once::Work::here("asum import models");
+    let ((rows, new, again), already) = s
+        .once(work.as_ref(), |v| {
+            let (mut rows, mut new, mut again) = (Vec::new(), 0usize, 0usize);
             for (file, (maker, model, part, specs)) in &types {
                 let (m, existed) = v.define_model(maker, model, part, specs.clone(), file)?;
                 if existed { again += 1 } else { new += 1 }
                 rows.push(m);
             }
-            Ok(rows)
+            Ok((rows, new, again))
         })
         .unwrap_or_else(|e| match e {
             AsumError::Refused(why) => fail(1135, &[("reason", &why)]),
             e => asum_failed(e),
         });
+    if already {
+        eprintln!("{}", fndn_prim::once::ALREADY);
+    }
     msg(1092, &[("files", &a.files.len().to_string()), ("new", &new.to_string()), ("again", &again.to_string())]);
     let text = rows.iter().map(|m| format!("{:<28} {:<32} {}", m.manufacturer, m.model, m.part_number)).collect::<Vec<_>>().join("\n");
     a.common.report(&serde_json::to_value(&rows).unwrap_or_default(), &text);
@@ -2184,6 +2189,10 @@ fn render_man(cmd: &clap::Command, out: &std::path::Path, prefix: Option<&str>, 
     }
 }
 
+/// The commands whose effect is wrapped (`fndn_prim::once`): a repeated start
+/// of a workflow step finds its own mark.
+const RECOGNISE_THEMSELVES: &[(&str, &str)] = &[("import models", "recognises-itself")];
+
 fn gen_specs_cli(a: GenSpecsCliArgs) {
     let spec = command_spec::clap_bridge::dump(&Cli::command(), "asum", "aoex-asum", true);
     let yaml = serde_yaml::to_string(&spec).unwrap_or_else(|e| {
@@ -2193,6 +2202,7 @@ fn gen_specs_cli(a: GenSpecsCliArgs) {
     // `set` has subcommands: stamped `compiled: true` (the structural
     // default) so the surface codegen knows its kind
     let yaml = command_spec::stamp_kind_markers(&yaml, &[], &[]);
+    let yaml = command_spec::stamp_after_loss(&yaml, RECOGNISE_THEMSELVES);
     if let Some(d) = a.out.parent().filter(|d| !d.as_os_str().is_empty()) {
         let _ = std::fs::create_dir_all(d);
     }

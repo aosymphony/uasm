@@ -5,6 +5,7 @@
 name: list identification-rule
 kind: atomic
 group: survey
+after_loss: repeatable
 description: |-
   The estate's identification rules in the order they are asked, the values that say nothing, and the fields with an authority
 runner: shell

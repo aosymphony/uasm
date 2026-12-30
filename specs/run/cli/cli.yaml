@@ -919,6 +919,7 @@ commands:
           Import models into the catalogue from the device-type files of
           the NetBox library (YAML: manufacturer, model, part_number, the
           rest as the specifications), every file or none
+        after_loss: recognises-itself
         parameters:
           files:
             help: |-

@@ -5,6 +5,7 @@
 name: verify history
 kind: atomic
 group: execute
+after_loss: repeatable
 description: |-
   Check that an asset's event log is as it was written: every event is sealed with the hash of the one before it and of the state it left; a changed or missing event or state is found. Changes nothing
 runner: shell

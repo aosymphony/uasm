@@ -5,6 +5,7 @@
 name: import models
 kind: atomic
 group: execute
+after_loss: recognises-itself
 description: |-
   Import models into the catalogue from the device-type files of the NetBox library (YAML: manufacturer, model, part_number, the rest as the specifications), every file or none
 runner: shell

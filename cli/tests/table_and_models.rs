@@ -14,6 +14,10 @@ fn fixture(name: &str) -> String {
 
 /// (ok, stdout, stderr) of one `aoex-asum` run in the scratch directory.
 fn asum(t: &Path, args: &[&str]) -> (bool, String, String) {
+    asum_as(t, args, &[])
+}
+
+fn asum_as(t: &Path, args: &[&str], env: &[(&str, &str)]) -> (bool, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_aoex-asum"));
     c.args(args)
         .current_dir(t)
@@ -23,9 +27,10 @@ fn asum(t: &Path, args: &[&str]) -> (bool, String, String) {
         .env("AO_ROLES_FILE", t.join("no-roles.yaml"))
         .env("ASUM_COMPILED", "1")
         .env("AO_MODE", "human");
-    for k in ["AO_SESSION", "AO_OUTPUT", "AO_DRY_RUN", "AO_TENANT", "AO_ASUM_STORAGE_REGISTER", "AO_ASUM_TENANTS_SEPARATE", "AO_WF_STEP"] {
+    for k in ["AO_SESSION", "AO_OUTPUT", "AO_DRY_RUN", "AO_TENANT", "AO_ASUM_STORAGE_REGISTER", "AO_ASUM_TENANTS_SEPARATE", "AO_WF_STEP", "AO_RUN_ID", "AO_STEP_PATH", "AO_STEP_ATTEMPT", "AO_STEP_OWN_MARK"] {
         c.env_remove(k);
     }
+    c.envs(env.iter().copied());
     let o = c.output().expect("run aoex-asum");
     (o.status.success(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
 }
@@ -104,4 +109,35 @@ fn import_models_from_netbox_device_type_files_makes_models_of_their_manufacture
     std::fs::write(&bad, "slug: x\n").unwrap();
     let (ok_, _, err) = asum(&t, &["import", "models", "--files", &bad.display().to_string(), "--store", &store]);
     assert!(!ok_ && err.contains("ASUM1136E"), "{err}");
+}
+
+/// A STEP OF A WORKFLOW THAT IS STARTED AGAIN writes nothing into the register:
+/// the model somebody defined anew since the first start stays, and the answer
+/// is the first start's. Counted by the register itself.
+#[test]
+fn a_repeated_start_of_a_step_imports_no_models_again() {
+    let (_d, t) = scratch();
+    let store = t.join("m.db").display().to_string();
+    let file = t.join("x1.yaml");
+    std::fs::write(&file, "manufacturer: Acme\nmodel: X1\npart_number: P1\nu_height: 1\n").unwrap();
+    let import = ["import", "models", "--files", file.to_str().unwrap(), "--store", &store];
+    let start = |step: &str, n: &str| {
+        let (ok, out, err) = asum_as(&t, &import, &[("AO_RUN_ID", "r1"), ("AO_STEP_PATH", step), ("AO_STEP_ATTEMPT", n), ("AO_STEP_OWN_MARK", "1")]);
+        assert!(ok, "{err}");
+        (out, err)
+    };
+    let height = || json(&t, &["models", "--manufacturer", "acme", "--store", &store])["models"][0]["specs"]["u_height"].as_i64();
+    let (first, _) = start("load", "1");
+    assert_eq!(height(), Some(1));
+    // somebody defines it anew
+    let specs = t.join("specs.yaml");
+    std::fs::write(&specs, "u_height: 2\n").unwrap();
+    ok(&t, &["define", "model", "--manufacturer", "Acme", "--model", "X1", "--part-number", "P1", "--specs", specs.to_str().unwrap(), "--store", &store]);
+    assert_eq!(height(), Some(2));
+    let (again, said) = start("load", "2");
+    assert!(said.contains("already done"), "{said}");
+    assert_eq!((height(), again), (Some(2), first), "the repeated start wrote over what was defined since");
+    // another step, and a call by hand, do it
+    start("load-more", "1");
+    assert_eq!(height(), Some(1));
 }

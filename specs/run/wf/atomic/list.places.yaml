@@ -5,6 +5,7 @@
 name: list places
 kind: atomic
 group: survey
+after_loss: repeatable
 description: |-
   The places — sites, buildings, floors, rooms, zones — each under the one it lies in, with the assets at it and in all of it
 runner: shell
