@@ -26,6 +26,7 @@ The register is one redb file, chosen in this order:
 | Key | File | Variable | Effect |
 |---|---|---|---|
 | `asum.storage.register` | `$AO_HOME/config/asum/asum.env` | `AO_ASUM_STORAGE_REGISTER` | the register every command opens by default, and the default of asim when it writes into it |
+| `asum.sightings.kept` | `$AO_HOME/config/asum/asum.env` | `AO_ASUM_SIGHTINGS_KEPT` | how many sightings an asset keeps: the newest, and always the first record, the entries by hand and the newest of each source and observer |
 | `asum.runs.wl-launch` | `$AO_HOME/config/asum/runs.env` | `AO_ASUM_RUNS_WL_LAUNCH` | how a run of asum reaches wlen: default · daemon · spawn |
 | `asum.runs.wl-fast` | `$AO_HOME/config/asum/runs.env` | `AO_ASUM_RUNS_WL_FAST` | whether wlen runs asum's steps fast: default · yes · no |
 | `asum.tenants.separate` | `$AO_HOME/config/asum/asum.env` | `AO_ASUM_TENANTS_SEPARATE` | `true`: every organisation of the estate has a register of its own, `tenants/<organisation>/asum.redb` beside the estate's, and an account works only in its own organisation's; default `false` |
@@ -43,6 +44,7 @@ The register is one redb file, chosen in this order:
 | Variable | Read by | Effect |
 |---|---|---|
 | `AO_ASUM_STORAGE_REGISTER` | the CLI | the store |
+| `AO_ASUM_SIGHTINGS_KEPT` | every writer into the register | how many sightings a record keeps (200) |
 | `AO_DATA` | the CLI | the data root: the default store, the account store (default `/dat/ao`) |
 | `AO_USERS_FILE` | the account gate | the account plane's users file; accounts are enrolled when it holds `[[users]]` |
 | `AO_SESSION` | the account gate | the caller's session; required for a changing command on an estate with accounts |

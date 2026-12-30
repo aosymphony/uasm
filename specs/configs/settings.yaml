@@ -29,6 +29,27 @@ settings:
       - { value: "", gives: "the register under $AO_DATA" }
       - { value: /srv/asum/asum.redb, gives: "the register on a volume of its own" }
     applies: [next-command]
+  - key: asum.sightings.kept
+    group: storage
+    scope: estate
+    store: env-file
+    file: config/asum/asum.env
+    env: AO_ASUM_SIGHTINGS_KEPT
+    label: Sightings kept per asset
+    type: int
+    default: 200
+    help: >-
+      How many sightings an asset and a relationship keep: the newest ones.
+      Besides them the first record, every entry by hand and the newest
+      sighting of each source and observer always stay, and so do the first
+      and the last moment the asset was seen. A sighting beyond the limit
+      goes with the next one that is written; what a sighting changed stays
+      in the history of the asset. Read from the environment
+      (AO_ASUM_SIGHTINGS_KEPT), else $AO_HOME/config/asum/asum.env.
+    examples:
+      - { value: "200", gives: "a scan every hour is kept for about eight days" }
+      - { value: "2000", gives: "a longer trail; every scan writes a larger record" }
+    applies: [next-command]
   - key: asum.runs.wl-launch
     group: runs
     scope: estate

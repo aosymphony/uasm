@@ -7,14 +7,16 @@
 //! its `merged-into` event — with only the named keys; its events go on.
 //! Keys that came no other way make a new asset of the same kind, named
 //! after the asset and the first key.
-//! The asset split keeps its facets, its records and its relationships;
+//! Its register record (owner, state) and the records the merge took from
+//! it come back with it.
+//! The asset split keeps its facets, its other records and its relationships;
 //! both get an event (`split` on it, `split-from` on the other).
 
 use ifas_entity::{Asset, AssetId, DiscoverySource, Fabric, IdentityKey, ProvenanceRecord};
 use serde::{Deserialize, Serialize};
 
 use crate::events::parse_hex_id;
-use crate::{AsumError, AsumResult, AsumStore};
+use crate::{backend, AsumError, AsumResult, AsumStore};
 
 /// What a split did, or would do.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -73,6 +75,7 @@ impl AsumStore {
         }
         // the asset a merge took in with these keys, as the merge found it
         let mut restored = None;
+        let mut given_back = serde_json::Value::Null;
         for e in self.events(id)?.iter().rev().filter(|e| e.what == "merged") {
             let Some(abs) = e.data.get("absorbed").and_then(|v| v.as_str()).and_then(parse_hex_id) else { continue };
             let Some(into) = self.events(&abs)?.into_iter().rev().find(|x| x.what == "merged-into") else { continue };
@@ -81,6 +84,7 @@ impl AsumStore {
             }
             if let Some(Some(before)) = self.state_at(&abs, into.seq - 1)? {
                 if keys.contains(&before.primary_identity) && self.read_asset(&abs)?.is_none() {
+                    given_back = into.data;
                     restored = Some(before);
                     break;
                 }
@@ -113,6 +117,7 @@ impl AsumStore {
         asset.aliases.retain(|k| !keys.contains(k));
         self.write_asset(&asset)?;
         self.write_asset(&new)?;
+        self.give_back(&asset.id, &new.id, &given_back)?;
         let labels: Vec<String> = keys.iter().map(|k| k.label()).collect();
         self.append_event(&asset.id, "split", serde_json::json!({ "into": new.id.to_hex(), "keys": labels }))?;
         self.append_event(&new.id, "split-from", serde_json::json!({ "from": asset.id.to_hex(), "keys": labels, "restored": is_restored }))?;
@@ -125,6 +130,27 @@ impl AsumStore {
             keys: labels,
             restored: is_restored,
         })
+    }
+
+    /// What a merge took from an asset, back to it: its register record and
+    /// its records (`said`: the data of its `merged-into` event; a merge
+    /// from before these were named gives nothing back). A record changed
+    /// since the merge comes back as it is now.
+    fn give_back(&self, from: &AssetId, to: &AssetId, said: &serde_json::Value) -> AsumResult<()> {
+        if let Ok(Some(m)) = serde_json::from_value::<Option<asfm_asset::ManagedAsset>>(said["register"].clone()) {
+            self.wait(self.register.put(&m)).map_err(backend)?;
+        }
+        for r in said["records"].as_array().into_iter().flatten() {
+            let (Some(d), Some(k)) = (r["discipline"].as_str(), r["key"].as_str()) else { continue };
+            // the asset that stayed kept its own record where both had one
+            let both = r["both"] == true;
+            let now = if both { None } else { self.record(from, d, k)? };
+            self.put_record(to, d, k, now.as_ref().unwrap_or(&r["value"]))?;
+            if now.is_some() {
+                self.delete_record(from, d, k)?;
+            }
+        }
+        Ok(())
     }
 }
 

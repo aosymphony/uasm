@@ -63,6 +63,7 @@ use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+mod byhand;
 pub mod classes;
 pub mod cobie;
 pub mod contracts;
@@ -84,6 +85,7 @@ pub mod renamed_families;
 pub mod rules;
 pub mod servicemap;
 pub mod shared;
+pub mod sightings;
 pub mod split;
 pub mod staged;
 pub mod subscriptions;
@@ -172,6 +174,12 @@ pub fn is_shared(path: &std::path::Path) -> bool {
     fndn_prim::shared::holds(path).unwrap_or(false)
 }
 
+/// Is there a register at `path` — as a file, or among the nodes? A store
+/// that does not answer counts as there: the opening says what is wrong.
+pub fn is_there(path: &std::path::Path) -> bool {
+    fndn_prim::shared::exists(path).unwrap_or(true)
+}
+
 /// A variable's value in an environment file (`NAME=…` or `export
 /// NAME=…`; the last active line wins, quotes stripped, comments skipped,
 /// empty = not set).
@@ -214,6 +222,8 @@ pub struct AsumStore {
     pub(crate) records: ColumnFamily,
     /// The register's own documents: kind ‖ 0 ‖ id → JSON ([`documents`]).
     pub(crate) documents: ColumnFamily,
+    /// How many sightings a record keeps ([`sightings`]).
+    pub(crate) sightings_kept: usize,
     /// `true` for a staging view: a nested [`AsumStore::atomically`] runs
     /// inside the transaction it is already in.
     in_txn: bool,
@@ -275,6 +285,7 @@ impl AsumStore {
             writer: Mutex::new(Writer { family: "asum".into(), by: None }),
             records,
             documents,
+            sightings_kept: sightings::kept(),
             in_txn: false,
             rt: Some(rt),
         })
@@ -291,6 +302,16 @@ impl AsumStore {
     /// console): its moment is waited out, up to [`fndn_kv_embedded::HELD_AT_MOST`].
     pub fn open(path: impl AsRef<Path>) -> AssetResult<Self> {
         Self::open_within(path, fndn_kv_embedded::HELD_AT_MOST)
+    }
+
+    /// The store file itself, or the register the nodes hold together:
+    /// where a feeder keeps tables of its own beside the register's
+    /// ([`Self::new`] puts the register over it). Waits like [`Self::open`].
+    pub async fn open_kv(path: impl AsRef<Path>) -> AssetResult<Arc<dyn KvStore>> {
+        if fndn_prim::shared::holds(path.as_ref()).map_err(backend)? {
+            return Ok(shared::SharedKv::open(path.as_ref()).map_err(backend)?);
+        }
+        Ok(fndn_kv_embedded::EmbeddedKv::open_in_turn(path.as_ref(), &["default"], true, fndn_kv_embedded::HELD_AT_MOST).await.map_err(backend)?)
     }
 
     /// [`Self::open`] that waits `at_most` for another holder of the file.
@@ -345,6 +366,7 @@ impl AsumStore {
         let out = {
             let mut view = AsumStore::new(overlay.clone())?;
             view.in_txn = true;
+            view.sightings_kept = self.sightings_kept;
             *view.writer.lock() = self.writer.lock().clone();
             f(&view)?
         };
@@ -496,6 +518,62 @@ impl AsumStore {
         Ok(())
     }
 
+    /// The asset that answers for `id` today: `id` itself while the register
+    /// holds it, else the asset it was merged into (and so on, when that one
+    /// was merged too). An id nobody answers for is given back as it is.
+    pub fn resolve(&self, id: &AssetId) -> AssetResult<AssetId> {
+        let mut at = *id;
+        let mut seen = BTreeSet::new();
+        while self.read_asset(&at)?.is_none() {
+            // a circle in the log leads nowhere
+            if !seen.insert(at) {
+                return Ok(*id);
+            }
+            let last = self.events(&at)?.pop();
+            let into = last.filter(|e| e.what == "merged-into").and_then(|e| e.data.get("into").and_then(|v| v.as_str()).and_then(events::parse_hex_id));
+            match into {
+                Some(n) => at = n,
+                None => return Ok(*id),
+            }
+        }
+        Ok(at)
+    }
+
+    /// A SIGHTING OF AN ASSET THE REGISTER KEEPS UNDER ANOTHER ID — one that
+    /// was merged, or whose primary key was exchanged — is a sighting of
+    /// that asset: it takes its id and its primary key, and the key it came
+    /// with stays an alias. Without this the next discovery would bring a
+    /// merged asset back as a second one.
+    pub(crate) fn redirect(&self, asset: &mut Asset) -> AssetResult<()> {
+        if self.read_asset(&asset.id)?.is_some() {
+            return Ok(());
+        }
+        let mut home = self.resolve(&asset.id)?;
+        if home == asset.id {
+            // the primary key of another record: the record was re-keyed
+            match self.asset_by_identity(&asset.primary_identity)? {
+                Some(x) if x.primary_identity == asset.primary_identity => home = x.id,
+                _ => return Ok(()),
+            }
+        }
+        let Some(x) = self.read_asset(&home)? else { return Ok(()) };
+        asset.id = home;
+        let came_with = std::mem::replace(&mut asset.primary_identity, x.primary_identity.clone());
+        asset.aliases.retain(|k| *k != x.primary_identity);
+        if came_with != x.primary_identity {
+            asset.add_alias(came_with);
+            // the record has its name and its class: those of the one it
+            // took in are a merge's conflict, not news
+            if !byhand::says(asset) {
+                asset.name.clear();
+                if !x.class.is_empty() {
+                    asset.class.clear();
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn read_rel(&self, key: &[u8]) -> AssetResult<Option<Relationship>> {
         match self.wait(self.kv.get(&self.rels, key)).map_err(backend)? {
             Some(b) => Ok(Some(serde_json::from_slice(&b).map_err(backend)?)),
@@ -506,6 +584,38 @@ impl AsumStore {
     fn all_rels(&self) -> AssetResult<Vec<Relationship>> {
         let rows = self.wait(self.kv.scan(&self.rels, ScanRange::all())).map_err(backend)?;
         rows.iter().map(|(_, v)| serde_json::from_slice(v).map_err(backend)).collect()
+    }
+
+    /// Take an asset out, with everything the register keeps ABOUT it: its
+    /// keys (only those that still lead to it), its relationships, its CI,
+    /// its register record and the records of every discipline. Nothing is
+    /// left that names an asset which is not there.
+    fn delete_asset_in(&self, id: &AssetId) -> AssetResult<bool> {
+        let Some(asset) = self.read_asset(id)? else { return Ok(false) };
+        for k in std::iter::once(&asset.primary_identity).chain(asset.aliases.iter()) {
+            let k = k.canonical();
+            // a key another asset holds by now is that asset's
+            if self.wait(self.kv.get(&self.identity, k.as_bytes())).map_err(backend)?.is_some_and(|b| b.as_ref() == id.0.as_slice()) {
+                self.wait(self.kv.delete(&self.identity, k.as_bytes())).map_err(backend)?;
+            }
+        }
+        // relationship records touching this asset (+ graph edges via remove_ci)
+        for rel in self.all_rels()? {
+            if rel.from == *id || rel.to == *id {
+                self.wait(self.kv.delete(&self.rels, &Self::rel_key(&rel.from, &rel.to, rel.kind))).map_err(backend)?;
+            }
+        }
+        self.wait(self.cmdb.remove_ci(id)).map_err(backend)?;
+        self.wait(self.register.remove(id)).map_err(backend)?;
+        for (discipline, k, _) in self.records_on(id)? {
+            self.delete_record(id, &discipline, &k)?;
+        }
+        self.forget_by_hand(id)?;
+        self.wait(self.kv.delete(&self.assets, &id.0)).map_err(backend)?;
+        // the asset is RETIRED, not erased: its history stays, and the
+        // state before the retirement is the event before it (`list --at`)
+        self.append_event(id, "retired", serde_json::json!({ "name": asset.name, "key": asset.primary_identity.label() }))?;
+        Ok(true)
     }
 
     /// Point an identity key at `id` in the index.
@@ -535,6 +645,7 @@ impl AsumStore {
         for record in sec.provenance.clone() {
             prim.add_sighting(record);
         }
+        sightings::limit(&mut prim.provenance, self.sightings_kept);
         for tag in &sec.tags {
             prim.tags.insert(tag.clone());
         }
@@ -570,7 +681,13 @@ impl AsumStore {
         for alias in &sec.aliases {
             self.index_identity(alias, primary)?;
         }
-        // the secondary's per-discipline records move to the primary
+        // the secondary's per-discipline records move to the primary; what
+        // moved is named in the event, so a split can give it back
+        let mut records = Vec::new();
+        for (d, k, v) in self.records_on(secondary)? {
+            let both = self.record(primary, &d, &k)?.is_some();
+            records.push(serde_json::json!({ "discipline": d, "key": k, "value": v, "both": both }));
+        }
         conflicts.extend(self.move_records(secondary, primary)?);
         // the register record: a side somebody manages is kept over one
         // discovery only found (`Planned`, no owner)
@@ -578,14 +695,32 @@ impl AsumStore {
             self.wait(self.register.get(primary)).map_err(backend)?,
             self.wait(self.register.get(secondary)).map_err(backend)?,
         );
+        let ms_kept = serde_json::to_value(&ms).map_err(backend)?;
         let unmanaged = |m: &ManagedAsset| m.lifecycle == asfm_asset::Lifecycle::Planned && m.owner.is_none();
-        if let Some(mut m) = ms.filter(|m| !unmanaged(m)) {
+        if let Some(mut m) = ms.clone().filter(|m| !unmanaged(m)) {
             if mp.as_ref().is_none_or(unmanaged) {
                 m.asset_id = *primary;
                 m.name = prim.name.clone();
                 self.wait(self.register.put(&m)).map_err(backend)?;
             }
         }
+        if let (Some(p), Some(x)) = (mp.as_ref().filter(|m| !unmanaged(m)), ms.as_ref().filter(|m| !unmanaged(m))) {
+            // two managed records: the primary's word stays, and what the
+            // other one said is named — an owner only it had is taken over
+            match (&p.owner, &x.owner) {
+                (None, Some(o)) => {
+                    let mut m = p.clone();
+                    m.owner = Some(o.clone());
+                    self.wait(self.register.put(&m)).map_err(backend)?;
+                }
+                (Some(a), Some(b)) if a != b => conflicts.push(format!("owner: {a} kept, {b} dropped")),
+                _ => {}
+            }
+            if p.lifecycle != x.lifecycle {
+                conflicts.push(format!("state: {} kept, {} dropped", p.lifecycle, x.lifecycle));
+            }
+        }
+        self.merge_by_hand(primary, secondary, prim.class == sec.class)?;
         self.wait(self.register.move_disposal(secondary, primary)).map_err(backend)?;
         // remove the secondary entity (raw record and both records)
         self.wait(self.cmdb.remove_ci(secondary)).map_err(backend)?;
@@ -596,7 +731,11 @@ impl AsumStore {
         self.append_event(
             secondary,
             "merged-into",
-            serde_json::json!({ "into": primary.to_hex() }),
+            serde_json::json!({
+                "into": primary.to_hex(),
+                "register": ms_kept,
+                "records": records,
+            }),
         )?;
         self.append_event(
             primary,
@@ -687,10 +826,12 @@ impl AsumStore {
             alias.validate()?;
         }
         // Idempotent upsert: merge sightings/aliases into the existing
-        // record; the name, the class and the facets of the newer sighting
-        // win, and a sighting that is not older than what the record knows
-        // REFRESHES its tags and its meta ([`refresh_tags`],
-        // [`refresh_meta`]).
+        // record; the facets of the newer sighting win; a sighting that is not older than what the record knows
+        // REFRESHES its name, its class, its tags and its meta
+        // ([`refresh_tags`], [`refresh_meta`]) — the name and the class only
+        // while no person has given them ([`byhand`]).
+        let person = byhand::says(&asset);
+        let (named, classed) = (!asset.name.is_empty(), !asset.class.is_empty());
         let mut rekeyed = None;
         let mut refreshed = serde_json::Map::new();
         let (merged, created) = match self.read_asset(&asset.id)? {
@@ -732,14 +873,18 @@ impl AsumStore {
                 for record in asset.provenance {
                     existing.add_sighting(record);
                 }
+                sightings::limit(&mut existing.provenance, self.sightings_kept);
                 for alias in asset.aliases {
                     existing.add_alias(alias);
                 }
-                if !asset.name.is_empty() && asset.name != existing.name {
+                let held = self.by_hand(&existing)?;
+                let may = |held: bool| person || (current && !held);
+                if !asset.name.is_empty() && asset.name != existing.name && may(held.name) {
                     refreshed.insert("name".into(), serde_json::json!({ "from": existing.name, "to": asset.name }));
                     existing.name = asset.name;
                 }
-                if !asset.class.is_empty() && asset.class != existing.class {
+                // (an asset without a class takes the first one said)
+                if !asset.class.is_empty() && asset.class != existing.class && (existing.class.is_empty() || may(held.class)) {
                     refreshed.insert("class".into(), serde_json::json!({ "from": existing.class, "to": asset.class }));
                     existing.class = asset.class;
                 }
@@ -763,6 +908,9 @@ impl AsumStore {
             }
         };
         self.write_asset(&merged)?;
+        if person {
+            self.note_by_hand(&merged.id, named, classed)?;
+        }
         // the log keeps the creation; a later sighting is the asset's
         // provenance, and an event only where it changes the record
         if created {
@@ -801,28 +949,11 @@ impl AssetStore for AsumStore {
     }
 
     fn delete_asset(&self, id: &AssetId) -> AssetResult<bool> {
-        let Some(asset) = self.read_asset(id)? else { return Ok(false) };
-        // identity index entries
-        self.wait(self.kv.delete(&self.identity, asset.primary_identity.canonical().as_bytes()))
-            .map_err(backend)?;
-        for alias in &asset.aliases {
-            self.wait(self.kv.delete(&self.identity, alias.canonical().as_bytes()))
-                .map_err(backend)?;
+        match self.staged(true, |s| Ok(s.delete_asset_in(id)?)) {
+            Ok(gone) => Ok(gone),
+            Err(AsumError::Asset(e)) => Err(e),
+            Err(e) => Err(backend(e)),
         }
-        // relationship records touching this asset (+ graph edges via remove_ci)
-        for rel in self.all_rels()? {
-            if rel.from == *id || rel.to == *id {
-                self.wait(self.kv.delete(&self.rels, &Self::rel_key(&rel.from, &rel.to, rel.kind)))
-                    .map_err(backend)?;
-            }
-        }
-        self.wait(self.cmdb.remove_ci(id)).map_err(backend)?;
-        self.wait(self.register.remove(id)).map_err(backend)?;
-        self.wait(self.kv.delete(&self.assets, &id.0)).map_err(backend)?;
-        // the asset is RETIRED, not erased: its history stays, and the
-        // state before the retirement is the event before it (`list --at`)
-        self.append_event(id, "retired", serde_json::json!({ "name": asset.name, "key": asset.primary_identity.label() }))?;
-        Ok(true)
     }
 
     fn asset_by_identity(&self, key: &IdentityKey) -> AssetResult<Option<Asset>> {
@@ -839,7 +970,14 @@ impl AssetStore for AsumStore {
         }
     }
 
-    fn put_relationship(&self, rel: Relationship) -> AssetResult<()> {
+    fn put_relationship(&self, mut rel: Relationship) -> AssetResult<()> {
+        // an end that was merged is the asset it was merged into
+        let as_sighted = rel.from == rel.to;
+        (rel.from, rel.to) = (self.resolve(&rel.from)?, self.resolve(&rel.to)?);
+        if rel.from == rel.to && !as_sighted {
+            // two records of one asset, related to each other: no relation
+            return Ok(());
+        }
         if self.read_asset(&rel.from)?.is_none() {
             return Err(AssetError::InvalidRelationship {
                 from: rel.from.to_hex(),
@@ -861,6 +999,7 @@ impl AssetStore for AsumStore {
                 for record in rel.provenance {
                     existing.add_sighting(record);
                 }
+                sightings::limit(&mut existing.provenance, self.sightings_kept);
                 (existing, false)
             }
             None => (rel, true),

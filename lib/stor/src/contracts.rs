@@ -75,6 +75,10 @@ pub struct Contract {
     pub history: Vec<ContractChange>,
 }
 
+/// A contract is told as expiring this many days BEFORE the last day on
+/// which notice can be given; told on that day it would be told too late.
+pub const LEAD_DAYS: i64 = 30;
+
 impl Contract {
     /// The last day it has effect: the end, or the cancellation if earlier.
     pub fn last_day(&self) -> Option<NaiveDate> {
@@ -84,8 +88,8 @@ impl Contract {
         }
     }
 
-    /// `planned` | `active` | `expiring` (the end is within the notice
-    /// days) | `expired` | `cancelled` (after the day it was cancelled to).
+    /// `planned` | `active` | `expiring` ([`LEAD_DAYS`] before the last day
+    /// on which notice can be given: there is still time to decide) | `expired` | `cancelled` (after the day it was cancelled to).
     pub fn state(&self, day: NaiveDate) -> &'static str {
         if self.cancelled_on.is_some_and(|c| day > c) {
             return "cancelled";
@@ -95,7 +99,7 @@ impl Contract {
         }
         match self.end {
             Some(e) if day > e => "expired",
-            Some(e) if self.cancelled_on.is_none() && (e - day).num_days() <= i64::from(self.notice_days) => "expiring",
+            Some(e) if self.cancelled_on.is_none() && (e - day).num_days() <= i64::from(self.notice_days) + LEAD_DAYS => "expiring",
             _ => "active",
         }
     }
@@ -474,7 +478,8 @@ mod tests {
         let c = s.create_contract(lease("L-1")).unwrap();
         assert_eq!(c.currency, "EUR");
         assert!(s.create_contract(lease("L-1")).is_err(), "the id is taken");
-        for (day, st) in [("2026-01-30", "planned"), ("2026-01-31", "active"), ("2026-10-30", "active"), ("2026-10-31", "expiring"), ("2026-12-30", "expiring"), ("2026-12-31", "expired")] {
+        // notice can be given until 2026-10-31: told 30 days before that day
+        for (day, st) in [("2026-01-30", "planned"), ("2026-01-31", "active"), ("2026-09-30", "active"), ("2026-10-01", "expiring"), ("2026-10-31", "expiring"), ("2026-12-30", "expiring"), ("2026-12-31", "expired")] {
             assert_eq!(c.state(d(day)), st, "{day}");
         }
         assert!(s.renew_contract("L-1", d("2026-12-30")).is_err(), "not later");

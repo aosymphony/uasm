@@ -130,9 +130,13 @@ impl KvStore for StagedKv {
             .into_iter()
             .map(|(k, v)| (k.to_vec(), v.to_vec()))
             .collect();
-        for ((c, k), v) in self.staged.lock().iter() {
+        // the staged keys are sorted: from the range's first key to its last,
+        // not over everything the call has staged
+        let first = range.prefix.clone().or_else(|| range.start.clone()).unwrap_or_default();
+        let staged = self.staged.lock();
+        for ((c, k), v) in staged.range((cf.name.clone(), first)..) {
             if c != &cf.name || !in_range(&range, k) {
-                continue;
+                break;
             }
             match v {
                 Some(v) => {
@@ -177,5 +181,38 @@ impl KvStore for StagedKv {
 
     async fn close(self: Arc<Self>) -> KvResult<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fndn_kv_stor_prs::mock::MockKvStore;
+
+    // tests: ingest
+    #[test]
+    fn a_scan_sees_the_staged_rows_of_its_range_and_no_other() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let base: Arc<dyn KvStore> = Arc::new(MockKvStore::new());
+            let (a, b) = (base.cf("a").unwrap(), base.cf("b").unwrap());
+            base.put(&a, b"k1", b"base").await.unwrap();
+            base.put(&a, b"k3", b"base").await.unwrap();
+            let s = StagedKv::new(base);
+            // before, in and after the range, and the same keys in the next family
+            for k in ["a0", "k0", "k2", "k9", "z"] {
+                s.put(&a, k.as_bytes(), b"staged").await.unwrap();
+                s.put(&b, k.as_bytes(), b"other").await.unwrap();
+            }
+            s.delete(&a, b"k3").await.unwrap();
+            let keys = |rows: Vec<(Bytes, Bytes)>| rows.iter().map(|(k, _)| String::from_utf8_lossy(k).into_owned()).collect::<Vec<_>>();
+            assert_eq!(keys(s.scan(&a, ScanRange::prefix(b"k".to_vec())).await.unwrap()), ["k0", "k1", "k2", "k9"]);
+            assert_eq!(keys(s.scan(&a, ScanRange::all()).await.unwrap()), ["a0", "k0", "k1", "k2", "k9", "z"]);
+            assert_eq!(keys(s.scan(&b, ScanRange::prefix(b"k".to_vec())).await.unwrap()), ["k0", "k2", "k9"]);
+            let mut r = ScanRange::all();
+            r.start = Some(b"k1".to_vec());
+            r.end = Some(b"k9".to_vec());
+            assert_eq!(keys(s.scan(&a, r).await.unwrap()), ["k1", "k2"], "the end is not in the range");
+        });
     }
 }
