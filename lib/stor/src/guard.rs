@@ -344,6 +344,7 @@ impl AsumStore {
     ///
     /// [`AssetStore::put_asset`]: ifas_entity::store::AssetStore::put_asset
     pub fn put_asset_fed(&self, mut asset: Asset, feed: &Feed) -> AssetResult<Guarded> {
+        self.redirect(&mut asset)?;
         let guarded = match self.read_asset(&asset.id)? {
             Some(existing) if !asset.facets.is_empty() => self.guard(&mut asset, &existing, feed)?,
             _ => Guarded::default(),

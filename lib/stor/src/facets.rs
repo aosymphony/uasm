@@ -204,6 +204,7 @@ impl AsumStore {
         let from = asset.class_code();
         asset.class = class.trim().to_string();
         self.write_asset(&asset)?;
+        self.note_by_hand(id, false, true)?;
         self.append_event(id, "class-set", serde_json::json!({ "from": from, "to": asset.class }))?;
         Ok(asset)
     }

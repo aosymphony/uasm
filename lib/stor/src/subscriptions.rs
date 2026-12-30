@@ -8,12 +8,21 @@
 //! Every appended event a subscription wants is queued in the OUTBOX in
 //! the same transaction as the change: what is queued has happened, and
 //! nothing that was not committed is ever sent. The caller delivers the
-//! outbox after the commit ([`AsumStore::outbox`], [`AsumStore::delivered`],
-//! [`AsumStore::undelivered`]); what fails stays queued and is tried again.
+//! outbox after the commit: it TAKES one event ([`AsumStore::take_event`]),
+//! closes the register, sends, and opens it again for the outcome
+//! ([`AsumStore::delivered`], [`AsumStore::undelivered`]) — a receiver may
+//! read the register, and a slow one holds nobody up. A taken event is
+//! nobody else's for [`TAKEN_MINUTES`]; a sender that died leaves it for the
+//! next one after that (an event can arrive twice, it is never lost).
+//! What fails stays queued, waits longer after every try
+//! ([`Outgoing::wait_after`]), and the later events of its subscription wait
+//! behind it, so a receiver gets them in order.
 //! Subscriptions and queued events are register documents
 //! (`uasm.documents`, kinds `subscription` and `outbox`).
 
-use chrono::{DateTime, Utc};
+use std::collections::BTreeSet;
+
+use chrono::{DateTime, Duration, Utc};
 use ifas_entity::{AssetId, AssetResult};
 use serde::{Deserialize, Serialize};
 
@@ -23,8 +32,12 @@ use crate::{AsumError, AsumResult, AsumStore};
 const SUBS: &str = "subscription";
 const OUTBOX: &str = "outbox";
 
-/// After this many failed tries a queued event is kept but no longer tried.
+/// After this many failed tries a queued event is kept, and tried again only
+/// by `deliver events`: the changing commands leave it.
 pub const MAX_ATTEMPTS: u32 = 10;
+
+/// How long an event that is being sent is left alone by the others.
+pub const TAKEN_MINUTES: i64 = 15;
 
 /// One subscription.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -66,9 +79,25 @@ pub struct Outgoing {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub last_error: String,
     pub queued_at: DateTime<Utc>,
+    /// Being sent, or waiting after a failed try, until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_before: Option<DateTime<Utc>>,
+    /// `not_before` is a sender's hold, not a wait.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub taken: bool,
 }
 
 impl Outgoing {
+    /// How long the next try waits after `attempts` failed ones: a minute,
+    /// doubled every time, at most six hours — ten tries are half a day.
+    pub fn wait_after(attempts: u32) -> Duration {
+        Duration::minutes(1i64 << attempts.saturating_sub(1).min(9)).min(Duration::hours(6))
+    }
+
+    pub fn given_up(&self) -> bool {
+        self.attempts >= MAX_ATTEMPTS
+    }
+
     /// What is delivered: the subscription, the asset and the event.
     pub fn body(&self) -> serde_json::Value {
         serde_json::json!({ "subscription": self.subscription, "asset": self.asset, "event": self.event })
@@ -171,6 +200,8 @@ impl AsumStore {
                 attempts: 0,
                 last_error: String::new(),
                 queued_at: now,
+                not_before: None,
+                taken: false,
             };
             self.put_document(OUTBOX, &key, &o)?;
         }
@@ -182,16 +213,49 @@ impl AsumStore {
         self.documents_of(OUTBOX)
     }
 
+    /// TAKE THE NEXT EVENT TO SEND: the oldest of each subscription in turn,
+    /// none of a subscription in `leave` (one whose receiver just failed).
+    /// `all`: a person asks (`deliver events`) — also what waits after a
+    /// failed try and what was given up. `None` = nothing to send now.
+    pub fn take_event(&self, leave: &BTreeSet<String>, all: bool, now: DateTime<Utc>) -> AsumResult<Option<Outgoing>> {
+        self.atomically(|s| {
+            let mut leave = leave.clone();
+            for mut o in s.outbox()? {
+                if leave.contains(&o.subscription) || (!all && o.given_up()) {
+                    continue;
+                }
+                if o.not_before.is_some_and(|t| t > now) && (o.taken || !all) {
+                    // the later ones wait behind it
+                    leave.insert(o.subscription.clone());
+                    continue;
+                }
+                o.taken = true;
+                o.not_before = Some(now + Duration::minutes(TAKEN_MINUTES));
+                s.put_document(OUTBOX, &o.key, &o)?;
+                // a queued event goes where its subscription points NOW
+                if let Some(sub) = s.document::<Subscription>(SUBS, &o.subscription)? {
+                    o.to = sub.to;
+                    o.secret_env = sub.secret_env;
+                }
+                return Ok(Some(o));
+            }
+            Ok(None)
+        })
+    }
+
     /// A queued event was delivered: it leaves the outbox.
     pub fn delivered(&self, key: &str) -> AssetResult<()> {
         self.delete_document(OUTBOX, key)
     }
 
-    /// A delivery failed: the try is counted and the reason kept.
+    /// A delivery failed: the try is counted, the reason kept, and the next
+    /// try waits.
     pub fn undelivered(&self, key: &str, why: &str) -> AssetResult<()> {
         if let Some(mut o) = self.document::<Outgoing>(OUTBOX, key)? {
             o.attempts += 1;
             o.last_error = why.to_string();
+            o.taken = false;
+            o.not_before = Some(Utc::now() + Outgoing::wait_after(o.attempts));
             self.put_document(OUTBOX, key, &o)?;
         }
         Ok(())
@@ -234,5 +298,44 @@ mod tests {
         assert!(s.outbox().unwrap().is_empty());
         assert!(s.delete_subscription("new-assets").unwrap());
         assert!(!s.delete_subscription("new-assets").unwrap());
+    }
+
+    // tests: deliver events
+    #[test]
+    fn a_receiver_that_is_down_loses_nothing_and_gets_the_events_in_order() {
+        use super::{Outgoing, MAX_ATTEMPTS};
+        use chrono::{Duration, Utc};
+        use std::collections::BTreeSet;
+        let s = store();
+        s.define_subscription("hook", vec!["created".into()], "https://h/x", "").unwrap();
+        s.put_asset(host("a.example.com", "a")).unwrap();
+        s.put_asset(host("b.example.com", "b")).unwrap();
+        let none = BTreeSet::new();
+        let now = Utc::now();
+        let first = s.take_event(&none, false, now).unwrap().unwrap();
+        // while it is sent, nobody sends it again, and the second waits behind it
+        assert!(s.take_event(&none, false, now).unwrap().is_none());
+        assert!(s.take_event(&none, true, now).unwrap().is_none());
+        // a sender that died: after the hold it is sent again
+        assert_eq!(s.take_event(&none, false, now + Duration::minutes(16)).unwrap().unwrap().key, first.key);
+        s.undelivered(&first.key, "connection refused").unwrap();
+        // ten commands in the same minute are no ten tries
+        for _ in 0..10 {
+            assert!(s.take_event(&none, false, Utc::now()).unwrap().is_none());
+        }
+        assert_eq!(s.outbox().unwrap()[0].attempts, 1);
+        // a person asks: now
+        assert_eq!(s.take_event(&none, true, Utc::now()).unwrap().unwrap().key, first.key);
+        for _ in 1..MAX_ATTEMPTS {
+            s.undelivered(&first.key, "connection refused").unwrap();
+        }
+        assert!(s.outbox().unwrap()[0].given_up());
+        // given up: the later ones go on, and it is still there when asked for
+        let second = s.take_event(&none, false, Utc::now()).unwrap().unwrap();
+        assert_ne!(second.key, first.key);
+        s.delivered(&second.key).unwrap();
+        assert_eq!(s.take_event(&none, true, Utc::now()).unwrap().unwrap().key, first.key);
+        assert_eq!((Outgoing::wait_after(1), Outgoing::wait_after(4)), (Duration::minutes(1), Duration::minutes(8)));
+        assert_eq!(Outgoing::wait_after(40), Duration::hours(6));
     }
 }

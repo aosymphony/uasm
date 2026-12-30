@@ -1096,8 +1096,8 @@ fn ingest(a: IngestArgs) {
     }
     let s = a.common.open_for_write(&a.family);
     let (na, nr) = s.ingest(assets, rels).unwrap_or_else(|e| fail(1111, &[("reason", &e.to_string())]));
-    deliver_after(&s);
     let st = s.stats().unwrap_or_else(|e| store_failed(e));
+    deliver_after(s, &a.common);
     let n = |v: usize| v.to_string();
     msg(1001, &[
         ("files", &n(a.files.len())),
@@ -1271,7 +1271,7 @@ fn facet_set(a: FacetSetArgs) {
     let asset = s
         .set_facet(&asset.id, kind, values, FacetEvidence::new(a.family.clone(), a.confidence))
         .unwrap_or_else(|e| asum_failed(e));
-    deliver_after(&s);
+    deliver_after(s, &a.common);
     msg(1010, &[("facet", kind.as_str()), ("id", &asset.id.to_hex()), ("name", &asset.name), ("family", &a.family)]);
     a.common.report(&json!({ "id": asset.id.to_hex(), "facet": kind, "asset": asset }), &text_row(&asset, None));
 }
@@ -1341,7 +1341,7 @@ fn set_attributes(a: AttributesSetArgs) {
         AsumError::Refused(why) => fail(1123, &[("reason", &why)]),
         e => asum_failed(e),
     });
-    deliver_after(&s);
+    deliver_after(s, &a.common);
     msg(1146, &[("count", &map.len().to_string()), ("id", &asset.id.to_hex()), ("name", &asset.name)]);
     a.common.report(&json!({ "id": asset.id.to_hex(), "attributes": all }), &format!("{} {}", &asset.id.to_hex()[..12], all));
 }
@@ -1498,7 +1498,7 @@ fn merge(a: MergeArgs) {
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
     let groups = s.merge_by_rules(a.dry_run).unwrap_or_else(|e| asum_failed(e));
     if !a.dry_run {
-        deliver_after(&s);
+        deliver_after(s, &a.common);
     }
     let n_assets: usize = groups.iter().map(|g| g.absorbed.len() + 1).sum();
     for g in &groups {
@@ -1530,7 +1530,7 @@ fn split(a: SplitArgs) {
         e => asum_failed(e),
     });
     if !a.dry_run {
-        deliver_after(&s);
+        deliver_after(s, &a.common);
     }
     let keys = r.keys.join(", ");
     let how = if r.restored { "the merged asset back" } else { "a new asset" };
@@ -1560,7 +1560,7 @@ fn migrate(a: MigrateArgs) {
     }
     .unwrap_or_else(|e| asum_failed(e));
     if a.real {
-        deliver_after(&s);
+        deliver_after(s, &a.common);
     }
     for m in &r.merged {
         msg(1033, &[("asset", &m.asset), ("into", &m.into), ("by", &m.by)]);
@@ -1813,7 +1813,7 @@ fn import_cobie(a: ImportCobieArgs) {
         fail(1157, &[("file", &p), ("refused", &n(r.refused.len()))]);
     }
     if !a.dry_run {
-        deliver_after(&s);
+        deliver_after(s, &a.common);
     }
     msg(
         if a.dry_run { 1154 } else { 1155 },
@@ -1838,7 +1838,7 @@ fn import_assets(a: ImportAssetsArgs) {
         fail(1133, &[("file", &p), ("refused", &n(r.refused)), ("rows", &n(r.rows))]);
     }
     if !a.dry_run {
-        deliver_after(&s);
+        deliver_after(s, &a.common);
     }
     msg(if a.dry_run { 1084 } else { 1085 }, &[("file", &p), ("rows", &n(r.rows)), ("created", &n(r.created)), ("updated", &n(r.updated))]);
     let text = r.results.iter().map(|x| format!("{:>4} {:<8} {} {}", x.row, x.outcome, x.id.get(..12).unwrap_or(""), x.key)).collect::<Vec<_>>().join("\n");
@@ -2021,48 +2021,51 @@ fn send_one(o: &asum_stor::subscriptions::Outgoing) -> Result<(), String> {
     }
 }
 
-/// Deliver the outbox: (delivered, failed, skipped as given up).
-fn deliver(s: &AsumStore, dry_run: bool) -> (usize, usize, usize) {
-    let out = s.outbox().unwrap_or_else(|e| store_failed(e));
-    // a queued event goes where its subscription points NOW (a target moved
-    // since is where the retry goes)
-    let subs: std::collections::BTreeMap<String, asum_stor::subscriptions::Subscription> =
-        s.subscriptions().unwrap_or_else(|e| store_failed(e)).into_iter().map(|x| (x.name.clone(), x)).collect();
+/// Deliver the outbox: (delivered, failed, given up). The register is
+/// CLOSED while an event is sent: the command a `wfen:` target starts may
+/// read it, and a slow receiver holds nobody up. After a failure the rest of
+/// that subscription waits for the next time. `all`: also what waits or was
+/// given up (`deliver events`).
+///
+/// A register that cannot be opened again ends the delivery and not the
+/// command, whose change is done: the event stays, and is sent again when
+/// its hold is over.
+fn deliver(s: AsumStore, c: &Common, all: bool) -> (usize, usize, usize) {
+    let mut leave = std::collections::BTreeSet::new();
     let (mut ok, mut bad, mut dead) = (0, 0, 0);
-    for o in &out {
-        let mut o = o.clone();
-        if let Some(sub) = subs.get(&o.subscription) {
-            o.to = sub.to.clone();
-            o.secret_env = sub.secret_env.clone();
-        }
-        if o.attempts >= asum_stor::subscriptions::MAX_ATTEMPTS {
-            dead += 1;
-            continue;
-        }
-        if dry_run {
+    let path = c.path();
+    let mut open = Some(s);
+    while let Some(s) = open.take().or_else(|| AsumStore::open(&path).ok()) {
+        let Some(o) = s.take_event(&leave, all, chrono::Utc::now()).unwrap_or_else(|e| asum_failed(e)) else {
+            dead = s.outbox().unwrap_or_else(|e| store_failed(e)).iter().filter(|o| o.given_up()).count();
+            break;
+        };
+        drop(s);
+        let sent = send_one(&o);
+        if let Err(why) = &sent {
+            msg(1071, &[("what", &o.event.what), ("asset", &o.asset), ("to", &o.subscription), ("reason", why)]);
+            leave.insert(o.subscription.clone());
+            bad += 1;
+        } else {
             ok += 1;
-            continue;
         }
-        match send_one(&o) {
-            Ok(()) => {
-                s.delivered(&o.key).unwrap_or_else(|e| store_failed(e));
-                ok += 1;
-            }
-            Err(why) => {
-                msg(1071, &[("what", &o.event.what), ("asset", &o.asset), ("to", &o.subscription), ("reason", &why)]);
-                s.undelivered(&o.key, &why).unwrap_or_else(|e| store_failed(e));
-                bad += 1;
-            }
+        let Ok(s) = AsumStore::open(&path) else { break };
+        match sent {
+            Ok(()) => s.delivered(&o.key),
+            Err(why) => s.undelivered(&o.key, &why),
         }
+        .unwrap_or_else(|e| store_failed(e));
+        open = Some(s);
     }
     (ok, bad, dead)
 }
 
-/// After a changing command's commit: deliver what it queued (a failure
-/// stays queued and never fails the command).
-fn deliver_after(s: &AsumStore) {
+/// After a changing command's commit, as its last act on the register:
+/// deliver what it queued (a failure stays queued and never fails the
+/// command).
+fn deliver_after(s: AsumStore, c: &Common) {
     if s.outbox().map(|o| !o.is_empty()).unwrap_or(false) {
-        let (ok, bad, dead) = deliver(s, false);
+        let (ok, bad, dead) = deliver(s, c, false);
         if ok + bad > 0 {
             msg(1070, &[("delivered", &ok.to_string()), ("failed", &bad.to_string()), ("given_up", &dead.to_string())]);
         }
@@ -2115,7 +2118,12 @@ fn subscriptions(a: SubscriptionsArgs) {
 
 fn deliver_events(a: DeliverEventsArgs) {
     let s = if a.dry_run { a.common.open_read() } else { a.common.open_for_write("asum") };
-    let (ok, bad, dead) = deliver(&s, a.dry_run);
+    let (ok, bad, dead) = if a.dry_run {
+        let out = s.outbox().unwrap_or_else(|e| store_failed(e));
+        (out.len(), 0, out.iter().filter(|o| o.given_up()).count())
+    } else {
+        deliver(s, &a.common, true)
+    };
     msg(if a.dry_run { 1075 } else { 1070 }, &[("delivered", &ok.to_string()), ("failed", &bad.to_string()), ("given_up", &dead.to_string())]);
     a.common.report(&json!({ "dry_run": a.dry_run, "delivered": ok, "failed": bad, "given_up": dead }), &format!("delivered {ok}, failed {bad}, given up {dead}"));
     if bad > 0 {

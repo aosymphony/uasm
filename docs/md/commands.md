@@ -475,7 +475,11 @@ aoex asum deliver events [--dry-run true|false]
 ```
 
 - Every event a subscription wants is queued in the same transaction as the change that made it; a changing command delivers its own after the commit.
-- This command delivers what the outbox still holds — the retry: a delivered event leaves the outbox, a failed one stays with its tries counted (`ASUM1071W`), and after 10 failed tries it is kept but no longer tried (`given_up`).
+- This command delivers what the outbox still holds — the retry: a delivered event leaves the outbox, a failed one stays with its tries counted (`ASUM1071W`).
+- The later events of a subscription wait behind its failed one: a receiver gets them in order.
+- A changing command tries a failed event again after 1 minute, then 2, 4, 8 … at most 6 hours; after 10 failed tries it leaves it (`given_up`). `deliver events` tries everything, also what waits and what was given up: no event is lost.
+- The register is closed while an event is sent: the command of a `wfen:` target may read it.
+- An event whose sender was stopped is sent again after 15 minutes: a receiver can get an event twice and tells it by the asset and the event's `seq`.
 - A queued event goes where its subscription points now.
 - Answers the counts (`ASUM1070I`); a failure ends with exit code 1. `--dry-run true` reports what would be delivered and sends nothing (`ASUM1075I`).
 

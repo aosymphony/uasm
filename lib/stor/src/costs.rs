@@ -178,14 +178,30 @@ impl AsumStore {
     pub fn value_report(&self, day: NaiveDate) -> AsumResult<Vec<ValueRow>> {
         // each contract's due amount, shared among the assets it covers
         let mut share: BTreeMap<AssetId, Vec<(String, i64)>> = BTreeMap::new();
+        let mut elsewhere: BTreeMap<String, BTreeMap<String, i64>> = BTreeMap::new();
         for c in self.contracts()? {
             let due = c.due_cents(day);
-            let on = self.covered(&c.id)?;
-            if due == 0 || on.is_empty() {
+            let mut on = self.covered(&c.id)?;
+            // an asset covered by reference carries its part as well: as the
+            // asset it is here, else in a row of its own (`aspm:PUMP-7`)
+            let mut by_reference = Vec::new();
+            for x in self.covered_elsewhere(&c.id)? {
+                match self.by_code(&x.register, &x.asset)? {
+                    Some(a) if on.contains(&a.id) => {}
+                    Some(a) => on.push(a.id),
+                    None => by_reference.push(format!("{}:{}", x.register, x.asset)),
+                }
+            }
+            let parts = on.len() + by_reference.len();
+            if due == 0 || parts == 0 {
                 continue;
             }
-            for (a, cents) in on.iter().zip(shares(due, on.len())) {
+            let mut part = shares(due, parts).into_iter();
+            for (a, cents) in on.iter().zip(part.by_ref()) {
                 share.entry(*a).or_default().push((c.currency.clone(), cents));
+            }
+            for (a, cents) in by_reference.into_iter().zip(part) {
+                *elsewhere.entry(a).or_default().entry(c.currency.clone()).or_default() += cents;
             }
         }
         let mut out = Vec::new();
@@ -223,6 +239,19 @@ impl AsumStore {
                 }
             }
             out.push(row);
+        }
+        for (code, cost) in elsewhere {
+            out.push(ValueRow {
+                id: code.clone(),
+                name: code,
+                class: String::new(),
+                owner: String::new(),
+                state: String::new(),
+                contracts: cost.clone(),
+                cost,
+                value: BTreeMap::new(),
+                written_off: BTreeMap::new(),
+            });
         }
         out.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
         Ok(out)
@@ -323,6 +352,11 @@ mod tests {
         assert_eq!(r[0].value["EUR"], 62_000);
         assert_eq!(totals(&r)["cost"]["EUR"], 106_001);
         assert_eq!(s.costs(&ids[0]).unwrap().len(), 4);
+        // an asset of another register under the same contract carries its third
+        s.cover_elsewhere("M", "aspm", "PUMP-7", d("2026-01-01")).unwrap();
+        let r = s.value_report(d("2026-06-01")).unwrap();
+        assert_eq!(r.iter().map(|x| (x.name.as_str(), x.contracts["EUR"])).collect::<Vec<_>>(), [("a", 334), ("aspm:PUMP-7", 333), ("b", 334)]);
+        assert_eq!(totals(&r)["cost"]["EUR"], 106_001, "and no cent is lost");
     }
 
     #[test]

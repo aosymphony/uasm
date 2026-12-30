@@ -52,12 +52,8 @@ pub(crate) fn elder<'a>(a: &'a Asset, b: &'a Asset) -> (&'a Asset, &'a Asset) {
     }
 }
 
-/// The groups of assets the rules make one, each ordered primary first and
-/// named by the first thing two of its members share, with the rule that
-/// joined them. Two assets that share a mark are joined only when the
-/// rules' verdict ([`Rules::verdict`]) says they are one: a rule of an
-/// earlier priority whose values differ keeps them apart.
-pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, String, Vec<Asset>)> {
+/// The sets of assets joined by the marks they share, `out` left aside.
+fn joined(rules: &Rules, assets: &[Asset], marks: &[Vec<String>], out: &BTreeSet<usize>) -> Vec<Vec<usize>> {
     // union-find over asset indices, joined by shared marks
     let mut parent: Vec<usize> = (0..assets.len()).collect();
     fn find(p: &mut [usize], i: usize) -> usize {
@@ -73,40 +69,75 @@ pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, String, Ve
         }
         r
     }
-    let mut holders: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    let mut label: BTreeMap<String, String> = BTreeMap::new();
-    let marks: Vec<Vec<String>> = assets.iter().map(|a| rules.marks(a)).collect();
-    for (i, a) in assets.iter().enumerate() {
-        for k in std::iter::once(&a.primary_identity).chain(a.aliases.iter()) {
-            if matches!(k, IdentityKey::Serial { .. }) {
-                label.entry(k.canonical()).or_insert_with(|| k.label());
-            }
-        }
-        for k in marks[i].clone() {
+    let mut holders: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, a) in assets.iter().enumerate().filter(|(i, _)| !out.contains(i)) {
+        for k in &marks[i] {
             let held = holders.entry(k).or_default();
             for &j in held.iter() {
                 let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
-                if ri == rj {
-                    break;
-                }
-                if matches!(rules.verdict(a, &assets[j]), Verdict::Same(_)) {
+                if ri != rj && matches!(rules.verdict(a, &assets[j]), Verdict::Same(_)) {
                     parent[ri] = rj;
-                    break;
                 }
             }
             held.push(i);
         }
     }
     let mut by_root: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for i in 0..assets.len() {
+    for i in (0..assets.len()).filter(|i| !out.contains(i)) {
         let r = find(&mut parent, i);
         by_root.entry(r).or_default().push(i);
     }
-    let mut out = Vec::new();
-    for (_, members) in by_root {
-        if members.len() < 2 {
-            continue;
+    by_root.into_values().filter(|m| m.len() > 1).collect()
+}
+
+/// THE SETS WHOSE MEMBERS ALL AGREE. A record that is one with two assets
+/// which are NOT one (a name two machines with different serials had, one
+/// after the other) says nothing about which of them it is: it is left out,
+/// and the sets are made again without it. A set that still holds two
+/// different things is no set. Two machines are never united through a third.
+fn agreeing(rules: &Rules, assets: &[Asset], marks: &[Vec<String>]) -> Vec<Vec<usize>> {
+    let mut out = BTreeSet::new();
+    loop {
+        let sets = joined(rules, assets, marks, &out);
+        let before = out.len();
+        let mut good = Vec::new();
+        for m in sets {
+            let differ: Vec<(usize, usize)> = m
+                .iter()
+                .enumerate()
+                .flat_map(|(x, a)| m[x + 1..].iter().map(move |b| (*a, *b)))
+                .filter(|(a, b)| matches!(rules.verdict(&assets[*a], &assets[*b]), Verdict::Different(_)))
+                .collect();
+            if differ.is_empty() {
+                good.push(m);
+                continue;
+            }
+            let same = |a: usize, b: usize| a != b && matches!(rules.verdict(&assets[a], &assets[b]), Verdict::Same(_));
+            out.extend(m.iter().copied().filter(|c| differ.iter().any(|(a, b)| same(*c, *a) && same(*c, *b))));
         }
+        if out.len() == before {
+            return good;
+        }
+    }
+}
+
+/// The groups of assets the rules make one, each ordered primary first and
+/// named by the first thing two of its members share, with the rule that
+/// joined them. Two assets that share a mark are joined only when the
+/// rules' verdict ([`Rules::verdict`]) says they are one: a rule of an
+/// earlier priority whose values differ keeps them apart.
+pub(crate) fn groups(rules: &Rules, assets: &[Asset]) -> Vec<(String, String, Vec<Asset>)> {
+    let mut label: BTreeMap<String, String> = BTreeMap::new();
+    let marks: Vec<Vec<String>> = assets.iter().map(|a| rules.marks(a)).collect();
+    for a in assets {
+        for k in std::iter::once(&a.primary_identity).chain(a.aliases.iter()) {
+            if matches!(k, IdentityKey::Serial { .. }) {
+                label.entry(k.canonical()).or_insert_with(|| k.label());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for members in agreeing(rules, assets, &marks) {
         let mut group: Vec<Asset> = members.iter().map(|&i| assets[i].clone()).collect();
         group.sort_by(|a, b| a.first_seen.cmp(&b.first_seen).then(a.id.0.cmp(&b.id.0)));
         let mut seen = BTreeMap::new();
@@ -222,5 +253,57 @@ mod tests {
         let h = s.history(&pid).unwrap();
         assert!(h.iter().any(|(id, e)| *id == did && e.family == "disc"), "the absorbed asset's events are part of the history");
         assert!(s.merge_by_serial(false).unwrap().is_empty(), "nothing left to merge");
+    }
+
+    // tests: merge assets
+    #[test]
+    fn two_machines_with_different_serials_are_never_united_through_a_third() {
+        use crate::rules::{Identify, Rules};
+        let rule = |name: &str, key: &str, priority| Identify { name: name.into(), keys: vec![key.into()], class: String::new(), priority };
+        let mut rules = Rules::default();
+        rules.define(rule("serial", "serial", 1)).unwrap();
+        rules.define(rule("name", "name", 2)).unwrap();
+        let s = store();
+        let with = |code: &str, serial: &str| {
+            let mut a = thing(code);
+            a.name = "web-01".into();
+            if !serial.is_empty() {
+                a.add_alias(IdentityKey::Serial { manufacturer: "x".into(), serial: serial.into() });
+            }
+            a
+        };
+        // the machine, its successor under the same name, and a record that has only the name
+        for a in [with("OLD", "S-1"), with("NEW", "S-2"), with("NAME", "")] {
+            s.put_asset(a).unwrap();
+        }
+        assert!(s.merge_preview(&rules).unwrap().is_empty(), "which of the two the third is, nobody knows");
+        // a second record of the first machine is still united with it
+        s.put_asset(with("OLD-2", "S-1")).unwrap();
+        let g = s.merge_preview(&rules).unwrap();
+        assert_eq!((g.len(), g[0].absorbed.len(), g[0].rule.as_str()), (1, 1, "serial"));
+    }
+
+    // tests: merge assets, split asset
+    #[test]
+    fn a_merge_names_the_owner_it_drops_and_a_split_gives_everything_back() {
+        use crate::manage::tests::ACT;
+        use asfm_asset::Lifecycle;
+        let s = store();
+        let (a, b) = (host("o1.example.com", "o1"), host("o2.example.com", "o2"));
+        let (ia, ib) = (a.id, b.id);
+        s.put_asset(a).unwrap();
+        s.put_asset(b).unwrap();
+        s.adopt(&ia, "ops", Lifecycle::Deployed, ACT).unwrap();
+        s.adopt(&ib, "finance", Lifecycle::InStock, ACT).unwrap();
+        s.put_record(&ib, "aspm", "B", &json!({ "cost": 5 })).unwrap();
+        let (_, conflicts) = s.merge_into(&ia, &ib).unwrap();
+        assert!(conflicts.iter().any(|c| c == "owner: ops kept, finance dropped"), "{conflicts:?}");
+        assert!(conflicts.iter().any(|c| c.starts_with("state: ")), "{conflicts:?}");
+        s.split(&ia, &["fqdn:o2.example.com".into()], true).unwrap();
+        let m = s.managed(&ib).unwrap().unwrap();
+        assert_eq!((m.owner.as_deref(), m.lifecycle), (Some("finance"), Lifecycle::InStock));
+        assert_eq!(s.record(&ib, "aspm", "B").unwrap().unwrap()["cost"], 5);
+        assert!(s.record(&ia, "aspm", "B").unwrap().is_none(), "and not on both");
+        assert_eq!(s.managed(&ia).unwrap().unwrap().owner.as_deref(), Some("ops"));
     }
 }
