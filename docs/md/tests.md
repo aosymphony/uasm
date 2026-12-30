@@ -17,13 +17,13 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 7 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 13 |
 | unit tests | `#[test]` in the crates' `src/` | 122 |
-| integration tests | `#[test]` in the crates' `tests/` | 8 |
+| integration tests | `#[test]` in the crates' `tests/` | 9 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
-| `aoex-asum` | 17 | 8 | 0 |
+| `aoex-asum` | 17 | 9 | 0 |
 | `asum-lib-stor` | 105 | 0 | 0 |
 
 ## 2. The commands and their tests
@@ -57,6 +57,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `define model` | cli | `models` | asserted | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `define model` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
 | `define model` | integration | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
+| `define model` | integration | `aoex-asum` `a_repeated_start_of_a_step_imports_no_models_again` | test | a repeated start of a step imports no models again |
 | `define place` | cli | `places` | asserted | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
 | `define place` | unit | `asum-lib-stor` `a_place_lies_in_a_wider_one_and_goes_by_its_code_and_aliases` | test | a place lies in a wider one and goes by its code and aliases |
 | `define place` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
@@ -101,6 +102,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `import models` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
 | `import models` | integration | `models-shared-with-the-dcim-library` | exit | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
 | `import models` | integration | `aoex-asum` `import_models_from_netbox_device_type_files_makes_models_of_their_manufacturer` | test | import models from netbox device type files makes models of their manufacturer |
+| `import models` | integration | `aoex-asum` `a_repeated_start_of_a_step_imports_no_models_again` | test | a repeated start of a step imports no models again |
 | `ingest` | cli | `aspm-and-discovery` | exit | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. |
 | `ingest` | cli | `aspm-follow` | exit | stats answers the last take-in from aspm (when, what it did) |
 | `ingest` | cli | `csv-round-trip` | exit | CSV export, import into an empty store (dry run, then real), export again equal |
@@ -183,6 +185,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `models` | unit | `asum-lib-stor` `the_body_of_an_asset_is_judged_by_its_model` | test | the body of an asset is judged by its model |
 | `models` | unit | `asum-lib-stor` `manufacturers_go_by_their_aliases_and_models_by_them` | test | manufacturers go by their aliases and models by them |
 | `models` | integration | `models-shared-with-the-dcim-library` | asserted | export models writes the catalogue as device-type files (<Manufacturer>/<slug>.yaml, ASUM1088S) |
+| `models` | integration | `aoex-asum` `a_repeated_start_of_a_step_imports_no_models_again` | test | a repeated start of a step imports no models again |
 | `reconcile` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted |
 | `reconcile` | unit | `aoex-asum` `set_authority_and_reconcile_take_their_flags` | test | set authority and reconcile take their flags |
 | `reconcile` | unit | `asum-lib-stor` `two_sources_one_asset_and_the_authority_wins_the_place` | test | two sources one asset and the authority wins the place |
