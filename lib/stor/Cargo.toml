@@ -13,7 +13,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # THE FLEET PRIMITIVES (open leaf): the one env dialect
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.92", features = ["shared"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.93", features = ["shared"] }
 fndn-asset-entity.workspace = true
 fndn-kv-stor-prs.workspace = true
 fndn-kv-embedded.workspace = true
@@ -34,10 +34,10 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 # the delivery of the outbox over HTTP (feature `deliver`): the programs that change the register
-fndn-http = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.92", optional = true }
+fndn-http = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.93", optional = true }
 
 [features]
 deliver = ["dep:fndn-http"]
 
 [dev-dependencies]
-fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.92", features = ["fixtures"] }
+fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.93", features = ["fixtures"] }
