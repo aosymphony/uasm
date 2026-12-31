@@ -16,15 +16,15 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 20 cases in 20 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 7 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 13 |
-| unit tests | `#[test]` in the crates' `src/` | 134 |
-| integration tests | `#[test]` in the crates' `tests/` | 9 |
+| unit tests | `#[test]` in the crates' `src/` | 136 |
+| integration tests | `#[test]` in the crates' `tests/` | 10 |
 
 ### Rust tests per crate
 
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-asum` | 17 | 9 | 0 |
-| `asum-lib-stor` | 117 | 0 | 0 |
+| `asum-lib-stor` | 119 | 1 | 1 |
 
 ## 2. The commands and their tests
 
@@ -76,6 +76,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `delete subscription` | cli | `subscriptions` | exit | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `delete subscription` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
 | `deliver events` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
+| `deliver events` | unit | `asum-lib-stor` `a_change_says_that_it_queued_and_the_delivery_empties_the_outbox` | test | a change says that it queued and the delivery empties the outbox |
 | `deliver events` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
 | `deliver events` | unit | `asum-lib-stor` `a_receiver_that_is_down_loses_nothing_and_gets_the_events_in_order` | test | a receiver that is down loses nothing and gets the events in order |
 | `diff` | cli | `register-as-of` | asserted | filters over any field; the register as of a past moment; the change between two moments. |
