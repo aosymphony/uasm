@@ -10,4 +10,4 @@ points that act on these trees live in `scripts/`.
 | `deploy/` | deployment content per category — `host` only (the family installs on a host; no container form) |
 | `test/` | the CLI and GUI scenario suites |
 
-Driven by `scripts/aoex.sh`: its verbs `run`, `install`, `uninstall`, `verify` and `test`.
+Driven by `scripts/aoex.sh`: its commands `run`, `install`, `uninstall`, `verify` and `test`.
