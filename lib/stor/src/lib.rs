@@ -304,23 +304,19 @@ impl AsumStore {
     /// where a feeder keeps tables of its own beside the register's
     /// ([`Self::new`] puts the register over it). Waits like [`Self::open`].
     pub async fn open_kv(path: impl AsRef<Path>) -> AssetResult<Arc<dyn KvStore>> {
-        if fndn_prim::shared::holds(path.as_ref()).map_err(backend)? {
-            return Ok(shared::SharedKv::open(path.as_ref()).map_err(backend)?);
-        }
-        Ok(fndn_kv_embedded::EmbeddedKv::open_in_turn(path.as_ref(), &["default"], true, fndn_kv_embedded::HELD_AT_MOST).await.map_err(backend)?)
+        fndn_kv_embedded::shared::open(path.as_ref(), fndn_kv_embedded::HELD_AT_MOST).await.map_err(backend)
     }
 
     /// [`Self::open`] that waits `at_most` for another holder of the file.
     pub fn open_within(path: impl AsRef<Path>, at_most: std::time::Duration) -> AssetResult<Self> {
-        // the register the nodes hold together, where the estate has one
-        if fndn_prim::shared::holds(path.as_ref()).map_err(backend)? {
-            return Self::new(shared::SharedKv::open(path.as_ref()).map_err(backend)?);
-        }
+        // the register the nodes hold together, where the estate has one: one
+        // way to either, which also leads there who waited for the file while
+        // it was taken in
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .map_err(backend)?;
-        let turn = fndn_kv_embedded::EmbeddedKv::open_in_turn(path.as_ref(), &["default"], true, at_most);
+        let turn = fndn_kv_embedded::shared::open(path.as_ref(), at_most);
         let kv = if tokio::runtime::Handle::try_current().is_ok() {
             tokio::task::block_in_place(|| rt.block_on(turn))
         } else {
