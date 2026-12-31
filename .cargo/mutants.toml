@@ -1,0 +1,3 @@
+# The gated code of this family is compiled only with its features: a mutation run without them would
+# call every mutant there MISSED although no test could reach it.
+additional_cargo_args = ["--all-features"]
