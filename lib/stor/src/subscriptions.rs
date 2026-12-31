@@ -104,6 +104,14 @@ impl Outgoing {
     }
 }
 
+static QUEUED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Did this process queue an event? What it changed is then to be delivered
+/// before it ends ([`crate::deliver`]); a change taken back counts too.
+pub fn queued() -> bool {
+    QUEUED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 fn is_name(n: &str) -> bool {
     !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
@@ -204,6 +212,7 @@ impl AsumStore {
                 taken: false,
             };
             self.put_document(OUTBOX, &key, &o)?;
+            QUEUED.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         Ok(())
     }

@@ -1988,76 +1988,14 @@ fn verify_asset(a: VerifyAssetArgs) {
 
 // ── REGISTER EVENTS OUT ────────────────────────────────────────────────
 
-/// Send one queued event to its target.
-fn send_one(o: &asum_stor::subscriptions::Outgoing) -> Result<(), String> {
-    let body = o.body().to_string();
-    let to = o.to.trim();
-    if let Some(path) = to.strip_prefix("file:") {
-        use std::io::Write;
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|e| e.to_string())?;
-        return writeln!(f, "{body}").map_err(|e| e.to_string());
-    }
-    if let Some(cmd) = to.strip_prefix("wfen:") {
-        let words: Vec<&str> = cmd.split_whitespace().collect();
-        let Some((family, rest)) = words.split_first() else { return Err("a wfen: target names no command".into()) };
-        // the family's binary by the fleet's one search order (P6 fndn_prim::call)
-        return match fndn_prim::call::Call::family_named(family).args(rest.iter().copied()).env("ASUM_EVENT", &body).run() {
-            fndn_prim::call::Outcome::Exited(e) if e.success() => Ok(()),
-            fndn_prim::call::Outcome::Exited(e) => Err(format!("aoex {cmd} ended with {}", e.status)),
-            fndn_prim::call::Outcome::Absent(why) | fndn_prim::call::Outcome::Failed(why) => Err(format!("aoex {cmd}: {why}")),
-            fndn_prim::call::Outcome::TimedOut { after, .. } => Err(format!("aoex {cmd} did not end within {after:?}")),
-        };
-    }
-    let mut req = fndn_http::Request::post(to).map_err(|e| e.to_string())?.json_text(body).timeout(std::time::Duration::from_secs(10));
-    if !o.secret_env.is_empty() {
-        let key = std::env::var(&o.secret_env).map_err(|_| format!("the signing key ${} is not set", o.secret_env))?;
-        req = req.auth(fndn_http::Auth::hmac_body("X-AO-Signature", key.into_bytes(), Some("X-AO-Timestamp")));
-    }
-    let r = fndn_http::Http::blocking().send(req).map_err(|e| e.to_string())?;
-    if r.is_success() {
-        Ok(())
-    } else {
-        Err(format!("HTTP {}", r.status))
-    }
-}
-
-/// Deliver the outbox: (delivered, failed, given up). The register is
-/// CLOSED while an event is sent: the command a `wfen:` target starts may
-/// read it, and a slow receiver holds nobody up. After a failure the rest of
-/// that subscription waits for the next time. `all`: also what waits or was
-/// given up (`deliver events`).
-///
-/// A register that cannot be opened again ends the delivery and not the
-/// command, whose change is done: the event stays, and is sent again when
-/// its hold is over.
+/// Deliver the outbox ([`asum_stor::deliver::deliver`]): (delivered, failed,
+/// given up); each failure is said.
 fn deliver(s: AsumStore, c: &Common, all: bool) -> (usize, usize, usize) {
-    let mut leave = std::collections::BTreeSet::new();
-    let (mut ok, mut bad, mut dead) = (0, 0, 0);
-    let path = c.path();
-    let mut open = Some(s);
-    while let Some(s) = open.take().or_else(|| AsumStore::open(&path).ok()) {
-        let Some(o) = s.take_event(&leave, all, chrono::Utc::now()).unwrap_or_else(|e| asum_failed(e)) else {
-            dead = s.outbox().unwrap_or_else(|e| store_failed(e)).iter().filter(|o| o.given_up()).count();
-            break;
-        };
-        drop(s);
-        let sent = send_one(&o);
-        if let Err(why) = &sent {
-            msg(1071, &[("what", &o.event.what), ("asset", &o.asset), ("to", &o.subscription), ("reason", why)]);
-            leave.insert(o.subscription.clone());
-            bad += 1;
-        } else {
-            ok += 1;
-        }
-        let Ok(s) = AsumStore::open(&path) else { break };
-        match sent {
-            Ok(()) => s.delivered(&o.key),
-            Err(why) => s.undelivered(&o.key, &why),
-        }
-        .unwrap_or_else(|e| store_failed(e));
-        open = Some(s);
-    }
-    (ok, bad, dead)
+    let d = asum_stor::deliver::deliver(s, &c.path(), all, |o, why| {
+        msg(1071, &[("what", &o.event.what), ("asset", &o.asset), ("to", &o.subscription), ("reason", why)]);
+    })
+    .unwrap_or_else(|e| asum_failed(e));
+    (d.delivered, d.failed, d.given_up)
 }
 
 /// After a changing command's commit, as its last act on the register:
