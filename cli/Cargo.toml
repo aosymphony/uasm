@@ -14,7 +14,7 @@ name = "aoex-asum"
 path = "src/main.rs"
 
 [dependencies]
-asum-lib-stor = { path = "../lib/stor" }
+asum-lib-stor = { path = "../lib/stor", features = ["deliver"] }
 fndn-asset-entity.workspace = true
 # the estate's home, where the organisations-apart setting is read
 fndn-prim = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.91", features = ["shared"] }
@@ -25,7 +25,6 @@ clap_mangen.workspace = true
 command-spec = { workspace = true, features = ["rest"] }
 msgh-lib.workspace = true
 usrl-lib.workspace = true
-fndn-http = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.91" }
 serde_json.workspace = true
 serde_yaml.workspace = true
 

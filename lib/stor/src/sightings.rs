@@ -94,6 +94,21 @@ mod tests {
     }
 
     #[test]
+    fn an_asset_seen_again_and_again_keeps_its_limit_in_the_register() {
+        use crate::testutil::{host, store};
+        use ifas_entity::store::AssetStore;
+        let mut s = store();
+        s.sightings_kept = 5;
+        for minutes in (0..40).rev() {
+            let mut a = host("web.example.org", "web");
+            a.provenance[0].observed_at = Utc::now() - Duration::minutes(minutes);
+            s.put_asset(a).unwrap();
+        }
+        let kept = s.get_asset(&host("web.example.org", "web").id).unwrap().unwrap().provenance;
+        assert!((5..=6).contains(&kept.len()), "{}", kept.len());
+    }
+
+    #[test]
     fn a_setting_that_is_no_number_is_the_default() {
         assert_eq!(number(Some(" 12 ")), 12);
         for v in [None, Some("0"), Some("many"), Some("-3")] {

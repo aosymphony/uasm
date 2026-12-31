@@ -362,7 +362,7 @@ fn interleave(logs: Vec<(AssetId, Vec<AssetEvent>)>) -> Vec<(AssetId, AssetEvent
 /// An `AssetId` from its 64-digit hex form.
 pub fn parse_hex_id(hex: &str) -> Option<AssetId> {
     let h = hex.trim();
-    if h.len() != 64 {
+    if h.len() != 64 || !h.is_ascii() {
         return None;
     }
     let mut b = [0u8; 32];

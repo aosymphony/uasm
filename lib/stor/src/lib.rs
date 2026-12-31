@@ -68,6 +68,8 @@ pub mod classes;
 pub mod cobie;
 pub mod contracts;
 pub mod costs;
+#[cfg(feature = "deliver")]
+pub mod deliver;
 pub mod documents;
 pub mod eol;
 pub mod events;
@@ -467,6 +469,9 @@ impl AsumStore {
     /// The assets whose id starts with the hex `prefix` (case ignored).
     pub fn by_id_prefix(&self, prefix: &str) -> AssetResult<Vec<Asset>> {
         let p = prefix.trim().to_ascii_lowercase();
+        if let Some(a) = events::parse_hex_id(&p).map(|id| self.read_asset(&id)).transpose()?.flatten() {
+            return Ok(vec![a]);
+        }
         Ok(self.all_assets()?.into_iter().filter(|a| a.id.to_hex().starts_with(&p)).collect())
     }
 

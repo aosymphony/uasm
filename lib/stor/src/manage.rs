@@ -179,6 +179,10 @@ impl AsumStore {
         if let Some(x) = self.asset_by_identity(&IdentityKey::Fqdn { name: k.into() })? {
             return Ok(x);
         }
+        // a whole id is one read, never a look through the register
+        if let Some(x) = crate::events::parse_hex_id(k).map(|id| self.read_asset(&id)).transpose()?.flatten() {
+            return Ok(x);
+        }
         let hex = k.len() >= 8 && k.chars().all(|c| c.is_ascii_hexdigit());
         let want = k.to_ascii_lowercase();
         let mut hits: Vec<Asset> = self
