@@ -16,7 +16,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | CLI scenarios | `specs/test/cli/scenarios.tab` | 20 cases in 20 scenario files |
 | CLI scenarios, tier journey | `specs/test/cli/scenarios.tab` | 7 |
 | CLI scenarios, tier single | `specs/test/cli/scenarios.tab` | 13 |
-| unit tests | `#[test]` in the crates' `src/` | 122 |
+| unit tests | `#[test]` in the crates' `src/` | 134 |
 | integration tests | `#[test]` in the crates' `tests/` | 9 |
 
 ### Rust tests per crate
@@ -24,7 +24,7 @@ The gate `check-command-tests` reads the same model; the rules are in [`command-
 | crate | unit | integration | ignored |
 |---|---|---|---|
 | `aoex-asum` | 17 | 9 | 0 |
-| `asum-lib-stor` | 105 | 0 | 0 |
+| `asum-lib-stor` | 117 | 0 | 0 |
 
 ## 2. The commands and their tests
 
@@ -77,6 +77,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `delete subscription` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
 | `deliver events` | cli | `subscriptions` | asserted | subscriptions to register events — a file and a signed webhook on the loopback, delivered after the commit, kept and retried when the target is down. |
 | `deliver events` | unit | `asum-lib-stor` `a_subscription_queues_what_it_wants_with_the_change_and_nothing_else` | test | a subscription queues what it wants with the change and nothing else |
+| `deliver events` | unit | `asum-lib-stor` `a_receiver_that_is_down_loses_nothing_and_gets_the_events_in_order` | test | a receiver that is down loses nothing and gets the events in order |
 | `diff` | cli | `register-as-of` | asserted | filters over any field; the register as of a past moment; the change between two moments. |
 | `diff` | unit | `asum-lib-stor` `lib_default_path` | test | lib default path |
 | `diff` | unit | `asum-lib-stor` `lib_default_path_2` | test | lib default path 2 |
@@ -122,6 +123,10 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `ingest` | unit | `asum-lib-stor` `a_second_feeder_never_overwrites_the_first_ones_place` | test | a second feeder never overwrites the first ones place |
 | `ingest` | unit | `asum-lib-stor` `ingest_writes_both_records_and_merges_idempotently` | test | ingest writes both records and merges idempotently |
 | `ingest` | unit | `asum-lib-stor` `ingest_is_all_or_nothing` | test | ingest is all or nothing |
+| `ingest` | unit | `asum-lib-stor` `a_scan_sees_the_staged_rows_of_its_range_and_no_other` | test | a scan sees the staged rows of its range and no other |
+| `ingest` | unit | `asum-lib-stor` `the_overlay_keeps_the_contract_of_every_store` | test | the overlay keeps the contract of every store |
+| `ingest` | unit | `asum-lib-stor` `a_transaction_inside_the_call_lands_with_the_call_or_not_at_all` | test | a transaction inside the call lands with the call or not at all |
+| `ingest` | unit | 1 more in `asum-lib-stor` | test | |
 | `ingest` | integration | `iclm:asset-register` (asset-register) | exit | bind a host the asset register holds and one it does not, under each value of the setting iclm.assets.check. |
 | `ingest` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `ingest` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
@@ -139,6 +144,8 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `list` | cli | `icts:set-policy-through-the-suite` (set-policy-through-the-suite) | asserted | aoex icts asum set policy + get policy + delete policy and list --policy through the suite — the register with its gaps stored as the policy with-gaps (dry run first, then version 1 in the member's store), read back as… |
 | `list` | unit | `aoex-asum` `list_takes_its_filters_and_a_row_names_id_class_facets_and_gaps` | test | list takes its filters and a row names id class facets and gaps |
 | `list` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
+| `list` | unit | `asum-lib-stor` `a_name_and_a_class_a_person_gave_outlive_the_next_discovery` | test | a name and a class a person gave outlive the next discovery |
+| `list` | unit | `asum-lib-stor` `an_older_sighting_changes_neither_name_nor_class` | test | an older sighting changes neither name nor class |
 | `list` | integration | `icts:set-policy-through-the-suite` (set-policy-through-the-suite) | asserted | aoex icts asum set policy + get policy + delete policy and list --policy through the suite — the register with its gaps stored as the policy with-gaps (dry run first, then version 1 in the member's store), read back as… |
 | `list` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `list` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
@@ -231,6 +238,8 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | cli | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | unit | `aoex-asum` `show_needs_exactly_one_key_and_finds_the_asset_by_id_prefix` | test | show needs exactly one key and finds the asset by id prefix |
 | `show` | unit | `aoex-asum` `show_lists_every_facets_evidence_with_its_source` | test | show lists every facets evidence with its source |
+| `show` | unit | `asum-lib-stor` `a_name_and_a_class_a_person_gave_outlive_the_next_discovery` | test | a name and a class a person gave outlive the next discovery |
+| `show` | unit | `asum-lib-stor` `an_older_sighting_changes_neither_name_nor_class` | test | an older sighting changes neither name nor class |
 | `show` | integration | `disc:bmc-redfish` (bmc-redfish) | asserted | aoex disc discover bmc redfish against DMTF's public-rackmount1 mockup on the loopback — one server asset with its rack, unit and power, every fact with its source |
 | `show` | integration | `disc:facility-bms` (facility-bms) | asserted | aoex disc discover facility bacnet/modbus against stand-in controllers on the loopback — a CRAC unit (BACnet/IP), a UPS and a generator (Modbus TCP), each one asset with its identity, place and meters, every fact with i… |
 | `show` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
