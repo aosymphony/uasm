@@ -34,7 +34,7 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 # the delivery of the outbox over HTTP (feature `deliver`): the programs that change the register
-fndn-http = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.90", optional = true }
+fndn-http = { git = "https://github.com/aosymphony/fndn.git", tag = "v1.1.91", optional = true }
 
 [features]
 deliver = ["dep:fndn-http"]
