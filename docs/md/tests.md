@@ -201,14 +201,14 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `reconcile` | unit | `asum-lib-stor` `an_earlier_rule_whose_values_differ_keeps_two_assets_apart` | test | an earlier rule whose values differ keeps two assets apart |
 | `reconcile` | unit | `asum-lib-stor` `a_class_rule_holds_for_its_class_only` | test | a class rule holds for its class only |
 | `reconcile` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
-| `set attributes` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
+| `set attributes` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes ([example](command-examples.md#asum-set-attributes)) |
 | `set attributes` | unit | `asum-lib-stor` `an_estate_class_stands_beside_the_builtin_ones_and_its_required_attributes_are_gaps` | test | an estate class stands beside the builtin ones and its required attributes are gaps |
 | `set authority` | cli | `register-reconcile` | asserted | identification rules defined, listed and deleted ([example](command-examples.md#asum-set-authority)) |
 | `set authority` | unit | `aoex-asum` `set_authority_and_reconcile_take_their_flags` | test | set authority and reconcile take their flags |
 | `set authority` | unit | `asum-lib-stor` `two_sources_one_asset_and_the_authority_wins_the_place` | test | two sources one asset and the authority wins the place |
 | `set authority` | unit | `asum-lib-stor` `an_authority_is_one_source_over_every_other_one` | test | an authority is one source over every other one |
 | `set authority` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
-| `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
+| `set facet` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence ([example](command-examples.md#asum-set-facet)) |
 | `set facet` | cli | `models` | exit | manufacturers and their aliases, models imported from NetBox device-type files and defined by hand, the unknown model as a gap. |
 | `set facet` | cli | `places` | exit | asum define place + list places + list --place --below + show + delete place — two assets at a building and at a room in it, counted per place and in all of it, an unknown place, a site in a building and a place in use… |
 | `set facet` | cli | `register-as-of` | exit | filters over any field; the register as of a past moment; the change between two moments. |
@@ -225,7 +225,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | cli | `aspm-follow` | asserted | stats answers the last take-in from aspm (when, what it did) ([example](command-examples.md#asum-show)) |
 | `show` | cli | `cobie-handover` | asserted | asum import cobie (dry run, then real, then again) + show + list places — a building's handover as places, models and assets of the mapped classes |
 | `show` | cli | `csv-round-trip` | asserted | CSV export, import into an empty store (dry run, then real), export again equal |
-| `show` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes |
+| `show` | cli | `estate-classes` | asserted | estate classes with expected facets and typed attributes ([example](command-examples.md#asum-show)) |
 | `show` | cli | `facets-and-gaps` | asserted | facets written by key=value and by JSON, merged with their evidence |
 | `show` | cli | `merge-by-serial` | asserted | a nameplate and a discovered device joined by their serial — dry run, real merge, every key kept, the history of both. |
 | `show` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
@@ -246,7 +246,7 @@ A scenario with cases names them; `exit` in the check column means only the exit
 | `show` | integration | `aoex-asum` `a_change_needs_a_session_and_the_change_permission` | test | a change needs a session and the change permission |
 | `show` | integration | `aoex-asum` `define_place_list_places_and_the_assets_below_one` | test | define place list places and the assets below one |
 | `show` | integration | `aoex-asum` `an_account_reads_and_changes_the_register_of_its_own_organisation_only` | test | an account reads and changes the register of its own organisation only |
-| `split` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. |
+| `split` | cli | `merge-split` | asserted | a merge, then the merged asset split off again — dry run, real run, both assets' events, the refusals. ([example](command-examples.md#asum-split)) |
 | `split` | unit | `asum-lib-stor` `a_merge_split_again_brings_the_merged_asset_back` | test | a merge split again brings the merged asset back |
 | `split` | unit | `asum-lib-stor` `the_primary_key_and_an_unknown_key_are_refused` | test | the primary key and an unknown key are refused |
 | `stats` | cli | `aspm-and-discovery` | asserted | aspm's scanner taken in, its console discovered, merged by serial, shown whole, still valued by aspm, brought up to date after aspm moved it, and read back by aspm. ([example](command-examples.md#asum-stats)) |

@@ -1,0 +1,6 @@
+# THE HAND-KEPT PART OF ASUM'S COMMAND EXAMPLES — read by op/ao scripts/build/gen-command-examples.py,
+# which writes specs/example/commands.yaml. Keys: values, results, titles, phrases, drop, exceptions, commands.
+family: asum
+values:
+  id: '4f1c9a2e'
+  to: 'https://hooks.example.com/assets'

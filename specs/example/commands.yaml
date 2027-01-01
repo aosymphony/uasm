@@ -33,7 +33,7 @@ commands:
     result: 'JSON with `would_unite.groups` = `1`'
     proof: run
     scenario: register-reconcile
-  - title: 'The class the rule holds for'
+  - title: 'Set the class'
     call: 'aoex asum define identification-rule --name scanner-by-name --keys name,ip --class ct-scanner --priority 50'
     shows: '`--class`'
     proof: run
@@ -54,7 +54,7 @@ commands:
     shows: 'the shortest call'
     proof: run
     scenario: models
-  - title: 'A JSON or YAML file with the specifications'
+  - title: 'With a JSON or YAML file with the specifications'
     call: 'aoex asum define model --manufacturer ''Dell Inc.'' --model ''PowerEdge R760'' --specs /srv/demo/specs'
     shows: '`--specs`'
     proof: parsed
@@ -63,23 +63,29 @@ commands:
     call: 'aoex asum define place --place HAL-B1 --place-kind site'
     shows: 'the shortest call'
     proof: parsed
-  - title: 'For place kind `room`; by its name'
-    call: 'aoex asum define place --place HAL-B1-R2 --place-kind room --name ''pump room'' --parent HAL-B1'
-    shows: '`--place-kind room`, `--name`, `--parent`'
+  - title: 'Under a name you choose; where it is on the map, `LATITUDE,LONGITUDE` in degrees'
+    call: 'aoex asum define place --place HAL --place-kind site --name ''Hall site'' --coordinates 51.48,11.97'
+    shows: '`--name`, `--coordinates`'
     proof: run
     scenario: places
-  - title: 'For place kind `building`'
-    call: 'aoex asum define place --place HAL-B1 --place-kind building'
-    shows: '`--place-kind building`'
-    proof: parsed
+  - title: 'For place kind `building`; set the parent'
+    call: 'aoex asum define place --place HAL-B1 --place-kind building --name ''pump house'' --parent HAL --aliases plnt:PH1'
+    shows: '`--place-kind building`, `--parent`, `--aliases`'
+    proof: run
+    scenario: places
+  - title: 'For place kind `room`'
+    call: 'aoex asum define place --place HAL-B1-R2 --place-kind room --name ''pump room'' --parent HAL-B1'
+    shows: '`--place-kind room`'
+    proof: run
+    scenario: places
   define subscription:
   - title: 'Define a subscription'
-    call: 'aoex asum define subscription --name to-file --on created --to 2027-03-31'
+    call: 'aoex asum define subscription --name to-file --on created --to https://hooks.example.com/assets'
     shows: 'the shortest call'
     proof: run
     scenario: subscriptions
-  - title: 'The environment variable holding the key an HTTP delivery is signed with'
-    call: 'aoex asum define subscription --name hook --on created,facet-set --to 2027-03-31 --secret-env ASUM_HOOK_KEY'
+  - title: 'Set the secret env'
+    call: 'aoex asum define subscription --name hook --on created,facet-set --to https://hooks.example.com/assets --secret-env ASUM_HOOK_KEY'
     shows: '`--secret-env`'
     proof: run
     scenario: subscriptions
@@ -133,8 +139,8 @@ commands:
     result: 'JSON with `changed.0.fields.0` = `facets`'
     proof: run
     scenario: register-as-of
-  - title: 'Up to a day'
-    call: 'aoex asum diff --from 2027-01-01 --to 2027-03-31'
+  - title: 'With the later day or moment'
+    call: 'aoex asum diff --from 2027-01-01 --to https://hooks.example.com/assets'
     shows: '`--to`'
     result: 'JSON; its fields include `changed[].fields.0`'
     proof: parsed
@@ -176,7 +182,7 @@ commands:
     result: 'JSON with `created` = `3`'
     proof: run
     scenario: csv-round-trip
-  - title: 'A JSON or YAML object renaming headers to the columns the import reads'
+  - title: 'With a JSON or YAML object renaming headers to the columns the import reads'
     call: 'aoex asum import assets --file /srv/demo/foreign.csv --map /srv/demo/map.json --class pump'
     shows: '`--map`, `--class`'
     proof: run
@@ -194,7 +200,7 @@ commands:
     result: 'JSON with `created` = `3`'
     proof: run
     scenario: cobie-handover
-  - title: 'The class of a component whose type `--map` gives none'
+  - title: 'With the class of a component whose type `--map` gives none'
     call: 'aoex asum import cobie --file /srv/demo/input.yaml --class pump'
     shows: '`--class`'
     result: 'JSON; its fields include `places`, `created`, `updated`'
@@ -219,9 +225,9 @@ commands:
     shows: '`--tenant`'
     proof: run
     scenario: tenants-separate
-  - title: 'A call that is refused'
+  - title: 'A call that ends with an error'
     call: 'aoex asum ingest --files /srv/demo/odd.json'
-    shows: 'a call the command does not accept'
+    shows: 'a call that fails'
     result: 'The text `odd.json`'
     proof: run
     scenario: register-ingest
@@ -264,7 +270,7 @@ commands:
     proof: run
     scenario: register-reconcile
   list places:
-  - title: 'The places — sites, buildings, floors, rooms, zones — each under the one it lies in'
+  - title: 'The places — sites, buildings, floors, rooms, zones — each under the one it lies'
     call: 'aoex asum list places'
     shows: 'the shortest call'
     result: 'JSON with `1.assets` = `1`'
@@ -330,9 +336,11 @@ commands:
     scenario: register-reconcile
   set attributes:
   - title: 'Set attribute values of an asset, each checked against its class'
-    call: 'aoex asum set attributes --id ''<id>'' --set colour=red'
+    call: 'aoex asum set attributes --id 4f1c9a2e --set ''udi=(01)04012345678901'' --set dose-ml=2.5'
     shows: 'the shortest call'
-    proof: parsed
+    result: 'JSON with `attributes.dose-ml` = `2.5`'
+    proof: run
+    scenario: estate-classes
   set authority:
   - title: 'Make one source the authority for a field'
     call: 'aoex asum set authority --facet physical.place --source disc'
@@ -347,25 +355,28 @@ commands:
     scenario: register-reconcile
   set facet:
   - title: 'Set values of one facet of an asset'
-    call: 'aoex asum set facet --id ''<id>'' --facet physical'
+    call: 'aoex asum set facet --id 4f1c9a2e --facet physical'
     shows: 'the shortest call'
     proof: parsed
-  - title: 'A value, `key=value`'
-    call: 'aoex asum set facet --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology'
-    shows: '`--set`'
-    proof: parsed
-    from: 'README.md'
-  - title: 'Only one family'
-    call: 'aoex asum set facet --id ''<id>'' --facet physical --family prot'
-    shows: '`--family`'
-    proof: parsed
+  - title: 'With a value, `key=value`; set the family'
+    call: 'aoex asum set facet --id 4f1c9a2e --facet data --set classification=health --set ''kinds=["images"]'' --set retention_days=3650 --family docp'
+    shows: '`--set`, `--family`'
+    result: 'JSON with `asset.facets.data.retention_days` = `3650`'
+    proof: run
+    scenario: facets-and-gaps
+  - title: 'With the values as one JSON object in the facet''s own shape, merged with the `--set` values'
+    call: 'aoex asum set facet --id 4f1c9a2e --facet autonomy --json ''{"level": "assisted", "oversight": "operator", "safety_functions": ["dose limit"]}'''
+    shows: '`--json`'
+    proof: run
+    scenario: facets-and-gaps
   show:
   - title: 'One asset, whole'
-    call: 'aoex asum show --id ''<id>'''
+    call: 'aoex asum show --id 4f1c9a2e'
     shows: 'the shortest call'
-    result: 'JSON; its fields include `asset.facets.physical.place`, `asset.facets.compute.memory_mb`, `class`, `asset.facets.physical.model`, `attributes.udi`'
-    proof: parsed
-  - title: 'The answer as text, for a person; A serial: `manufacturer:serial` (`siemens:CT-4711`)'
+    result: 'JSON with `attributes.udi` = `(01`'
+    proof: run
+    scenario: estate-classes
+  - title: 'The answer as text, for a person; with a serial: `manufacturer:serial` (`siemens:CT-4711`)'
     call: 'aoex asum show --serial ksb:S1 --output text'
     shows: '`--serial`, `--output text`'
     result: 'The text `feed pump`'
@@ -379,10 +390,17 @@ commands:
     scenario: aspm-follow
   split:
   - title: 'Split keys off an asset into an asset of their own'
-    call: 'aoex asum split --id ''<id>'' --keys fqdn:ct-console.example.com'
+    call: 'aoex asum split --id 4f1c9a2e --keys fqdn:ct-console.example.com'
     shows: 'the shortest call'
+    result: 'JSON with `restored` = `true`'
+    proof: run
+    scenario: merge-split
+  - title: 'Switch off `--dry-run`'
+    call: 'aoex asum split --id 4f1c9a2e --keys fqdn:ct-console.example.com --dry-run false'
+    shows: '`--dry-run false`'
     result: 'JSON; its fields include `restored`'
-    proof: parsed
+    proof: run
+    scenario: merge-split
   stats:
   - title: 'What the store holds'
     call: 'aoex asum stats'
@@ -404,7 +422,7 @@ commands:
     scenario: subscriptions
   verify asset:
   - title: 'Check that the stored asset is what its event log says'
-    call: 'aoex asum verify asset --id ''<id>'''
+    call: 'aoex asum verify asset --id 4f1c9a2e'
     shows: 'the shortest call'
     result: 'JSON; its fields include `drift`, `assets[].state`'
     proof: parsed
@@ -414,9 +432,15 @@ commands:
     result: 'JSON with `drift` = `0`, `assets.0.state` = `agrees`'
     proof: run
     scenario: replay-agrees
+  - title: 'The answer as text, for a person'
+    call: 'aoex asum verify asset --id 4f1c9a2e --output text'
+    shows: '`--output text`'
+    result: 'The text ` agrees `'
+    proof: run
+    scenario: replay-agrees
   verify history:
   - title: 'Check that an asset''s event log is as it was written'
-    call: 'aoex asum verify history --id ''<id>'''
+    call: 'aoex asum verify history --id 4f1c9a2e'
     shows: 'the shortest call'
     result: 'JSON; its fields include `broken`'
     proof: parsed

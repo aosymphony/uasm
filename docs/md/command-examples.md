@@ -5,7 +5,7 @@ title: ASUM — examples of every command
 
 # ASUM: examples of every command
 
-35 commands, 73 examples. Find the task in the list, copy the call, change the names.
+35 commands, 76 examples. Find the task in the list, copy the call, change the names.
 
 Names, paths and addresses are examples (`example.com`, `192.0.2.x`, `/srv/demo`). A secret is always a reference (`safe://…`, `file:…`, `env:…`), never a value.
 
@@ -24,7 +24,7 @@ Every parameter of a command: `aoex asum <command> --help`. The tests: [`tests.m
 |---|---|
 | The estate's identification rules in the order they are asked, the values that say nothing | [`list identification-rule`](#asum-list-identification-rule) |
 | The hardware model catalogue | [`models`](#asum-models) |
-| The places — sites, buildings, floors, rooms, zones — each under the one it lies in | [`list places`](#asum-list-places) |
+| The places — sites, buildings, floors, rooms, zones — each under the one it lies | [`list places`](#asum-list-places) |
 | The register, or the part of it with a facet, of a class, with gaps, or that filters over any field match | [`list`](#asum-list) |
 | One asset, whole | [`show`](#asum-show) |
 | What changed in the register between two days | [`diff`](#asum-diff) |
@@ -115,7 +115,7 @@ Shows: `--manufacturer`. Result: JSON with `models.0.manufacturer` = `Hewlett`. 
 
 ### asum list places
 
-**The places — sites, buildings, floors, rooms, zones — each under the one it lies in**
+**The places — sites, buildings, floors, rooms, zones — each under the one it lies**
 
 ```sh
 aoex asum list places
@@ -178,12 +178,12 @@ Shows: `--facet`. Result: JSON with `0.class` = `server`. Tested in [`register-i
 **One asset, whole**
 
 ```sh
-aoex asum show --id '<id>'
+aoex asum show --id 4f1c9a2e
 ```
 
-Result: JSON; its fields include `asset.facets.physical.place`, `asset.facets.compute.memory_mb`, `class`, `asset.facets.physical.model`, `attributes.udi`. Checked against the command's parameters.
+Result: JSON with `attributes.udi` = `(01`. Tested in [`estate-classes`](../../specs/test/cli/wf/estate-classes.yaml).
 
-**The answer as text, for a person; A serial: `manufacturer:serial` (`siemens:CT-4711`)**
+**The answer as text, for a person; with a serial: `manufacturer:serial` (`siemens:CT-4711`)**
 
 ```sh
 aoex asum show --serial ksb:S1 --output text
@@ -209,10 +209,10 @@ aoex asum diff --from 2027-01-01
 
 Result: JSON with `changed.0.fields.0` = `facets`. Tested in [`register-as-of`](../../specs/test/cli/wf/register-as-of.yaml).
 
-**Up to a day**
+**With the later day or moment**
 
 ```sh
-aoex asum diff --from 2027-01-01 --to 2027-03-31
+aoex asum diff --from 2027-01-01 --to https://hooks.example.com/assets
 ```
 
 Shows: `--to`. Result: JSON; its fields include `changed[].fields.0`. Checked against the command's parameters.
@@ -270,7 +270,7 @@ Tested in [`subscriptions`](../../specs/test/cli/wf/subscriptions.yaml).
 **Check that the stored asset is what its event log says**
 
 ```sh
-aoex asum verify asset --id '<id>'
+aoex asum verify asset --id 4f1c9a2e
 ```
 
 Result: JSON; its fields include `drift`, `assets[].state`. Checked against the command's parameters.
@@ -283,12 +283,20 @@ aoex asum verify asset --all true
 
 Shows: `--all true`. Result: JSON with `drift` = `0`, `assets.0.state` = `agrees`. Tested in [`replay-agrees`](../../specs/test/cli/wf/replay-agrees.yaml).
 
+**The answer as text, for a person**
+
+```sh
+aoex asum verify asset --id 4f1c9a2e --output text
+```
+
+Shows: `--output text`. Result: The text ` agrees `. Tested in [`replay-agrees`](../../specs/test/cli/wf/replay-agrees.yaml).
+
 ### asum verify history
 
 **Check that an asset's event log is as it was written**
 
 ```sh
-aoex asum verify history --id '<id>'
+aoex asum verify history --id 4f1c9a2e
 ```
 
 Result: JSON; its fields include `broken`. Checked against the command's parameters.
@@ -308,10 +316,18 @@ Shows: `--all true`. Result: JSON with `broken` = `0`. Tested in [`replay-agrees
 **Split keys off an asset into an asset of their own**
 
 ```sh
-aoex asum split --id '<id>' --keys fqdn:ct-console.example.com
+aoex asum split --id 4f1c9a2e --keys fqdn:ct-console.example.com
 ```
 
-Result: JSON; its fields include `restored`. Checked against the command's parameters.
+Result: JSON with `restored` = `true`. Tested in [`merge-split`](../../specs/test/cli/wf/merge-split.yaml).
+
+**Switch off `--dry-run`**
+
+```sh
+aoex asum split --id 4f1c9a2e --keys fqdn:ct-console.example.com --dry-run false
+```
+
+Shows: `--dry-run false`. Result: JSON; its fields include `restored`. Tested in [`merge-split`](../../specs/test/cli/wf/merge-split.yaml).
 
 ## Make & delete
 
@@ -377,7 +393,7 @@ aoex asum define identification-rule --name serial --keys serial --priority 10 -
 
 Shows: `--dry-run true`. Result: JSON with `would_unite.groups` = `1`. Tested in [`register-reconcile`](../../specs/test/cli/wf/register-reconcile.yaml).
 
-**The class the rule holds for**
+**Set the class**
 
 ```sh
 aoex asum define identification-rule \
@@ -417,7 +433,7 @@ aoex asum define model --manufacturer 'hewlett packard enterprise' --model 'ProL
 
 Tested in [`models`](../../specs/test/cli/wf/models.yaml).
 
-**A JSON or YAML file with the specifications**
+**With a JSON or YAML file with the specifications**
 
 ```sh
 aoex asum define model --manufacturer 'Dell Inc.' --model 'PowerEdge R760' --specs /srv/demo/specs
@@ -445,21 +461,34 @@ aoex asum define place --place HAL-B1 --place-kind site
 
 Checked against the command's parameters.
 
-**For place kind `room`; by its name**
+**Under a name you choose; where it is on the map, `LATITUDE,LONGITUDE` in degrees**
+
+```sh
+aoex asum define place --place HAL --place-kind site --name 'Hall site' --coordinates 51.48,11.97
+```
+
+Shows: `--name`, `--coordinates`. Tested in [`places`](../../specs/test/cli/wf/places.yaml).
+
+**For place kind `building`; set the parent**
+
+```sh
+aoex asum define place \
+  --place HAL-B1 \
+  --place-kind building \
+  --name 'pump house' \
+  --parent HAL \
+  --aliases plnt:PH1
+```
+
+Shows: `--place-kind building`, `--parent`, `--aliases`. Tested in [`places`](../../specs/test/cli/wf/places.yaml).
+
+**For place kind `room`**
 
 ```sh
 aoex asum define place --place HAL-B1-R2 --place-kind room --name 'pump room' --parent HAL-B1
 ```
 
-Shows: `--place-kind room`, `--name`, `--parent`. Tested in [`places`](../../specs/test/cli/wf/places.yaml).
-
-**For place kind `building`**
-
-```sh
-aoex asum define place --place HAL-B1 --place-kind building
-```
-
-Shows: `--place-kind building`. Checked against the command's parameters.
+Shows: `--place-kind room`. Tested in [`places`](../../specs/test/cli/wf/places.yaml).
 
 ### asum delete subscription
 
@@ -476,18 +505,18 @@ Tested in [`subscriptions`](../../specs/test/cli/wf/subscriptions.yaml).
 **Define a subscription**
 
 ```sh
-aoex asum define subscription --name to-file --on created --to 2027-03-31
+aoex asum define subscription --name to-file --on created --to https://hooks.example.com/assets
 ```
 
 Tested in [`subscriptions`](../../specs/test/cli/wf/subscriptions.yaml).
 
-**The environment variable holding the key an HTTP delivery is signed with**
+**Set the secret env**
 
 ```sh
 aoex asum define subscription \
   --name hook \
   --on created,facet-set \
-  --to 2027-03-31 \
+  --to https://hooks.example.com/assets \
   --secret-env ASUM_HOOK_KEY
 ```
 
@@ -536,10 +565,10 @@ Shows: `--dry-run false`. Result: JSON; its fields include `groups[].rule`, `dec
 **Set attribute values of an asset, each checked against its class**
 
 ```sh
-aoex asum set attributes --id '<id>' --set colour=red
+aoex asum set attributes --id 4f1c9a2e --set 'udi=(01)04012345678901' --set dose-ml=2.5
 ```
 
-Checked against the command's parameters.
+Result: JSON with `attributes.dose-ml` = `2.5`. Tested in [`estate-classes`](../../specs/test/cli/wf/estate-classes.yaml).
 
 ### asum set authority
 
@@ -564,26 +593,35 @@ Shows: `--dry-run true`. Result: What it would do; nothing is changed. Tested in
 **Set values of one facet of an asset**
 
 ```sh
-aoex asum set facet --id '<id>' --facet physical
+aoex asum set facet --id 4f1c9a2e --facet physical
 ```
 
 Checked against the command's parameters.
 
-**A value, `key=value`**
+**With a value, `key=value`; set the family**
 
 ```sh
-aoex asum set facet --id 3fa2 --facet physical --set serial=CT-4711 --set place=radiology
+aoex asum set facet \
+  --id 4f1c9a2e \
+  --facet data \
+  --set classification=health \
+  --set 'kinds=["images"]' \
+  --set retention_days=3650 \
+  --family docp
 ```
 
-Shows: `--set`. Checked against the command's parameters.
+Shows: `--set`, `--family`. Result: JSON with `asset.facets.data.retention_days` = `3650`. Tested in [`facets-and-gaps`](../../specs/test/cli/wf/facets-and-gaps.yaml).
 
-**Only one family**
+**With the values as one JSON object in the facet's own shape, merged with the `--set` values**
 
 ```sh
-aoex asum set facet --id '<id>' --facet physical --family prot
+aoex asum set facet \
+  --id 4f1c9a2e \
+  --facet autonomy \
+  --json '{"level": "assisted", "oversight": "operator", "safety_functions": ["dose limit"]}'
 ```
 
-Shows: `--family`. Checked against the command's parameters.
+Shows: `--json`. Tested in [`facets-and-gaps`](../../specs/test/cli/wf/facets-and-gaps.yaml).
 
 ## Move data
 
@@ -631,7 +669,7 @@ aoex asum import assets --file /srv/demo/one.csv --dry-run true
 
 Shows: `--dry-run true`. Result: JSON with `created` = `3`. Tested in [`csv-round-trip`](../../specs/test/cli/wf/csv-round-trip.yaml).
 
-**A JSON or YAML object renaming headers to the columns the import reads**
+**With a JSON or YAML object renaming headers to the columns the import reads**
 
 ```sh
 aoex asum import assets --file /srv/demo/foreign.csv --map /srv/demo/map.json --class pump
@@ -657,7 +695,7 @@ aoex asum import cobie --file /srv/demo/handover.xlsx --map /srv/demo/classes.js
 
 Shows: `--dry-run true`. Result: JSON with `created` = `3`. Tested in [`cobie-handover`](../../specs/test/cli/wf/cobie-handover.yaml).
 
-**The class of a component whose type `--map` gives none**
+**With the class of a component whose type `--map` gives none**
 
 ```sh
 aoex asum import cobie --file /srv/demo/input.yaml --class pump
@@ -755,13 +793,13 @@ aoex asum ingest --files /srv/demo/web-01.json --tenant acme
 
 Shows: `--tenant`. Tested in [`tenants-separate`](../../specs/test/cli/wf/tenants-separate.yaml).
 
-**A call that is refused**
+**A call that ends with an error**
 
 ```sh
 aoex asum ingest --files /srv/demo/odd.json
 ```
 
-Shows: a call the command does not accept. Result: The text `odd.json`. Tested in [`register-ingest`](../../specs/test/cli/wf/register-ingest.yaml).
+Shows: a call that fails. Result: The text `odd.json`. Tested in [`register-ingest`](../../specs/test/cli/wf/register-ingest.yaml).
 
 ## Without an example
 
